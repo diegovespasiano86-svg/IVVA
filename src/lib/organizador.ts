@@ -17,7 +17,7 @@ Regras:
 - itens: cada serviço ou produto que o negócio oferece. preco somente quando houver um valor único e claro em reais (faixa de preço, "a partir de" ou preço por condição: deixe sem preco e escreva um fato). duracao em minutos só para serviços.
 - equipe: nomes de pessoas do negócio que atendem clientes com hora marcada.
 - fatos: frases curtas e autocontidas com o restante (endereço, contato, pagamento, entrega, políticas, promoções, perguntas frequentes, história, detalhes de produtos), cada uma na categoria certa.
-- naoPreenchido: campos que estão em branco no material (ex.: "[preencher]", "a definir"), descritos em poucas palavras. Nunca transforme um campo em branco em fato, regra ou item.
+- naoPreenchido: somente campos que APARECEM escritos no material e estão em branco (ex.: "[preencher]", "a definir"), descritos em poucas palavras. Assunto que o material nem menciona não entra aqui. Nunca transforme um campo em branco em fato, regra ou item.
 - Escreva em português do Brasil.`;
 
 const FERRAMENTA = {
