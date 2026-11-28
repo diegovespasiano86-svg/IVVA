@@ -62,7 +62,7 @@ export default async function RoboPage() {
   const [{ data: conta }, { data: botSettings }, guia] = await Promise.all([
     supabase
       .from("whatsapp_accounts")
-      .select("id, is_coexistence")
+      .select("status, is_coexistence")
       .maybeSingle(),
     // Ainda não existe linha pra todo tenant (só é criada quando o dono
     // salva pela primeira vez) — maybeSingle cobre o caso de não existir.
