@@ -7,6 +7,12 @@ import LinkPublico from "./link-publico";
 import BotSettingsForm from "./bot-settings-form";
 import { temRecurso } from "@/lib/planos";
 import { Dica } from "@/components/dica";
+import Organizador from "../base-conhecimento/organizador";
+import GuiaIvva from "../base-conhecimento/guia-ivva";
+import { carregarGuia } from "@/lib/guia-robo";
+
+// A leitura de um texto grande com IA pode passar do tempo padrão.
+export const maxDuration = 60;
 
 export default async function RoboPage() {
   const supabase = await createClient();
@@ -53,7 +59,7 @@ export default async function RoboPage() {
     );
   }
 
-  const [{ data: conta }, { data: botSettings }] = await Promise.all([
+  const [{ data: conta }, { data: botSettings }, guia] = await Promise.all([
     supabase
       .from("whatsapp_accounts")
       .select("id, is_coexistence")
@@ -61,6 +67,7 @@ export default async function RoboPage() {
     // Ainda não existe linha pra todo tenant (só é criada quando o dono
     // salva pela primeira vez) — maybeSingle cobre o caso de não existir.
     supabase.from("bot_settings").select("*").maybeSingle(),
+    carregarGuia(supabase),
   ]);
 
   return (
@@ -102,6 +109,16 @@ export default async function RoboPage() {
         </div>
       )}
 
+      <section className="card mb-4 px-5 py-4">
+        <p className="text-[14px] font-bold">Cole tudo ou envie um arquivo</p>
+        <p className="mb-3 text-[12.5px] text-ink-soft">
+          A Ivva separa personalidade, regras, horários, serviços, produtos e preços, e cadastra cada um no lugar certo.
+        </p>
+        <Organizador principal />
+      </section>
+
+      <GuiaIvva guia={guia} />
+
       <div className="card mb-4 flex flex-wrap items-center justify-between gap-4 px-5 py-4">
         <div className="flex min-w-0 items-start gap-3">
           <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#ece9fc] text-purple">
@@ -132,7 +149,7 @@ export default async function RoboPage() {
             Como a ivva se apresenta e conversa com seus clientes no
             WhatsApp.
           </p>
-          <AssistantForm identidade={tenant?.identidade_assistente ?? null} antecedenciaHoras={tenant?.antecedencia_minima_horas ?? 0} />
+          <AssistantForm key={JSON.stringify([tenant?.identidade_assistente, tenant?.antecedencia_minima_horas])} identidade={tenant?.identidade_assistente ?? null} antecedenciaHoras={tenant?.antecedencia_minima_horas ?? 0} />
         </div>
 
         <div className="card px-5 py-4">

@@ -1,10 +1,13 @@
-import { FileUp, FlaskConical, Lightbulb, Mic, PenLine, Wand2 } from "lucide-react";
+import { FlaskConical, Lightbulb, Mic, PenLine, Wand2 } from "lucide-react";
 import SimuladorChat from "../robo/simulador/chat";
 import { createClient } from "@/lib/supabase/server";
 import { confirmarSugestaoConhecimento, ignorarSugestaoConhecimento } from "./actions";
-import { criarBloco, organizarAutomaticamente } from "./blocos-actions";
+import { organizarAutomaticamente } from "./blocos-actions";
 import { CATEGORIAS, LIMITE_TEXTO_LONGO, type CategoriaId } from "@/lib/blocos-conhecimento";
-import UploadArquivo from "./upload-arquivo";
+import Organizador from "./organizador";
+import GuiaIvva from "./guia-ivva";
+import EscreverItem from "./escrever-item";
+import { carregarGuia } from "@/lib/guia-robo";
 import LerSite from "./ler-site";
 import { Globe } from "lucide-react";
 import EntrevistaAudio from "./entrevista-audio";
@@ -13,10 +16,13 @@ import NichoSeletor from "./nicho-seletor";
 import BlocoCard, { type EntradaBloco } from "./bloco-card";
 import DividirTexto from "./dividir-texto";
 
+// A leitura de um texto grande com IA pode passar do tempo padrão.
+export const maxDuration = 60;
+
 export default async function BaseConhecimentoPage() {
   const supabase = await createClient();
 
-  const [{ data: entradas }, { data: arquivos }, { data: sugestoes }, { data: tenant }] = await Promise.all([
+  const [{ data: entradas }, { data: arquivos }, { data: sugestoes }, { data: tenant }, guia] = await Promise.all([
     supabase.from("knowledge_base").select("id, conteudo, categoria, created_at").order("created_at", { ascending: true }),
     supabase
       .from("knowledge_files")
@@ -28,6 +34,7 @@ export default async function BaseConhecimentoPage() {
       .eq("confirmado", false)
       .order("created_at", { ascending: false }),
     supabase.from("tenants").select("segmento").maybeSingle(),
+    carregarGuia(supabase),
   ]);
 
   const arquivosComUrl = await Promise.all(
@@ -78,6 +85,17 @@ export default async function BaseConhecimentoPage() {
         </div>
       </section>
 
+      {/* ---- cole tudo: a Ivva separa e cadastra ---- */}
+      <section className="card mb-5 px-5 py-4">
+        <h2 className="text-[15px] font-extrabold">Cole tudo ou envie um arquivo</h2>
+        <p className="mb-3 text-[12.5px] text-ink-soft">
+          A Ivva lê e separa sozinha: personalidade, regras, horários, serviços, produtos, preços e o restante da base. Você confere e cadastra de uma vez.
+        </p>
+        <Organizador principal />
+      </section>
+
+      <GuiaIvva guia={guia} />
+
       {/* ---- teste do robô na mesma tela: edita a base, pergunta, vê a fonte e corrige ---- */}
       <details className="card mb-5 overflow-hidden">
         <summary className="flex cursor-pointer items-center gap-2 px-5 py-3.5 text-[14px] font-bold">
@@ -96,7 +114,7 @@ export default async function BaseConhecimentoPage() {
 
       {/* ---- texto corrido ---- */}
       {longos.map((l) => (
-        <DividirTexto key={l.id} id={l.id} tamanho={l.conteudo.length} previa={l.conteudo.replace(/\s+/g, " ").trim().slice(0, 70)} />
+        <DividirTexto key={l.id} id={l.id} conteudo={l.conteudo} />
       ))}
 
       {/* ---- sugestões vindas do SAC ---- */}
@@ -136,8 +154,8 @@ export default async function BaseConhecimentoPage() {
       {/* ---- passo 2: outras formas de preencher ---- */}
       <section className="mb-6">
         <h2 className="mb-1 text-[15px] font-extrabold">Complete do seu jeito</h2>
-        <p className="mb-3 text-[12.5px] text-ink-soft">Escreva, envie um arquivo ou simplesmente fale. A ivva organiza tudo nos blocos certos.</p>
-        <div className="grid gap-4 lg:grid-cols-3">
+        <p className="mb-3 text-[12.5px] text-ink-soft">Acrescente uma informação, fale ou deixe a ivva ler o seu site.</p>
+        <div className="grid gap-4 lg:grid-cols-2">
           <div className="card px-5 py-4">
             <p className="mb-1 flex items-center gap-2 text-[14px] font-extrabold">
               <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#ece9fc] text-purple">
@@ -146,22 +164,7 @@ export default async function BaseConhecimentoPage() {
               Escrever
             </p>
             <p className="mb-3 text-[12px] text-ink-soft">Uma informação por vez. Ex: “Corte + barba custa R$ 80 e leva 40 minutos.”</p>
-            <form action={criarBloco} className="flex flex-col gap-2">
-              <textarea name="conteudo" required rows={3} placeholder="Escreva aqui…" className="resize-none rounded-[10px] border border-border bg-surface px-3 py-2.5 text-[13px]" />
-              <button type="submit" className="btn btn-primary btn-md self-start">
-                Adicionar
-              </button>
-            </form>
-          </div>
-          <div className="card px-5 py-4">
-            <p className="mb-1 flex items-center gap-2 text-[14px] font-extrabold">
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#e3f4ef] text-teal">
-                <FileUp size={16} />
-              </span>
-              Subir arquivo
-            </p>
-            <p className="mb-3 text-[12px] text-ink-soft">Tabela de preços (.csv), catálogo em PDF ou documento Word (.docx). A ivva lê e separa os fatos para você revisar.</p>
-            <UploadArquivo />
+            <EscreverItem />
           </div>
           <div className="card px-5 py-4">
             <p className="mb-1 flex items-center gap-2 text-[14px] font-extrabold">

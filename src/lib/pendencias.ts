@@ -1,6 +1,7 @@
 // O que ainda falta o dono cadastrar para o robô atender bem. Alimenta o círculo piscando da Ivva (botão do topo):
 // o número do selo e a frase "percebi que ainda falta..." saem desta mesma conta, então nunca divergem.
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { ehExemploGenerico } from "@/lib/organizador-plano";
 import { CATEGORIAS, classificar, type CategoriaId } from "@/lib/blocos-conhecimento";
 
 export type Pendencia = { id: string; texto: string; href: string; essencial: boolean };
@@ -27,14 +28,15 @@ const normalizar = (t: string) => t.toLowerCase().normalize("NFD").replace(/[̀-
 /** Lê a base, os profissionais e o WhatsApp do negócio logado (o RLS já limita ao tenant). */
 export async function carregarPendencias(supabase: SupabaseClient): Promise<Pendencias> {
   const [{ data: base }, { count: profissionais }, { data: conta }] = await Promise.all([
-    supabase.from("knowledge_base").select("conteudo, categoria").limit(1000),
+    supabase.from("knowledge_base").select("conteudo, categoria, tipo").limit(1000),
     supabase.from("professionals").select("id", { count: "exact", head: true }),
     supabase.from("whatsapp_accounts").select("status").maybeSingle(),
   ]);
 
   const temas = new Set<string>();
   let temEndereco = false;
-  for (const e of (base ?? []) as { conteudo: string; categoria: string | null }[]) {
+  for (const e of (base ?? []) as { conteudo: string; categoria: string | null; tipo: string | null }[]) {
+    if (ehExemploGenerico(e.conteudo, e.tipo)) continue;
     const tema = e.categoria && CATEGORIAS.some((c) => c.id === e.categoria) ? e.categoria : classificar(e.conteudo);
     temas.add(tema);
     if (!temEndereco && ENDERECO.test(normalizar(e.conteudo))) temEndereco = true;

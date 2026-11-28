@@ -2,8 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { extrairEntradasConhecimento } from "@/lib/extracao-conhecimento";
 import { getSegmento } from "@/lib/segmentos";
+import { MAX_TEXTO_ORGANIZAR } from "@/lib/organizador-plano";
 import { CATEGORIA_IDS, blocosDoSegmento, classificar, type CategoriaId } from "@/lib/blocos-conhecimento";
 
 type Sb = Awaited<ReturnType<typeof createClient>>;
@@ -26,7 +26,8 @@ function categoriaValida(v: FormDataEntryValue | null): CategoriaId | null {
 
 /** Adiciona um item escrito à mão (já no tema escolhido; se vazio, a gente classifica). */
 export async function criarBloco(formData: FormData) {
-  const conteudo = String(formData.get("conteudo") ?? "").trim().slice(0, 2000);
+  // Sem corte escondido: texto grande é salvo inteiro e a tela oferece organizar com a Ivva.
+  const conteudo = String(formData.get("conteudo") ?? "").trim().slice(0, MAX_TEXTO_ORGANIZAR);
   if (!conteudo) return;
   const supabase = await createClient();
   const tenantId = await tenantDaSessao(supabase);
@@ -130,32 +131,4 @@ export async function moverEntrada(formData: FormData) {
   const supabase = await createClient();
   await supabase.from("knowledge_base").update({ categoria }).eq("id", id);
   revalidatePath("/base-conhecimento");
-}
-
-export type EstadoDivisao = { entradas: string[]; erro: string | null; aviso: string | null };
-
-/** Lê um texto corrido e devolve itens curtos PARA REVISÃO. Não grava nem apaga nada. */
-export async function dividirTextoLongo(entradaId: string): Promise<EstadoDivisao> {
-  const supabase = await createClient();
-  const tenantId = await tenantDaSessao(supabase);
-  if (!tenantId) return { entradas: [], erro: "Só o dono do negócio pode alterar a base de conhecimento.", aviso: null };
-  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(entradaId)) return { entradas: [], erro: "Texto inválido.", aviso: null };
-  const { data: liberado } = await supabase.rpc("ia_registrar_uso", { p_tipo: "dividir_texto", p_limite: 20 });
-  if (liberado !== true) return { entradas: [], erro: "Você atingiu o limite diário desta função. Tente amanhã.", aviso: null };
-
-  const { data: linha } = await supabase.from("knowledge_base").select("conteudo").eq("id", entradaId).maybeSingle();
-  if (!linha?.conteudo) return { entradas: [], erro: "Texto não encontrado.", aviso: null };
-
-  try {
-    const { entradas, truncado } = await extrairEntradasConhecimento({ texto: linha.conteudo });
-    if (entradas.length === 0) return { entradas: [], erro: "Não encontrei fatos claros nesse texto.", aviso: null };
-    return {
-      entradas,
-      erro: null,
-      aviso: truncado ? "O texto era muito longo e a IA parou no meio. Revise: alguns trechos podem ter ficado de fora." : null,
-    };
-  } catch (e) {
-    console.error("[base-conhecimento] falha ao dividir texto", e);
-    return { entradas: [], erro: "Não foi possível dividir o texto agora. Tente de novo em instantes.", aviso: null };
-  }
 }

@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState, useMemo, useState } from "react";
+import { startTransition, useActionState, useMemo, useState } from "react";
+import { pedirOrganizacao, TEXTO_PARA_ORGANIZAR } from "../base-conhecimento/evento-organizar";
 import { atualizarIdentidadeAssistente } from "./actions";
 
 type Identidade = {
@@ -53,6 +54,7 @@ export default function AssistantForm({ identidade, antecedenciaHoras = 0 }: { i
   );
 
   const [tom, setTom] = useState(identidade?.tom ?? "");
+  const [colado, setColado] = useState("");
 
   // O preview mostra o exemplo do preset cujo texto de tom bate com o que
   // está no campo agora — assim ele acompanha tanto o clique num preset
@@ -64,7 +66,15 @@ export default function AssistantForm({ identidade, antecedenciaHoras = 0 }: { i
   );
 
   return (
-    <form action={formAction} className="flex flex-col gap-3">
+    // Envio manual: com `action`, o React limpa o formulário mesmo quando dá erro e o dono perde o que colou.
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        const dados = new FormData(e.currentTarget);
+        startTransition(() => formAction(dados));
+      }}
+      className="flex flex-col gap-3"
+    >
       <div>
         <label htmlFor="nome_assistente" className="!mb-1">
           Nome de quem atende
@@ -198,7 +208,26 @@ export default function AssistantForm({ identidade, antecedenciaHoras = 0 }: { i
           defaultValue={(identidade?.regras ?? []).join("\n")}
           placeholder={"Nunca prometer desconto sem confirmar com o dono\nSempre perguntar o nome na primeira mensagem"}
           className="textarea"
+          onPaste={(e) => {
+            const t = e.clipboardData.getData("text");
+            if (t.length > TEXTO_PARA_ORGANIZAR) setColado(t);
+          }}
         />
+        {colado && (
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-purple/30 bg-purple/5 px-3.5 py-2.5">
+            <p className="text-[12.5px]">Você colou um texto grande. A Ivva pode separar regras, horários, serviços e preços, cada um no lugar certo.</p>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={() => {
+                pedirOrganizacao({ texto: colado });
+                setColado("");
+              }}
+            >
+              Separar com a Ivva
+            </button>
+          </div>
+        )}
       </div>
 
       {error === "ok" ? (

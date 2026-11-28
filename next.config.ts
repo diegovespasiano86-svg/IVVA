@@ -17,6 +17,8 @@ const SECURITY_HEADERS = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // Envio de arquivos por formulário: o padrão do Next é 1 MB; a Vercel aceita até 4,5 MB.
+  experimental: { serverActions: { bodySizeLimit: "4mb" } },
   async rewrites() {
     return [{ source: "/estudio-ivva", destination: "/estudio-ivva/index.html" }];
   },
