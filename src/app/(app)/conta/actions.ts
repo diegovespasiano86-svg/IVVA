@@ -387,10 +387,11 @@ export async function desconectarWhatsApp() {
     .maybeSingle();
   if (!perfil) return;
 
-  await supabase
+  const { error } = await supabase
     .from("whatsapp_accounts")
     .delete()
     .eq("tenant_id", perfil.tenant_id);
+  if (error) throw new Error("Não foi possível desconectar o WhatsApp.");
 
   revalidatePath("/conta");
   revalidatePath("/canais");

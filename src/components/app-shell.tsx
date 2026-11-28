@@ -23,6 +23,7 @@ import TemaApp from "@/components/tema-app";
 import EntradaTela from "@/components/entrada-tela";
 import AjudaFlutuante from "@/components/ajuda/flutuante";
 import TourDaTela from "@/components/ajuda/tour-da-tela";
+import AtalhoRobo from "@/components/atalho-robo";
 import { SuporteModal } from "@/components/suporte/falar-com-suporte";
 import { guiasDoPerfil, norm } from "@/lib/ajuda-busca";
 import { navGroupsForRole, type NavGroup, type Role } from "@/lib/nav";
@@ -283,26 +284,7 @@ export default function AppShell({
             >
               <Search size={19} />
             </button>
-            {roboStatus && (
-              <Link
-                href={roboStatus === "sem-whatsapp" ? "/canais" : "/robo"}
-                title={
-                  roboStatus === "ativo"
-                    ? "O robô está atendendo seus clientes"
-                    : roboStatus === "pausado"
-                      ? "Robô pausado: conversas novas vão direto para atendimento humano"
-                      : "WhatsApp não conectado: o robô ainda não atende. Clique para conectar."
-                }
-                className="mr-1 hidden items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-[12.5px] font-bold hover:bg-white/15 sm:flex"
-              >
-                <span
-                  className={`h-2 w-2 rounded-full ${
-                    roboStatus === "ativo" ? "animate-pulse bg-[#3ddbb4]" : roboStatus === "pausado" ? "bg-[#ffb648]" : "bg-[#ff7a6b]"
-                  }`}
-                />
-                {roboStatus === "ativo" ? "Robô ativo" : roboStatus === "pausado" ? "Robô pausado" : "WhatsApp desconectado"}
-              </Link>
-            )}
+            {roboStatus && <AtalhoRobo status={roboStatus} />}
             <ModoTema />
             <AjudaFlutuante ehDono={role === "dono"} />
             <Link
