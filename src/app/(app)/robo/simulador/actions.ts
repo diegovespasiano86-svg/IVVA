@@ -3,9 +3,10 @@
 import { createClient } from "@/lib/supabase/server";
 import { gerarRespostaWhatsApp, type ContextoConversa } from "@/lib/ai";
 import { buscarFontesDaResposta } from "@/lib/fontes-resposta";
+import type { MidiaParaEnviar } from "@/lib/midias";
 
-export type MensagemSimulada = { remetente: "contato" | "bot"; conteudo: string };
-export type RespostaSimulada = { resposta?: string; erro?: string; pediuHumano?: boolean; fontes?: string[]; opcoesHorario?: string[] };
+export type MensagemSimulada = { remetente: "contato" | "bot"; conteudo: string; midia?: { tipo: "foto" | "video"; url: string; legenda: string } };
+export type RespostaSimulada = { resposta?: string; erro?: string; pediuHumano?: boolean; fontes?: string[]; opcoesHorario?: string[]; midias?: MidiaParaEnviar[] };
 
 // Mesmo formato da caixa de seleção do WhatsApp ("sex 27/11 10:00 Diego").
 function rotuloHorario(s: { professional_nome: string; data_hora: string }): string {
@@ -17,7 +18,7 @@ function rotuloHorario(s: { professional_nome: string; data_hora: string }): str
   return comNome.length <= 24 ? comNome : base.slice(0, 24);
 }
 
-const MAX_MENSAGENS = 24;
+const MAX_MENSAGENS = 40;
 const MAX_CARACTERES = 600;
 
 /**
@@ -99,7 +100,7 @@ export async function simularResposta(historico: MensagemSimulada[]): Promise<Re
     const r = await gerarRespostaWhatsApp(ctx, secret, url, anon);
     // "Base consultada": os itens da base mais ligados à pergunta (mesma busca que o robô usa). Aproximado; falha aqui não atrapalha.
     const fontes = await buscarFontesDaResposta({ url, anon, secret, tenantId: perfil.tenant_id, pergunta: limpo[limpo.length - 1].conteudo });
-    return { resposta: r.resposta, pediuHumano: r.handoffSolicitado, fontes, opcoesHorario: (r.opcoesHorario ?? []).map(rotuloHorario) };
+    return { resposta: r.resposta, pediuHumano: r.handoffSolicitado, fontes, opcoesHorario: (r.opcoesHorario ?? []).map(rotuloHorario), midias: r.midias };
   } catch (e) {
     console.error("[simulador] falha ao gerar resposta de teste", e);
     return { erro: "Não foi possível gerar a resposta de teste agora. Tente de novo em instantes." };

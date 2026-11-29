@@ -43,7 +43,10 @@ export default function SimuladorChat({ nomeAssistente }: { nomeAssistente: stri
         return;
       }
       if (r.erro) setErro(r.erro);
-      if (r.resposta) setMsgs((atual) => [...atual, { remetente: "bot", conteudo: r.resposta! }]);
+      if (r.resposta) {
+        const arquivos: MensagemSimulada[] = (r.midias ?? []).map((m) => ({ remetente: "bot", conteudo: m.registro, midia: { tipo: m.tipo, url: m.url, legenda: m.legenda } }));
+        setMsgs((atual) => [...atual, { remetente: "bot", conteudo: r.resposta! }, ...arquivos]);
+      }
       if (r.resposta && r.fontes?.length) setFontes((f) => ({ ...f, [proximo.length]: r.fontes! }));
       if (r.pediuHumano) setPediuHumano(true);
       setOpcoes(r.opcoesHorario ?? []);
@@ -106,7 +109,19 @@ export default function SimuladorChat({ nomeAssistente }: { nomeAssistente: stri
                   cliente ? "rounded-tr-sm bg-ink-deep text-white" : "rounded-tl-sm border border-border bg-surface"
                 }`}
               >
-                {m.conteudo}
+                {m.midia ? (
+                  <>
+                    {m.midia.tipo === "foto" ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={m.midia.url} alt={m.midia.legenda} className="max-h-[240px] rounded-[10px]" />
+                    ) : (
+                      <video src={m.midia.url} controls preload="metadata" className="max-h-[240px] rounded-[10px]" />
+                    )}
+                    {m.midia.legenda && <p className="mt-1">{m.midia.legenda}</p>}
+                  </>
+                ) : (
+                  m.conteudo
+                )}
               </div>
               {cliente && (
                 <span className="mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-surface-soft text-ink-soft">
@@ -114,7 +129,7 @@ export default function SimuladorChat({ nomeAssistente }: { nomeAssistente: stri
                 </span>
               )}
             </div>
-            {!cliente && <FeedbackResposta pergunta={msgs[i - 1]?.conteudo ?? ""} fontes={fontes[i]} />}
+            {!cliente && !m.midia && <FeedbackResposta pergunta={msgs[i - 1]?.conteudo ?? ""} fontes={fontes[i]} />}
             </Fragment>
           );
         })}

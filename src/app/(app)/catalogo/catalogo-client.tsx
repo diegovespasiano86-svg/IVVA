@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import { custoDaFicha, rotuloTipo } from "@/lib/catalogo";
 import type { Termos } from "@/lib/termos";
@@ -337,6 +338,9 @@ export function LinhaItem({ item, ehDono, estoqueLiberado, insumos, termos, indi
           )}
           {ehDono && item.tipo === "servico" && estoqueLiberado && (
             <button type="button" onClick={() => setPainel(painel === "ficha" ? null : "ficha")} className="btn btn-secondary btn-sm">Ficha técnica</button>
+          )}
+          {ehDono && item.tipo !== "insumo" && item.ativo && (
+            <Link href={`/midias?item=${item.id}`} className="btn btn-secondary btn-sm">Fotos</Link>
           )}
           {ehDono && <button type="button" onClick={() => setPainel(painel === "editar" ? null : "editar")} className="btn btn-secondary btn-sm">Editar</button>}
           {ehDono && (

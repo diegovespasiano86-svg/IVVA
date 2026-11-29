@@ -7,6 +7,7 @@ import { podeEnviarAutomatico } from "@/lib/automacao";
 import { temRecurso } from "@/lib/planos";
 import { linkAdicionarAgenda } from "@/lib/google-agenda";
 import { calendarioProximosDias, lerDataHora, retornoEmBrasilia } from "@/lib/horario-brasilia";
+import { descreverMidias, escolherMidias, type MidiaDoNegocio, type MidiaParaEnviar } from "@/lib/midias";
 
 const ANTHROPIC_API = "https://api.anthropic.com/v1/messages";
 const ANTHROPIC_VERSION = "2023-06-01";
@@ -83,6 +84,8 @@ export type ResultadoIA = {
   /** horários oferecidos na última consulta de disponibilidade desse turno
    * (pra mandar como lista clicável no WhatsApp, além do texto) */
   opcoesHorario?: Slot[];
+  /** fotos/vídeos a enviar logo depois do texto */
+  midias?: MidiaParaEnviar[];
   /** true quando a IA ofereceu horário(s) nessa resposta mas o cliente
    * ainda não confirmou — usado pra recuperação de conversa esfriada. */
   propostaPendente: boolean;
@@ -375,6 +378,21 @@ const TOOLS = [
   },
 ] as const;
 
+const FERRAMENTA_MIDIA = {
+  name: "enviar_midia",
+  description:
+    "Envia ao cliente fotos ou vídeo cadastrados pelo dono (de um produto/serviço ou a apresentação da empresa). Só funciona para os alvos da lista de fotos e vídeos disponíveis. Os arquivos saem logo depois da sua mensagem de texto.",
+  input_schema: {
+    type: "object",
+    properties: {
+      alvo: { type: "string", description: "Exatamente o alvo da lista: empresa ou o código do item" },
+      tipo: { type: "string", enum: ["foto", "video"] },
+      pediu_de_novo: { type: "boolean", description: "true só se o cliente pediu para receber de novo algo já enviado" },
+    },
+    required: ["alvo", "tipo"],
+  },
+} as const;
+
 type ClaudeContentBlock =
   | { type: "text"; text: string }
   | { type: "tool_use"; id: string; name: string; input: Record<string, unknown> }
@@ -386,8 +404,8 @@ type ClaudeMessage = {
 };
 
 /** Ferramentas que o plano do negócio inclui (as demais nem aparecem para a IA). */
-function ferramentasDoPlano(plano: string | null | undefined) {
-  return TOOLS.filter(
+function ferramentasDoPlano(plano: string | null | undefined, temMidia = false) {
+  return [...TOOLS, ...(temMidia ? [FERRAMENTA_MIDIA] : [])].filter(
     (f) =>
       !(f.name === "entrar_lista_espera" && !temRecurso(plano, "fila_espera")) &&
       !(f.name === "remarcar_ou_cancelar_agendamento" && !temRecurso(plano, "cancelamento_pelo_chat")) &&
@@ -395,7 +413,7 @@ function ferramentasDoPlano(plano: string | null | undefined) {
   );
 }
 
-async function chamarClaude(system: string, messages: ClaudeMessage[], plano: string | null | undefined) {
+async function chamarClaude(system: string, messages: ClaudeMessage[], plano: string | null | undefined, temMidia: boolean) {
   const res = await fetch(ANTHROPIC_API, {
     method: "POST",
     headers: headers(),
@@ -404,7 +422,7 @@ async function chamarClaude(system: string, messages: ClaudeMessage[], plano: st
       max_tokens: 1024,
       system,
       messages,
-      tools: ferramentasDoPlano(plano),
+      tools: ferramentasDoPlano(plano, temMidia),
     }),
   });
   const data = await res.json();
@@ -453,6 +471,7 @@ const FERRAMENTAS_SOMENTE_LEITURA = new Set([
   "consultar_disponibilidade",
   "consultar_catalogo",
   "consultar_avisos_ativos",
+  "enviar_midia", // só escolhe os arquivos; quem envia é o webhook (o simulador apenas mostra)
 ]);
 
 async function executarFerramenta(
@@ -462,8 +481,10 @@ async function executarFerramenta(
   secret: string,
   supabaseUrl: string,
   anonKey: string,
+  midias: MidiaDoNegocio[],
+  fila: MidiaParaEnviar[],
 ): Promise<{ resultado: string; handoff: boolean; slots?: Slot[]; reservaFeita?: boolean }> {
-  if (!ferramentasDoPlano(ctx.plano).some((f) => f.name === nome)) {
+  if (!ferramentasDoPlano(ctx.plano, midias.length > 0).some((f) => f.name === nome)) {
     return { resultado: "Esse recurso não está disponível neste atendimento. Siga a conversa sem usá-lo; se precisar, chame solicitar_atendimento_humano.", handoff: false };
   }
   if (ctx.simulacao && !FERRAMENTAS_SOMENTE_LEITURA.has(nome)) {
@@ -667,6 +688,27 @@ async function executarFerramenta(
     return { resultado: JSON.stringify(data), handoff: false };
   }
 
+  if (nome === "enviar_midia") {
+    const { escolhidas, motivo } = escolherMidias({
+      midias,
+      alvo: String(input.alvo ?? ""),
+      tipo: input.tipo === "video" ? "video" : "foto",
+      historico: ctx.historico,
+      jaNaFila: fila,
+      pediuDeNovo: input.pediu_de_novo === true,
+      supabaseUrl,
+    });
+    fila.push(...escolhidas);
+    const aviso = motivo
+      ? {
+          nao_existe: "Não há esse tipo de arquivo para esse alvo. Não prometa enviar.",
+          ja_enviado: "Isso já foi enviado nesta conversa. Só reenvie se o cliente pedir de novo (pediu_de_novo=true).",
+          limite: "Já há o máximo de arquivos nesta resposta.",
+        }[motivo]
+      : `${escolhidas.length} arquivo(s) vão logo depois da sua mensagem. Responda em uma frase curta apresentando, sem descrever o que você não sabe sobre a imagem e sem colar links.`;
+    return { resultado: JSON.stringify({ ok: !motivo, aviso_para_voce: aviso }), handoff: false };
+  }
+
   if (nome === "consultar_catalogo") {
     const { data, error } = await supabase.rpc("ia_consultar_catalogo", {
       p_secret: secret,
@@ -759,7 +801,24 @@ export async function gerarRespostaWhatsApp(
   } catch {
     ctx = { ...ctx, plano: "essencial" };
   }
-  const system = montarSystemPrompt(ctx);
+  // Fotos e vídeos do negócio. Se a consulta falhar, o atendimento segue normalmente, só sem mídia.
+  let midias: MidiaDoNegocio[] = [];
+  try {
+    const { createClient } = await import("@supabase/supabase-js");
+    const { data } = await createClient(supabaseUrl, anonKey).rpc("ia_midias", { p_secret: secret, p_tenant_id: ctx.tenantId });
+    if (Array.isArray(data)) midias = data as MidiaDoNegocio[];
+  } catch (err) {
+    console.error("[ia] falha ao ler fotos e vídeos", err);
+  }
+  const fila: MidiaParaEnviar[] = [];
+  const system = [
+    montarSystemPrompt(ctx),
+    midias.length > 0
+      ? `FOTOS E VÍDEOS: quando o cliente perguntar ou se interessar por um item da lista abaixo, ou quando você sugerir um deles, envie as fotos com enviar_midia. Quando quiser conhecer a empresa, envie a apresentação. Vídeo: só envie se o cliente pediu ou aceitou (por exemplo, depois de você perguntar se quer ver um vídeo). Não envie nada que não ajude a resposta. Linhas do histórico que começam com 📎 são registros automáticos do sistema sobre o que já foi enviado: nunca escreva essas linhas você mesmo; para enviar, use a ferramenta.\nFotos e vídeos disponíveis:\n${descreverMidias(midias)}`
+      : "",
+  ]
+    .filter(Boolean)
+    .join("\n\n");
   // Cliente falou com o robô: sai da primeira etapa do funil (só anda para frente).
   await avancarFunil(ctx, "contato", secret, supabaseUrl, anonKey);
 
@@ -794,7 +853,7 @@ export async function gerarRespostaWhatsApp(
   let confirmacaoReserva: string | null = null;
 
   for (let turno = 0; turno < MAX_TOOL_TURNS; turno++) {
-    const resposta = await chamarClaude(system, messages, ctx.plano);
+    const resposta = await chamarClaude(system, messages, ctx.plano, midias.length > 0);
 
     const blocosTexto = resposta.content.filter((b) => b.type === "text") as { type: "text"; text: string }[];
     const blocosFerramenta = resposta.content.filter((b) => b.type === "tool_use") as {
@@ -810,6 +869,7 @@ export async function gerarRespostaWhatsApp(
         resposta: texto || "Certo!",
         handoffSolicitado,
         opcoesHorario,
+        midias: fila,
         propostaPendente: Boolean(opcoesHorario && opcoesHorario.length > 0),
       };
     }
@@ -827,6 +887,8 @@ export async function gerarRespostaWhatsApp(
         secret,
         supabaseUrl,
         anonKey,
+        midias,
+        fila,
       );
       if (handoff) handoffSolicitado = true;
       // Só guarda a última lista de horários oferecida; se depois disso o
@@ -844,7 +906,7 @@ export async function gerarRespostaWhatsApp(
   }
 
   if (confirmacaoReserva) {
-    return { resposta: confirmacaoReserva, handoffSolicitado, propostaPendente: false };
+    return { resposta: confirmacaoReserva, handoffSolicitado, propostaPendente: false, midias: fila };
   }
 
   return {

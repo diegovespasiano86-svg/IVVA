@@ -108,6 +108,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { href: "/robo", label: "Personalidade e regras", roles: DONO },
       { href: "/base-conhecimento", label: "Base de conhecimento", roles: DONO },
+      { href: "/midias", label: "Fotos e vídeos", roles: DONO },
       { href: "/robo/simulador", label: "Simulador", roles: DONO },
     ],
   },

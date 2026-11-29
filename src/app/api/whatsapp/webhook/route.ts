@@ -6,6 +6,7 @@ import {
   sendWhatsAppText,
   sendWhatsAppAudio,
   sendWhatsAppInteractiveList,
+  sendWhatsAppMedia,
   baixarMidiaWhatsApp,
   erroDeContaWhatsApp,
   type WhatsAppCreds,
@@ -552,8 +553,9 @@ async function enviarRespostaEregistrar(params: {
   opcoesHorario?: { professional_id: string; professional_nome: string; data_hora: string }[];
   viaAudio?: boolean;
   fontes?: string[];
+  midias?: ResultadoIA["midias"];
 }) {
-  const { supabase, internalSecret, creds, waId, resposta, resultado, opcoesHorario, viaAudio, fontes } = params;
+  const { supabase, internalSecret, creds, waId, resposta, resultado, opcoesHorario, viaAudio, fontes, midias } = params;
 
   let envio: { messages?: { id?: string }[] } | undefined;
   let enviouPorAudio = false;
@@ -603,6 +605,22 @@ async function enviarRespostaEregistrar(params: {
     p_wa_message_id: envio?.messages?.[0]?.id ?? null,
     p_fontes: fontes && fontes.length > 0 ? fontes : null,
   });
+
+  // Fotos e vídeos escolhidos pelo robô. Cada um enviado vira uma linha no histórico; falha não derruba o resto.
+  for (const m of midias ?? []) {
+    try {
+      const enviado = await sendWhatsAppMedia(creds, waId, m.tipo, m.url, m.legenda);
+      await supabase.rpc("record_bot_reply", {
+        p_secret: internalSecret,
+        p_conversation_id: resultado.conversation_id,
+        p_conteudo: m.registro,
+        p_wa_message_id: enviado.messages?.[0]?.id ?? null,
+        p_fontes: null,
+      });
+    } catch (err) {
+      console.error("[whatsapp webhook] falha ao mandar foto/vídeo", err);
+    }
+  }
 
   // Lista clicável com os horários — mandada como mensagem separada, logo
   // depois do texto. Falha aqui não é grave (o cliente já recebeu a
@@ -988,11 +1006,13 @@ async function processarMensagem(params: {
 
   let resposta: string;
   let opcoesHorario: ResultadoIA["opcoesHorario"];
+  let midias: ResultadoIA["midias"];
   let iaRespondeu = false;
   try {
     const resultadoIA = await gerarRespostaWhatsApp(ctx, internalSecret, supabaseUrl, anonKey, imagemAnexada);
     resposta = resultadoIA.resposta;
     opcoesHorario = resultadoIA.opcoesHorario;
+    midias = resultadoIA.midias;
     iaRespondeu = true;
 
     // Ofereceu horário e o cliente ainda não confirmou — guarda pra
@@ -1073,6 +1093,7 @@ async function processarMensagem(params: {
     opcoesHorario,
     viaAudio,
     fontes,
+    midias,
   });
 
   // Agendou, remarcou ou cancelou nesta conversa? Leva para a Google Agenda do dono (sem efeito se ele não ligou).

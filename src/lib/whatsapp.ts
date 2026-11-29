@@ -172,6 +172,32 @@ export async function sendWhatsAppAudio(
   return data;
 }
 
+// Foto ou vídeo por link público (a Meta baixa o arquivo). Só dentro da janela de 24h, como o texto.
+export async function sendWhatsAppMedia(
+  creds: WhatsAppCreds,
+  to: string,
+  tipo: "foto" | "video",
+  link: string,
+  legenda?: string,
+) {
+  const { phoneNumberId, token } = creds;
+  const campo = tipo === "foto" ? "image" : "video";
+  const res = await fetch(`https://graph.facebook.com/${GRAPH_API_VERSION}/${phoneNumberId}/messages`, {
+    method: "POST",
+    signal: AbortSignal.timeout(10000),
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      messaging_product: "whatsapp",
+      to,
+      type: campo,
+      [campo]: { link, ...(legenda ? { caption: legenda.slice(0, 1024) } : {}) },
+    }),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data?.error?.message ?? "Falha ao enviar mídia no WhatsApp");
+  return data as { messages?: { id?: string }[] };
+}
+
 // Lista interativa (até 10 linhas, cada uma clicável) — usada pra oferecer
 // horários de agenda sem o cliente ter que digitar. O `id` de cada linha
 // volta no webhook (interactive.list_reply.id) quando a pessoa escolhe.
