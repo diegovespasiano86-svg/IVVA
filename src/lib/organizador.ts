@@ -1,6 +1,7 @@
 // A Ivva lê o texto (ou PDF) do dono e separa em personalidade, regras, horários, catálogo, equipe e base.
 // Mesmo padrão de lib/ai.ts: fetch direto na Messages API. A resposta vem por ferramenta (formato garantido).
 import { dividirEmPartes, juntarPlanos, normalizarPlano, type Plano } from "@/lib/organizador-plano";
+import { registrarConsumo } from "@/lib/consumo-ia";
 
 const ANTHROPIC_API = "https://api.anthropic.com/v1/messages";
 const ANTHROPIC_VERSION = "2023-06-01";
@@ -99,6 +100,7 @@ async function lerParte(content: Bloco[]): Promise<{ plano: Plano; truncado: boo
 
   const data = await res.json();
   if (!res.ok) throw new Error(data?.error?.message ?? "Falha ao ler o conteúdo");
+  await registrarConsumo("organizar", MODEL, data.usage);
   const uso = ((data.content ?? []) as { type: string; input?: unknown }[]).find((b) => b.type === "tool_use");
   if (!uso) throw new Error("A IA não devolveu as informações organizadas");
   return { plano: normalizarPlano(uso.input), truncado: data.stop_reason === "max_tokens" };

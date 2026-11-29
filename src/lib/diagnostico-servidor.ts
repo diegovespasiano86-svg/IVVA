@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { registrarConsumo } from "@/lib/consumo-ia";
 import { gerarRelatorioDiagnostico, type Respostas } from "@/lib/diagnostico";
 
 /**
@@ -13,7 +14,7 @@ export async function gerarESalvarRelatorio(tenantId: string): Promise<{ ok: boo
     const { data, error } = await supabase.rpc("diagnostico_para_relatorio", { p_secret: secret, p_tenant: tenantId });
     if (error || !data) throw new Error(error?.message ?? "diagnóstico não encontrado");
     const d = data as { respostas: Respostas; negocio: string; segmento: string | null; plano: string | null };
-    const relatorio = await gerarRelatorioDiagnostico(d);
+    const relatorio = await gerarRelatorioDiagnostico({ ...d, aoMedir: (modelo, uso) => registrarConsumo("diagnostico", modelo, uso, tenantId) });
     const { error: erroSalvar } = await supabase.rpc("diagnostico_salvar_relatorio", { p_secret: secret, p_tenant: tenantId, p_relatorio: relatorio });
     if (erroSalvar) throw new Error(erroSalvar.message);
     return { ok: true };

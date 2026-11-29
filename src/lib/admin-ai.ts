@@ -8,6 +8,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { sendWhatsAppText, sendWhatsAppTemplate, type WhatsAppCreds } from "@/lib/whatsapp";
 import { podeEnviarAutomatico } from "@/lib/automacao";
+import { registrarConsumo } from "@/lib/consumo-ia";
 
 const ANTHROPIC_API = "https://api.anthropic.com/v1/messages";
 const ANTHROPIC_VERSION = "2023-06-01";
@@ -130,7 +131,7 @@ async function chamarClaude(system: string, messages: ClaudeMessage[]) {
   });
   const data = await res.json();
   if (!res.ok) throw new Error(data?.error?.message ?? "Falha ao chamar a IA");
-  return data as { content: ClaudeContentBlock[]; stop_reason: string };
+  return data as { content: ClaudeContentBlock[]; stop_reason: string; usage?: import("@/lib/consumo-ia").UsoIA };
 }
 
 function ehErroDeJanela(msg: string) {
@@ -313,6 +314,7 @@ export async function gerarRespostaAdmin(
 
   for (let turno = 0; turno < MAX_TOOL_TURNS; turno++) {
     const resposta = await chamarClaude(system, messages);
+    await registrarConsumo("assistente_dono", MODEL, resposta.usage, ctx.tenantId);
 
     const blocosTexto = resposta.content.filter((b) => b.type === "text") as { type: "text"; text: string }[];
     const blocosFerramenta = resposta.content.filter((b) => b.type === "tool_use") as {

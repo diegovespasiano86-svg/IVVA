@@ -59,7 +59,7 @@ async function tratar(request: NextRequest) {
 
     try {
       if (acao === "observar") {
-        const o = l.transcript ? await observarConversa(l.transcript) : null;
+        const o = l.transcript ? await observarConversa(l.transcript, l.tenant_id) : null;
         // Sem resposta da IA: marca como revisado e segue como "aguardando", para nunca ficar em laço.
         const ok = await aplicar(l.conversation_id, "revisado", o
           ? { situacao: o.situacao, texto: montarNota(o), email: o.email, data_nascimento: o.dataNascimento }

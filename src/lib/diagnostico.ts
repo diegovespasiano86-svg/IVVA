@@ -145,6 +145,8 @@ export async function gerarRelatorioDiagnostico(dados: {
   segmento: string | null;
   plano: string | null;
   respostas: Respostas;
+  /** Registro do consumo, passado pelo servidor (este arquivo também vai para o navegador). */
+  aoMedir?: (modelo: string, uso: import("@/lib/consumo-ia").UsoIA | undefined) => Promise<void>;
 }): Promise<RelatorioDiagnostico> {
   const key = process.env.ANTHROPIC_API_KEY;
   if (!key) throw new Error("IA não configurada (falta ANTHROPIC_API_KEY)");
@@ -177,7 +179,8 @@ export async function gerarRelatorioDiagnostico(dados: {
     signal: AbortSignal.timeout(90_000),
   });
   if (!res.ok) throw new Error(`IA respondeu ${res.status}: ${(await res.text().catch(() => "")).slice(0, 200)}`);
-  const corpo = (await res.json()) as { content?: { type: string; text?: string }[] };
+  const corpo = (await res.json()) as { content?: { type: string; text?: string }[]; usage?: import("@/lib/consumo-ia").UsoIA };
+  await dados.aoMedir?.(modelo, corpo.usage);
   const texto = (corpo.content ?? []).filter((c) => c.type === "text").map((c) => c.text ?? "").join("");
   const inicio = texto.indexOf("{");
   const fim = texto.lastIndexOf("}");

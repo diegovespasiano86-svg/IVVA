@@ -3,6 +3,8 @@
 // Messages API. Nunca grava direto na base de conhecimento; só sugere
 // (ver knowledge_base_sugestoes), pro dono revisar em Base de conhecimento.
 
+import { registrarConsumo } from "@/lib/consumo-ia";
+
 const ANTHROPIC_API = "https://api.anthropic.com/v1/messages";
 const ANTHROPIC_VERSION = "2023-06-01";
 const MODEL = process.env.ANTHROPIC_MODEL ?? "claude-sonnet-5";
@@ -56,6 +58,7 @@ export async function sugerirFatoConhecimento(
       console.error("[sugestao-conhecimento] falha na API", data?.error);
       return null;
     }
+    await registrarConsumo("sugestao", MODEL, data.usage);
 
     type ContentBlock = { type: string; text?: string };
     const textoResposta = ((data.content ?? []) as ContentBlock[])

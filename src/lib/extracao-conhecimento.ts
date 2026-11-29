@@ -2,6 +2,8 @@
 // ou transcrição de áudio — mesmo espírito de lib/ai.ts: fetch direto na
 // Messages API, sem SDK.
 
+import { registrarConsumo } from "@/lib/consumo-ia";
+
 const ANTHROPIC_API = "https://api.anthropic.com/v1/messages";
 const ANTHROPIC_VERSION = "2023-06-01";
 const MODEL = process.env.ANTHROPIC_MODEL ?? "claude-sonnet-5";
@@ -77,6 +79,7 @@ export async function extrairEntradasConhecimento(params: {
       data?.error?.message ?? "Falha ao processar o conteúdo enviado",
     );
   }
+  await registrarConsumo("ler_conteudo", MODEL, data.usage);
 
   type ContentBlock = { type: string; text?: string };
   const textoResposta = ((data.content ?? []) as ContentBlock[])

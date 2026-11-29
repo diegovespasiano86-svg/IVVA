@@ -4,6 +4,7 @@
 // gera o resumo por contato que a IA usa de contexto.
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { registrarConsumo } from "@/lib/consumo-ia";
 
 const ANTHROPIC_API = "https://api.anthropic.com/v1/messages";
 const ANTHROPIC_VERSION = "2023-06-01";
@@ -110,6 +111,7 @@ export type ResumoHistorico = {
 // nunca aplica direto no funil.
 export async function resumirHistoricoContato(
   mensagens: { remetente: "contato" | "negocio"; conteudo: string | null }[],
+  tenantId: string | null = null,
 ): Promise<ResumoHistorico | null> {
   const key = process.env.ANTHROPIC_API_KEY;
   if (!key || mensagens.length === 0) return null;
@@ -144,6 +146,7 @@ export async function resumirHistoricoContato(
   }
 
   const data = await resp.json();
+  await registrarConsumo("historico_whatsapp", MODEL, data?.usage, tenantId);
   const textoResposta = data?.content?.[0]?.text ?? "";
 
   try {
@@ -190,7 +193,7 @@ export async function processarResumosHistoricoPendentes(
       });
       const mensagens = (mensagensData ?? []) as { remetente: "contato" | "negocio"; conteudo: string | null }[];
 
-      const resultado = await resumirHistoricoContato(mensagens);
+      const resultado = await resumirHistoricoContato(mensagens, item.tenant_id);
       if (!resultado) {
         falhas++;
         continue;

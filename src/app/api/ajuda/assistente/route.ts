@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { manualDaVi } from "@/lib/vi-conhecimento";
 import { guiasDoPerfil } from "@/lib/ajuda-busca";
+import { registrarConsumo } from "@/lib/consumo-ia";
 
 // "Pergunte a Ivva": a Ivva responde dúvidas de uso com base SÓ no manual da ivva (lib/vi-conhecimento.ts:
 // menu, guias, transcrição dos vídeos, planos, problemas comuns). Só explica e indica a tela ou o vídeo;
@@ -112,6 +113,7 @@ export async function POST(req: Request) {
       body: JSON.stringify({ model: MODEL, max_tokens: 600, system, messages: mensagens }),
     });
     const data = await res.json();
+    if (res.ok) await registrarConsumo("ajuda", MODEL, data.usage);
     if (!res.ok) {
       console.error("[ajuda-assistente] falha na API", data?.error);
       return NextResponse.json({ erro: "Não consegui responder agora. Tente de novo em instantes." }, { status: 502 });

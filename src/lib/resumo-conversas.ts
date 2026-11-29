@@ -4,6 +4,7 @@
 // resumo individual em /conversas/[id].
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { registrarConsumo } from "@/lib/consumo-ia";
 
 const ANTHROPIC_API = "https://api.anthropic.com/v1/messages";
 const ANTHROPIC_VERSION = "2023-06-01";
@@ -64,7 +65,7 @@ type ResumoConversa = {
   motivo_perda: string;
 };
 
-export async function resumirConversa(transcript: string): Promise<ResumoConversa> {
+export async function resumirConversa(transcript: string, tenantId: string | null = null): Promise<ResumoConversa> {
   const res = await fetch(ANTHROPIC_API, {
     method: "POST",
     headers: headers(),
@@ -80,6 +81,7 @@ export async function resumirConversa(transcript: string): Promise<ResumoConvers
   if (!res.ok) {
     throw new Error(data?.error?.message ?? "Falha ao resumir a conversa");
   }
+  await registrarConsumo("resumo_conversa", MODEL, data.usage, tenantId);
 
   type ContentBlock = { type: string; text?: string };
   const textoResposta = ((data.content ?? []) as ContentBlock[])
@@ -143,7 +145,7 @@ export async function processarResumosPendentes(
   for (const item of pendentes) {
     if (!item.transcript?.trim()) continue;
     try {
-      const resultado = await resumirConversa(item.transcript);
+      const resultado = await resumirConversa(item.transcript, item.tenant_id);
       const { error: recordError } = await supabase.rpc("record_conversation_summary", {
         p_secret: secret,
         p_conversation_id: item.conversation_id,

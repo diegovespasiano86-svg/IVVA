@@ -163,6 +163,12 @@ export default async function AdminPage() {
           </div>
           <div className="flex gap-2">
             <Link
+              href="/admin/painel"
+              className="rounded-[10px] bg-[#0f1438] px-3.5 py-2 text-[12.5px] font-semibold text-white hover:opacity-90"
+            >
+              Central de controle
+            </Link>
+            <Link
               href="/admin/clientes"
               className="rounded-[10px] bg-purple px-3.5 py-2 text-[12.5px] font-semibold text-white hover:opacity-90"
             >

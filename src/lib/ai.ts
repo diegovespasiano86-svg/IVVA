@@ -8,6 +8,7 @@ import { temRecurso } from "@/lib/planos";
 import { linkAdicionarAgenda } from "@/lib/google-agenda";
 import { calendarioProximosDias, lerDataHora, retornoEmBrasilia } from "@/lib/horario-brasilia";
 import { SITUACOES, algumEnvioLigado, descreverMidias, descreverRegras, escolherMidias, lerRegras, type MidiaDoNegocio, type MidiaParaEnviar, type Regras } from "@/lib/midias";
+import { registrarConsumo } from "@/lib/consumo-ia";
 
 const ANTHROPIC_API = "https://api.anthropic.com/v1/messages";
 const ANTHROPIC_VERSION = "2023-06-01";
@@ -430,7 +431,7 @@ async function chamarClaude(system: string, messages: ClaudeMessage[], plano: st
   if (!res.ok) {
     throw new Error(data?.error?.message ?? "Falha ao chamar a IA");
   }
-  return data as { content: ClaudeContentBlock[]; stop_reason: string };
+  return data as { content: ClaudeContentBlock[]; stop_reason: string; usage?: import("@/lib/consumo-ia").UsoIA };
 }
 
 type Slot = { professional_id: string; professional_nome: string; data_hora: string };
@@ -863,6 +864,7 @@ export async function gerarRespostaWhatsApp(
 
   for (let turno = 0; turno < MAX_TOOL_TURNS; turno++) {
     const resposta = await chamarClaude(system, messages, ctx.plano, midias.length > 0);
+    await registrarConsumo(ctx.simulacao ? "simulador" : "atendimento", MODEL, resposta.usage, ctx.tenantId);
 
     const blocosTexto = resposta.content.filter((b) => b.type === "text") as { type: "text"; text: string }[];
     const blocosFerramenta = resposta.content.filter((b) => b.type === "tool_use") as {

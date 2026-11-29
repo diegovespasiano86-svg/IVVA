@@ -1,6 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { emailOnboardingParado, enviarEmail } from "./email";
 import { SUPORTE_WHATSAPP } from "./suporte";
+import { linkWhatsapp } from "./link-whatsapp";
 
 // Rescue: o agente de retenção da ivva. Regras fixas (nada de desconto inventado pela IA), executadas pelo cron
 // diário. Fase 1: quem não preencheu nada recebe contato a cada 5 dias; presente "plano acima por 30 dias".
@@ -46,12 +47,7 @@ export function mensagemWhatsappOnboarding(p: { nome: string | null; negocio: st
   return `${ola} O robô do ${p.negocio ?? "seu negócio"} ainda está esperando as informações para começar a atender. Se preferir, me manda um áudio aqui com os serviços, preços e horários que eu mesmo preencho para você. Combinado?`;
 }
 
-export function linkWhatsapp(telefone: string | null | undefined, texto: string): string | null {
-  const so = (telefone ?? "").replace(/\D/g, "");
-  if (so.length < 10) return null;
-  const numero = so.length <= 11 ? `55${so}` : so;
-  return `https://wa.me/${numero}?text=${encodeURIComponent(texto)}`;
-}
+export { linkWhatsapp };
 
 export const LINK_SUPORTE_RESCUE = `https://wa.me/${SUPORTE_WHATSAPP}`;
 

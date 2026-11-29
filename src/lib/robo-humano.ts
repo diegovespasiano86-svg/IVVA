@@ -241,7 +241,7 @@ export type Observacao = {
   dataNascimento: string;
 };
 
-export async function observarConversa(transcript: string): Promise<Observacao | null> {
+export async function observarConversa(transcript: string, tenantId: string | null = null): Promise<Observacao | null> {
   const key = process.env.ANTHROPIC_API_KEY;
   if (!key) return null;
   try {
@@ -260,6 +260,8 @@ export async function observarConversa(transcript: string): Promise<Observacao |
       console.error("[robo-humano] IA recusou", data?.error?.message);
       return null;
     }
+    const { registrarConsumo } = await import("@/lib/consumo-ia");
+    await registrarConsumo("observador", MODELO_BARATO, data.usage, tenantId);
     const texto = ((data.content ?? []) as { type: string; text?: string }[])
       .filter((b) => b.type === "text")
       .map((b) => b.text ?? "")

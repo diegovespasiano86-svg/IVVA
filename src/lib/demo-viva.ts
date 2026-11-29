@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { createClient } from "@/lib/supabase/server";
+import { registrarConsumo } from "@/lib/consumo-ia";
 
 // Demonstração viva (público, sem login). Custo de IA controlado por limite por visitante (IP com hash)
 // e teto diário global, guardados no banco (função demo_registrar_uso). Se o limite não puder ser
@@ -40,6 +41,7 @@ export async function chamarClaude(system: string, mensagens: { role: "user" | "
   });
   const data = await res.json();
   if (!res.ok) throw new Error("falha-ia");
+  await registrarConsumo("demo_site", MODELO_DEMO, data.usage, null);
   return ((data.content ?? []) as { type: string; text?: string }[])
     .filter((b) => b.type === "text")
     .map((b) => b.text ?? "")
