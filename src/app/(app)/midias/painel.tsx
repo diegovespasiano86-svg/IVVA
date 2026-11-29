@@ -225,7 +225,7 @@ export default function PainelMidias({ tenantId, itens, arquivos, itemInicial, r
 
   // Prévia: usa um produto que já tem foto (ou o primeiro) e os arquivos de verdade quando existem.
   const exemplo = itens.find((i) => fotoDo(i.id)) ?? itens[0];
-  const nomeEx = exemplo?.nome ?? "seu produto";
+  const nomeEx = exemplo?.nome ?? "Produto exemplo";
   const precoEx = exemplo && exemplo.preco > 0 ? dinheiro.format(exemplo.preco) : "";
   const conversa: Record<Situacao, [string, string]> = {
     pediu: [`Tem foto de ${nomeEx}?`, "Tenho sim, olha só:"],
