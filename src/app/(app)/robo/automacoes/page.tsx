@@ -22,9 +22,9 @@ export default async function AutomacoesDoRoboPage() {
     <div>
       <AbasRobo ativa="/robo/automacoes" />
       <div className="card max-w-[760px] px-5 py-4">
-        <p className="mb-1 text-[14px] font-bold">Pós-venda, vendas e automações</p>
+        <p className="mb-1 text-[14px] font-bold">O que o robô faz sozinho</p>
         <p className="mb-4 text-[12px] text-ink-faint">
-          Pós-venda, reengajamento, aniversário e o canal de comandos que você usa pra falar com o robô como dono.
+          Mensagem depois da venda, chamar quem sumiu, parabéns no aniversário e os comandos que você manda ao robô pelo WhatsApp.
         </p>
         <BotSettingsForm
           settings={botSettings}

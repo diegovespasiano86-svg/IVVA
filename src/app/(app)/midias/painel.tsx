@@ -1,10 +1,11 @@
 "use client";
 
+import { ImagePlus, Video } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { BUCKET_MIDIAS, LIMITES, MAX_ENVIO_POR_RESPOSTA, MAX_TOTAL_MB, MAX_VIDEO_MB, SITUACOES, type Regras, type Situacao, type TipoMidia } from "@/lib/midias";
+import { BUCKET_MIDIAS, LIMITES, MAX_ENVIO_POR_RESPOSTA, MAX_TOTAL_MB, MAX_VIDEO_MB, REGRAS_PADRAO, SITUACOES, type Regras, type Situacao, type TipoMidia } from "@/lib/midias";
 import { prepararArquivo } from "@/lib/midias-arquivo";
 
 export type Item = { id: string; nome: string; categoria: string | null; preco: number };
@@ -12,6 +13,23 @@ export type Arquivo = { id: string; tipo: TipoMidia; path: string; legenda: stri
 
 const MB = 1048576;
 const dinheiro = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+const decimal = (n: number) => n.toLocaleString("pt-BR", { maximumFractionDigits: 1 });
+
+// Opções prontas de um clique; o dono ainda pode ligar e desligar uma a uma na tabela.
+const soPedidos = (ligado: boolean): Regras => ({
+  pediu: { foto: ligado, video: ligado },
+  pergunta: { foto: false, video: false },
+  pedido: { foto: false, video: false },
+  sugestao: { foto: false, video: false },
+  empresa: { foto: false, video: false },
+  perguntar_video: true,
+});
+const PRONTAS: { rotulo: string; regras: Regras }[] = [
+  { rotulo: "Recomendado", regras: REGRAS_PADRAO },
+  { rotulo: "Só quando pedirem", regras: soPedidos(true) },
+  { rotulo: "Não enviar", regras: soPedidos(false) },
+];
+const iguais = (a: Regras, b: Regras) => a.perguntar_video === b.perguntar_video && SITUACOES.every(({ id }) => a[id].foto === b[id].foto && a[id].video === b[id].video);
 
 function mensagemDoBanco(msg: string): string {
   if (msg.includes("midia_limite_item")) return "esse espaço já está ocupado. Apague o arquivo atual para trocar.";
@@ -67,11 +85,13 @@ function Vazio({ rotulo, tipo, enviando, aoEscolher, varios = false }: { rotulo:
           setSobre(false);
           if (!enviando) aoEscolher(Array.from(e.dataTransfer.files).slice(0, varios ? 20 : 1));
         }}
-        className={`flex aspect-square w-full flex-col items-center justify-center gap-1 rounded-[12px] border-2 border-dashed px-2 text-center text-[12px] font-semibold transition-colors hover:border-purple hover:text-purple disabled:opacity-60 ${sobre ? "border-purple bg-purple/5 text-purple" : "border-border text-ink-soft"}`}
+        className={`group flex aspect-square w-full flex-col items-center justify-center gap-1.5 rounded-[12px] border-2 border-dashed px-2 text-center text-[12px] font-semibold transition-all duration-300 hover:-translate-y-1 hover:border-purple hover:bg-purple/5 hover:text-purple hover:shadow-[0_18px_40px_-22px_rgba(109,91,224,0.55)] disabled:animate-pulse disabled:opacity-60 motion-reduce:transform-none ${sobre ? "border-purple bg-purple/5 text-purple" : "border-border text-ink-soft"}`}
       >
         {enviando ? "Enviando…" : (
           <>
-            <span className="text-[22px] leading-none">+</span>
+            <span aria-hidden="true" className="transition-transform duration-300 group-hover:scale-125 motion-reduce:transform-none">
+              {tipo === "foto" ? <ImagePlus size={22} /> : <Video size={22} />}
+            </span>
             {rotulo}
           </>
         )}
@@ -107,7 +127,7 @@ function Medidor({ rotulo, usado, limite, texto }: { rotulo: string; usado: numb
 }
 
 function Chave({ ligada, rotulo, aoMudar }: { ligada: boolean; rotulo: string; aoMudar: () => void }) {
-  return <input type="checkbox" role="switch" className="toggle justify-self-center" checked={ligada} onChange={aoMudar} aria-label={rotulo} />;
+  return <input type="checkbox" role="switch" className="toggle align-middle" checked={ligada} onChange={aoMudar} aria-label={rotulo} />;
 }
 
 export default function PainelMidias({ tenantId, itens, arquivos, itemInicial, regrasIniciais }: { tenantId: string; itens: Item[]; arquivos: Arquivo[]; itemInicial: string | null; regrasIniciais: Regras }) {
@@ -168,11 +188,11 @@ export default function PainelMidias({ tenantId, itens, arquivos, itemInicial, r
 
   function cartao(a: Arquivo, titulo: string, comLegenda: boolean) {
     return (
-      <figure key={a.id} className="min-w-0">
-        <div className="aspect-square overflow-hidden rounded-[12px] border border-border bg-surface-soft">
+      <figure key={a.id} className="group min-w-0">
+        <div className="card-lift aspect-square overflow-hidden rounded-[12px] border border-border bg-surface-soft">
           {a.tipo === "foto" ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={a.url} alt={a.legenda || titulo} loading="lazy" className="h-full w-full object-cover" />
+            <img src={a.url} alt={a.legenda || titulo} loading="lazy" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-110 motion-reduce:transform-none" />
           ) : (
             <video src={`${a.url}#t=0.1`} controls preload="metadata" className="h-full w-full object-cover" />
           )}
@@ -183,9 +203,9 @@ export default function PainelMidias({ tenantId, itens, arquivos, itemInicial, r
             <input defaultValue={a.legenda} onBlur={(e) => void salvarLegenda(a, e.target.value)} maxLength={200} placeholder="O que é? Ex.: fachada" aria-label="Legenda" className="input mt-1 !h-8 w-full !text-[12px]" />
           )}
           <p className="flex items-center justify-between gap-2 text-[11px] text-ink-faint">
-            <span>{a.tamanho >= MB ? `${(a.tamanho / MB).toFixed(1)} MB` : `${Math.max(1, Math.round(a.tamanho / 1024))} KB`}</span>
+            <span>{a.tamanho >= MB ? `${decimal(a.tamanho / MB)} MB` : `${Math.max(1, Math.round(a.tamanho / 1024))} KB`}</span>
             {confirmar === a.id ? (
-              <button type="button" onClick={() => void apagar(a)} className="font-bold text-coral">Confirmar?</button>
+              <button type="button" onClick={() => void apagar(a)} className="font-bold text-coral">Apagar mesmo?</button>
             ) : (
               <button type="button" onClick={() => setConfirmar(a.id)} className="font-semibold hover:text-coral">Apagar</button>
             )}
@@ -223,7 +243,7 @@ export default function PainelMidias({ tenantId, itens, arquivos, itemInicial, r
     <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
       <div className="flex min-w-0 flex-col gap-4">
         <section className="card px-4 py-4">
-          <Medidor rotulo="Seu espaço" usado={usado} limite={MAX_TOTAL_MB} texto={`${usado.toFixed(1)} de ${MAX_TOTAL_MB} MB`} />
+          <Medidor rotulo="Seu espaço" usado={usado} limite={MAX_TOTAL_MB} texto={`${decimal(usado)} de ${MAX_TOTAL_MB} MB`} />
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             <Medidor rotulo="Fotos" usado={fotos.length} limite={LIMITES.total.foto} texto={`${fotos.length} de ${LIMITES.total.foto}`} />
             <Medidor rotulo="Vídeos" usado={videos.length} limite={LIMITES.total.video} texto={`${videos.length} de ${LIMITES.total.video}`} />
@@ -253,7 +273,7 @@ export default function PainelMidias({ tenantId, itens, arquivos, itemInicial, r
               <h2 className="text-[14.5px] font-extrabold">Produtos e serviços</h2>
               <p className="text-[12px] text-ink-soft">1 foto cada. Clique no espaço ou arraste a foto.</p>
             </div>
-            {itens.length > 0 && <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar pelo nome…" aria-label="Buscar item" className="input w-full sm:w-[230px]" />}
+            {itens.length > 0 && <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar pelo nome…" aria-label="Buscar item" className="input !w-full sm:!w-[230px]" />}
           </div>
           {itens.length === 0 ? (
             <p className="rounded-[12px] bg-surface-soft px-4 py-5 text-center text-[13px] text-ink-soft">
@@ -303,28 +323,44 @@ export default function PainelMidias({ tenantId, itens, arquivos, itemInicial, r
             <h2 className="text-[14.5px] font-extrabold">Quando o robô envia</h2>
             <span role="status" className="text-[12px] font-semibold text-teal">{salvo}</span>
           </div>
-          <p className="mb-2 text-[12px] text-ink-soft">Ligue o que quiser. Toque numa situação para ver na conversa.</p>
-          <div className="grid grid-cols-[minmax(0,1fr)_56px_56px] items-center gap-x-2 text-[11px] font-extrabold uppercase tracking-wide text-ink-faint">
-            <span />
-            <span className="text-center">Foto</span>
-            <span className="text-center">Vídeo</span>
+          <p className="mb-2.5 text-[12px] text-ink-soft">Escolha uma opção pronta ou ligue uma a uma. Toque numa situação para ver na conversa.</p>
+          <div role="group" aria-label="Opções prontas" className="mb-3 flex flex-wrap gap-2">
+            {PRONTAS.map((o) => (
+              <button key={o.rotulo} type="button" aria-pressed={iguais(regras, o.regras)} onClick={() => mudarRegras(structuredClone(o.regras))} className={`btn btn-sm ${iguais(regras, o.regras) ? "btn-primary" : "btn-secondary"}`}>
+                {o.rotulo}
+              </button>
+            ))}
           </div>
-          {SITUACOES.map((s) => (
-            <div key={s.id} className="grid grid-cols-[minmax(0,1fr)_56px_56px] items-center gap-x-2 border-t border-border py-2.5">
-              <button type="button" onClick={() => setSituacao(s.id)} aria-pressed={situacao === s.id} className={`text-left text-[13.5px] font-bold hover:text-purple ${situacao === s.id ? "text-purple" : ""}`}>{s.titulo}</button>
-              {(["foto", "video"] as const).map((t) => (
-                <Chave
-                  key={t}
-                  ligada={regras[s.id][t]}
-                  rotulo={`${s.titulo}: ${t === "foto" ? "foto" : "vídeo"}`}
-                  aoMudar={() => {
-                    setSituacao(s.id);
-                    mudarRegras({ ...regras, [s.id]: { ...regras[s.id], [t]: !regras[s.id][t] } });
-                  }}
-                />
+          <table className="table-clean">
+            <thead>
+              <tr>
+                <th>Situação</th>
+                <th className="w-[72px] !text-center">Foto</th>
+                <th className="w-[72px] !text-center">Vídeo</th>
+              </tr>
+            </thead>
+            <tbody>
+              {SITUACOES.map((s) => (
+                <tr key={s.id} onClick={() => setSituacao(s.id)} className={`cursor-pointer ${situacao === s.id ? "bg-purple/10" : ""}`}>
+                  <td>
+                    <button type="button" aria-pressed={situacao === s.id} className={`text-left text-[13.5px] font-bold ${situacao === s.id ? "text-purple" : ""}`}>{s.titulo}</button>
+                  </td>
+                  {(["foto", "video"] as const).map((t) => (
+                    <td key={t} className="text-center">
+                      <Chave
+                        ligada={regras[s.id][t]}
+                        rotulo={`${s.titulo}: ${t === "foto" ? "foto" : "vídeo"}`}
+                        aoMudar={() => {
+                          setSituacao(s.id);
+                          mudarRegras({ ...regras, [s.id]: { ...regras[s.id], [t]: !regras[s.id][t] } });
+                        }}
+                      />
+                    </td>
+                  ))}
+                </tr>
               ))}
-            </div>
-          ))}
+            </tbody>
+          </table>
           <label className="!mb-0 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 text-[13.5px] font-bold">
             Perguntar antes de mandar um vídeo que o cliente não pediu
             <input type="checkbox" role="switch" className="toggle" checked={regras.perguntar_video} onChange={() => mudarRegras({ ...regras, perguntar_video: !regras.perguntar_video })} />
