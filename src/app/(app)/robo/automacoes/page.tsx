@@ -1,0 +1,39 @@
+import AbasRobo from "@/components/abas-robo";
+import { createClient } from "@/lib/supabase/server";
+import { temRecurso } from "@/lib/planos";
+import BotSettingsForm from "../bot-settings-form";
+
+export default async function AutomacoesDoRoboPage() {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  const { data: perfil } = await supabase.from("users").select("role, tenants(plano)").eq("id", user?.id ?? "").maybeSingle();
+
+  if (perfil?.role !== "dono") {
+    return <div className="card px-6 py-14 text-center text-[13px] text-ink-faint">Só o dono do negócio configura o robô.</div>;
+  }
+
+  const plano = (perfil.tenants as unknown as { plano: string } | null)?.plano;
+  // Ainda não existe linha pra todo tenant (só é criada quando o dono salva pela primeira vez).
+  const { data: botSettings } = await supabase.from("bot_settings").select("*").maybeSingle();
+
+  return (
+    <div>
+      <AbasRobo ativa="/robo/automacoes" />
+      <div className="card max-w-[760px] px-5 py-4">
+        <p className="mb-1 text-[14px] font-bold">Pós-venda, vendas e automações</p>
+        <p className="mb-4 text-[12px] text-ink-faint">
+          Pós-venda, reengajamento, aniversário e o canal de comandos que você usa pra falar com o robô como dono.
+        </p>
+        <BotSettingsForm
+          settings={botSettings}
+          audioLiberado={temRecurso(plano, "resposta_por_audio")}
+          filaEsperaLiberada={temRecurso(plano, "fila_espera")}
+          reengajamentoLiberado={temRecurso(plano, "reengajamento_automatico")}
+          adminWhatsappLiberado={temRecurso(plano, "admin_pelo_whatsapp")}
+        />
+      </div>
+    </div>
+  );
+}

@@ -1,7 +1,8 @@
 "use client";
 
 import { startTransition, useActionState, useMemo, useState } from "react";
-import { pedirOrganizacao, TEXTO_PARA_ORGANIZAR } from "../base-conhecimento/evento-organizar";
+import { useRouter } from "next/navigation";
+import { CHAVE_TEXTO_COLADO, TEXTO_PARA_ORGANIZAR } from "../base-conhecimento/evento-organizar";
 import { atualizarIdentidadeAssistente } from "./actions";
 
 type Identidade = {
@@ -55,6 +56,7 @@ export default function AssistantForm({ identidade, antecedenciaHoras = 0 }: { i
 
   const [tom, setTom] = useState(identidade?.tom ?? "");
   const [colado, setColado] = useState("");
+  const router = useRouter();
 
   // O preview mostra o exemplo do preset cujo texto de tom bate com o que
   // está no campo agora — assim ele acompanha tanto o clique num preset
@@ -220,8 +222,8 @@ export default function AssistantForm({ identidade, antecedenciaHoras = 0 }: { i
               type="button"
               className="btn btn-primary btn-sm"
               onClick={() => {
-                pedirOrganizacao({ texto: colado });
-                setColado("");
+                sessionStorage.setItem(CHAVE_TEXTO_COLADO, colado);
+                router.push("/base-conhecimento");
               }}
             >
               Separar com a Ivva

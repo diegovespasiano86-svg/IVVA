@@ -330,7 +330,7 @@ export default async function ContaPage({
             {conta
               ? `Número conectado: ${conta.display_phone_number ?? conta.phone_number_id}.`
               : "Nenhum número conectado ainda."}{" "}
-            Conectar, trocar ou desconectar o número fica em Canais; a personalidade e as automações do robô ficam em Configuração do robô.
+            Conectar, trocar ou desconectar o número fica em Canais; a personalidade e as automações do robô ficam em Meu robô.
           </p>
           <div className="mt-4 flex flex-col gap-2">
             <a
@@ -345,7 +345,7 @@ export default async function ContaPage({
                 href="/robo"
                 className="flex items-center justify-between rounded-[10px] bg-surface-soft px-3.5 py-2.5 text-[12.5px] font-semibold text-ink-soft hover:text-ink"
               >
-                Configuração do robô
+                Meu robô
                 <span aria-hidden>→</span>
               </a>
             )}

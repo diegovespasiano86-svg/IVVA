@@ -1,16 +1,13 @@
-import { FlaskConical, Lightbulb, Mic, PenLine, Wand2 } from "lucide-react";
-import SimuladorChat from "../robo/simulador/chat";
+import { Lightbulb, Wand2 } from "lucide-react";
+import AbasRobo from "@/components/abas-robo";
+import OutrasFormas from "./outras-formas";
 import { createClient } from "@/lib/supabase/server";
 import { confirmarSugestaoConhecimento, ignorarSugestaoConhecimento } from "./actions";
 import { organizarAutomaticamente } from "./blocos-actions";
 import { CATEGORIAS, LIMITE_TEXTO_LONGO, type CategoriaId } from "@/lib/blocos-conhecimento";
 import Organizador from "./organizador";
 import GuiaIvva from "./guia-ivva";
-import EscreverItem from "./escrever-item";
 import { carregarGuia } from "@/lib/guia-robo";
-import LerSite from "./ler-site";
-import { Globe } from "lucide-react";
-import EntrevistaAudio from "./entrevista-audio";
 import ArquivoItem from "./arquivo-item";
 import NichoSeletor from "./nicho-seletor";
 import BlocoCard, { type EntradaBloco } from "./bloco-card";
@@ -61,29 +58,12 @@ export default async function BaseConhecimentoPage() {
 
   return (
     <div>
-      {/* ---- cabeçalho ---- */}
-      <section className="page-hero mb-5">
-        <div className="relative z-10 flex flex-wrap items-end justify-between gap-4">
-          <div className="max-w-[620px]">
-            <h1 className="text-[24px] font-extrabold text-white">Base de conhecimento</h1>
-            <p className="mt-1 text-[13.5px] text-white/75">
-              Tudo o que o robô sabe sobre o seu negócio, em blocos fáceis de atualizar. Quanto mais completo, melhor ele atende.
-            </p>
-          </div>
-          <div className="flex gap-3">
-            <div className="rounded-xl bg-white/10 px-4 py-2.5 backdrop-blur">
-              <p className="text-[22px] font-extrabold leading-none text-white">{curtas.length}</p>
-              <p className="mt-1 text-[11.5px] font-semibold text-white/70">itens</p>
-            </div>
-            <div className="rounded-xl bg-white/10 px-4 py-2.5 backdrop-blur">
-              <p className="text-[22px] font-extrabold leading-none text-white">
-                {temasPreenchidos}/{CATEGORIAS.length}
-              </p>
-              <p className="mt-1 text-[11.5px] font-semibold text-white/70">blocos com conteúdo</p>
-            </div>
-          </div>
-        </div>
-      </section>
+      <AbasRobo ativa="/base-conhecimento" />
+      <p className="mb-3 text-[12.5px] font-semibold text-ink-soft">
+        {curtas.length} {curtas.length === 1 ? "item" : "itens"} · {temasPreenchidos} de {CATEGORIAS.length} assuntos preenchidos
+      </p>
+
+      <GuiaIvva guia={guia} />
 
       {/* ---- cole tudo: a Ivva separa e cadastra ---- */}
       <section className="card mb-5 px-5 py-4">
@@ -93,21 +73,6 @@ export default async function BaseConhecimentoPage() {
         </p>
         <Organizador principal />
       </section>
-
-      <GuiaIvva guia={guia} />
-
-      {/* ---- teste do robô na mesma tela: edita a base, pergunta, vê a fonte e corrige ---- */}
-      <details className="card mb-5 overflow-hidden">
-        <summary className="flex cursor-pointer items-center gap-2 px-5 py-3.5 text-[14px] font-bold">
-          <FlaskConical size={16} className="text-purple" aria-hidden="true" /> Testar o robô aqui, sem sair da tela
-        </summary>
-        <div className="border-t border-border p-4">
-          <p className="mb-3 text-[12.5px] text-ink-soft">
-            Modo teste seguro: nada é enviado por WhatsApp. Pergunte como um cliente, veja de qual item da base saiu a resposta e ajuste abaixo.
-          </p>
-          <SimuladorChat nomeAssistente="Seu robô" />
-        </div>
-      </details>
 
       {/* ---- passo 1: nicho ---- */}
       <NichoSeletor segmentoAtual={tenant?.segmento ?? null} totalItens={curtas.length} />
@@ -151,43 +116,7 @@ export default async function BaseConhecimentoPage() {
         </section>
       )}
 
-      {/* ---- passo 2: outras formas de preencher ---- */}
-      <section className="mb-6">
-        <h2 className="mb-1 text-[15px] font-extrabold">Complete do seu jeito</h2>
-        <p className="mb-3 text-[12.5px] text-ink-soft">Acrescente uma informação, fale ou deixe a ivva ler o seu site.</p>
-        <div className="grid gap-4 lg:grid-cols-2">
-          <div className="card px-5 py-4">
-            <p className="mb-1 flex items-center gap-2 text-[14px] font-extrabold">
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#ece9fc] text-purple">
-                <PenLine size={16} />
-              </span>
-              Escrever
-            </p>
-            <p className="mb-3 text-[12px] text-ink-soft">Uma informação por vez. Ex: “Corte + barba custa R$ 80 e leva 40 minutos.”</p>
-            <EscreverItem />
-          </div>
-          <div className="card px-5 py-4">
-            <p className="mb-1 flex items-center gap-2 text-[14px] font-extrabold">
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#fdece9] text-coral">
-                <Mic size={16} />
-              </span>
-              Falar
-            </p>
-            <p className="mb-3 text-[12px] text-ink-soft">Prefere contar do que escrever? Grave um áudio falando do negócio.</p>
-            <EntrevistaAudio />
-          </div>
-        </div>
-        <div className="card mt-4 px-5 py-4">
-          <p className="mb-1 flex items-center gap-2 text-[14px] font-extrabold">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#ece9fc] text-purple">
-              <Globe size={16} />
-            </span>
-            Ler meu site
-          </p>
-          <p className="mb-3 text-[12px] text-ink-soft">Já tem um site com serviços, preços e horários? A ivva lê a página e sugere os itens da base para você revisar.</p>
-          <LerSite />
-        </div>
-      </section>
+      <OutrasFormas />
 
       {/* ---- blocos ---- */}
       <section>

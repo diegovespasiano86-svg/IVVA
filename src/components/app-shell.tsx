@@ -32,7 +32,8 @@ import type { Termos } from "@/lib/termos";
 const MOBILE_PRIORITY = ["inicio", "conversas", "agenda", "clientes"];
 
 function isActive(pathname: string, href: string) {
-  return pathname === href || pathname.startsWith(href + "/");
+  // "/robo" é uma aba própria: as outras telas abaixo dele não a deixam marcada.
+  return pathname === href || (href !== "/robo" && pathname.startsWith(href + "/"));
 }
 
 // "menu fixo": só conveniência, guardada no navegador (funciona sem storage)

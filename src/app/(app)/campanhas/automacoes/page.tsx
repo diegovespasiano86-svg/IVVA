@@ -70,7 +70,7 @@ export default async function AutomacoesPage() {
         title="Automações"
         subtitle="Mensagens e tarefas que o robô faz sozinho, sem você precisar lembrar."
         actions={
-          <Link href="/robo" className="btn btn-primary btn-md">
+          <Link href="/robo/automacoes" className="btn btn-primary btn-md">
             Configurar no robô
           </Link>
         }
@@ -97,8 +97,8 @@ export default async function AutomacoesPage() {
       </div>
       <p className="mt-5 text-[12.5px] text-ink-soft">
         Para ligar, desligar ou ajustar cada uma, vá em{" "}
-        <Link href="/robo" className="font-bold text-purple hover:underline">
-          Robô (IA) &gt; Personalidade e regras
+        <Link href="/robo/automacoes" className="font-bold text-purple hover:underline">
+          Meu robô &gt; Automações
         </Link>
         .
       </p>

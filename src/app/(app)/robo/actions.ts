@@ -139,6 +139,6 @@ export async function atualizarBotSettings(
     return "Não consegui salvar. Tenta de novo.";
   }
 
-  revalidatePath("/robo");
+  revalidatePath("/robo/automacoes");
   return "ok";
 }

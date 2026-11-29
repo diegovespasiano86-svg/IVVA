@@ -7,7 +7,7 @@ import { podeEnviarAutomatico } from "@/lib/automacao";
 import { temRecurso } from "@/lib/planos";
 import { linkAdicionarAgenda } from "@/lib/google-agenda";
 import { calendarioProximosDias, lerDataHora, retornoEmBrasilia } from "@/lib/horario-brasilia";
-import { descreverMidias, escolherMidias, type MidiaDoNegocio, type MidiaParaEnviar } from "@/lib/midias";
+import { SITUACOES, algumEnvioLigado, descreverMidias, descreverRegras, escolherMidias, lerRegras, type MidiaDoNegocio, type MidiaParaEnviar, type Regras } from "@/lib/midias";
 
 const ANTHROPIC_API = "https://api.anthropic.com/v1/messages";
 const ANTHROPIC_VERSION = "2023-06-01";
@@ -387,9 +387,10 @@ const FERRAMENTA_MIDIA = {
     properties: {
       alvo: { type: "string", description: "Exatamente o alvo da lista: empresa ou o código do item" },
       tipo: { type: "string", enum: ["foto", "video"] },
+      situacao: { type: "string", enum: SITUACOES.map((s) => s.id), description: "Por que está enviando, conforme as regras do dono" },
       pediu_de_novo: { type: "boolean", description: "true só se o cliente pediu para receber de novo algo já enviado" },
     },
-    required: ["alvo", "tipo"],
+    required: ["alvo", "tipo", "situacao"],
   },
 } as const;
 
@@ -482,6 +483,7 @@ async function executarFerramenta(
   supabaseUrl: string,
   anonKey: string,
   midias: MidiaDoNegocio[],
+  regras: Regras,
   fila: MidiaParaEnviar[],
 ): Promise<{ resultado: string; handoff: boolean; slots?: Slot[]; reservaFeita?: boolean }> {
   if (!ferramentasDoPlano(ctx.plano, midias.length > 0).some((f) => f.name === nome)) {
@@ -697,10 +699,14 @@ async function executarFerramenta(
       jaNaFila: fila,
       pediuDeNovo: input.pediu_de_novo === true,
       supabaseUrl,
+      situacao: SITUACOES.find((s) => s.id === input.situacao)?.id ?? "pergunta",
+      regras,
     });
     fila.push(...escolhidas);
     const aviso = motivo
       ? {
+          desligado: "O dono não quer envio nesta situação. Responda só com texto, sem prometer arquivo.",
+          perguntar: "Antes, pergunte se o cliente quer ver o vídeo. Se aceitar, envie com situacao pediu.",
           nao_existe: "Não há esse tipo de arquivo para esse alvo. Não prometa enviar.",
           ja_enviado: "Isso já foi enviado nesta conversa. Só reenvie se o cliente pedir de novo (pediu_de_novo=true).",
           limite: "Já há o máximo de arquivos nesta resposta.",
@@ -803,10 +809,13 @@ export async function gerarRespostaWhatsApp(
   }
   // Fotos e vídeos do negócio. Se a consulta falhar, o atendimento segue normalmente, só sem mídia.
   let midias: MidiaDoNegocio[] = [];
+  let regras = lerRegras(null);
   try {
     const { createClient } = await import("@supabase/supabase-js");
     const { data } = await createClient(supabaseUrl, anonKey).rpc("ia_midias", { p_secret: secret, p_tenant_id: ctx.tenantId });
-    if (Array.isArray(data)) midias = data as MidiaDoNegocio[];
+    const lido = data as { arquivos?: MidiaDoNegocio[]; regras?: unknown } | null;
+    regras = lerRegras(lido?.regras);
+    if (lido?.arquivos && algumEnvioLigado(regras)) midias = lido.arquivos;
   } catch (err) {
     console.error("[ia] falha ao ler fotos e vídeos", err);
   }
@@ -814,7 +823,7 @@ export async function gerarRespostaWhatsApp(
   const system = [
     montarSystemPrompt(ctx),
     midias.length > 0
-      ? `FOTOS E VÍDEOS: quando o cliente perguntar ou se interessar por um item da lista abaixo, ou quando você sugerir um deles, envie as fotos com enviar_midia. Quando quiser conhecer a empresa, envie a apresentação. Vídeo: só envie se o cliente pediu ou aceitou (por exemplo, depois de você perguntar se quer ver um vídeo). Não envie nada que não ajude a resposta. Linhas do histórico que começam com 📎 são registros automáticos do sistema sobre o que já foi enviado: nunca escreva essas linhas você mesmo; para enviar, use a ferramenta.\nFotos e vídeos disponíveis:\n${descreverMidias(midias)}`
+      ? `FOTOS E VÍDEOS: envie com a ferramenta enviar_midia, seguindo as regras do dono abaixo. Para a empresa use o alvo "empresa". Linhas do histórico que começam com 📎 são registros automáticos do sistema sobre o que já foi enviado: nunca escreva essas linhas você mesmo; para enviar, use a ferramenta.\nRegras do dono:\n${descreverRegras(regras)}\nFotos e vídeos disponíveis:\n${descreverMidias(midias)}`
       : "",
   ]
     .filter(Boolean)
@@ -888,6 +897,7 @@ export async function gerarRespostaWhatsApp(
         supabaseUrl,
         anonKey,
         midias,
+        regras,
         fila,
       );
       if (handoff) handoffSolicitado = true;

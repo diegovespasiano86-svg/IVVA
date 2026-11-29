@@ -5,7 +5,7 @@ import { CheckCircle2, FileUp, Wand2 } from "lucide-react";
 import { CATEGORIAS } from "@/lib/blocos-conhecimento";
 import { MAX_TEXTO_ORGANIZAR, totalDoPlano, type Plano } from "@/lib/organizador-plano";
 import { aplicarInformacoes, lerInformacoes, type ResultadoAplicacao } from "./organizar-actions";
-import { EVENTO_ORGANIZAR, type PedidoOrganizar } from "./evento-organizar";
+import { CHAVE_TEXTO_COLADO, EVENTO_ORGANIZAR, type PedidoOrganizar } from "./evento-organizar";
 
 const DIAS = ["Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo"];
 const CAMPO = "w-full rounded-[8px] border border-border bg-surface px-2.5 py-1.5 text-[12.5px]";
@@ -86,6 +86,11 @@ export default function Organizador({ pergunta, placeholder, linhas = 6, permiti
       ler(colado, null, substituirId ?? null);
     }
     window.addEventListener(EVENTO_ORGANIZAR, receber);
+    const deOutraAba = sessionStorage.getItem(CHAVE_TEXTO_COLADO);
+    if (deOutraAba) {
+      sessionStorage.removeItem(CHAVE_TEXTO_COLADO);
+      receber(new CustomEvent<PedidoOrganizar>(EVENTO_ORGANIZAR, { detail: { texto: deOutraAba } }));
+    }
     return () => window.removeEventListener(EVENTO_ORGANIZAR, receber);
     // `ler` só usa setters estáveis e a pergunta, que não muda na caixa principal.
     // eslint-disable-next-line react-hooks/exhaustive-deps
