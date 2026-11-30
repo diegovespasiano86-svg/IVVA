@@ -3,7 +3,7 @@
 // Análises que ajudam a decidir: leitura do dia, tendência da semana, saúde detalhada, horários, tempos e fechamento do mês.
 import type { ReactNode } from "react";
 import { AJUDA, aj } from "./ajuda";
-import { SINAIS, acoes, msgsEntre, pagando, preco, saude, somaCusto, teto, type Empresa, type Painel } from "./dados";
+import { SINAIS, acoes, msgsEntre, pagando, preco, saude, semanas, somaCusto, teto, type Empresa, type Painel } from "./dados";
 import { Box, Kpis, cor } from "./graficos";
 
 export type Atendimento = {
@@ -63,20 +63,22 @@ function Variacao({ atual, antes }: { atual: number; antes: number }) {
 }
 
 export function Semana({ p, lista, nome }: { p: Painel; lista: Empresa[]; nome: Nome }) {
+  const dia = (n: number) => new Date(Date.parse(p.gerado_em) - n * 86400000).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit" });
   return (
     <div className="g">
       <Box w="w12" t="Esta semana contra a anterior">
         <div className="wrap">
           <table>
-            <thead><tr><th>Empresa</th><th {...aj("Mensagens recebidas", "Mensagens dos clientes finais nos últimos 7 dias.")}>Mensagens recebidas</th><th {...aj("Respostas do robô", "Respostas do robô nos últimos 7 dias.")}>Respostas do robô</th><th {...aj("Respostas da equipe", "Respostas da equipe nos últimos 7 dias.")}>Respostas da equipe</th><th {...aj("Saúde")}>Saúde</th></tr></thead>
+            <thead><tr><th>Empresa</th><th {...aj("Mensagens recebidas", "Mensagens dos clientes finais nos últimos 7 dias completos.")}>Mensagens recebidas</th><th {...aj("Respostas do robô", "Respostas do robô nos últimos 7 dias completos.")}>Respostas do robô</th><th {...aj("Respostas da equipe", "Respostas da equipe nos últimos 7 dias completos.")}>Respostas da equipe</th><th {...aj("Saúde")}>Saúde</th></tr></thead>
             <tbody>
               {lista.map((e) => {
-                const a = msgsEntre(e, p.gerado_em, 0, 6), b = msgsEntre(e, p.gerado_em, 7, 13);
+                const { atual: a, antes: b } = semanas(e, p.gerado_em);
                 return <tr key={e.id}><td>{nome(e)}</td><td><Variacao atual={a.c} antes={b.c} /></td><td><Variacao atual={a.r} antes={b.r} /></td><td><Variacao atual={a.h} antes={b.h} /></td><td>{saude(e, p.gerado_em)}%</td></tr>;
               })}
             </tbody>
           </table>
         </div>
+        <small>De {dia(7)} a {dia(1)}, contra {dia(14)} a {dia(8)}. O dia de hoje fica de fora porque ainda não terminou.</small>
       </Box>
     </div>
   );

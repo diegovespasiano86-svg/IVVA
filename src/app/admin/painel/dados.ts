@@ -62,6 +62,9 @@ export function msgsEntre(e: Empresa, agora: string, de: number, ate: number) {
   return e.dias.filter((x) => x.d >= ini && x.d <= fim).reduce((t, x) => ({ c: t.c + x.c, r: t.r + x.r, h: t.h + x.h }), { c: 0, r: 0, h: 0 });
 }
 
+/** Comparação semanal só com dias fechados: de ontem para trás, contra os 7 dias antes. Hoje ainda não terminou. */
+export const semanas = (e: Empresa, agora: string) => ({ atual: msgsEntre(e, agora, 1, 7), antes: msgsEntre(e, agora, 8, 14) });
+
 export function parteDoRobo(l: { r: number; h: number }[]): number | null {
   const r = l.reduce((t, x) => t + x.r, 0), h = l.reduce((t, x) => t + x.h, 0);
   return r + h ? Math.round((r / (r + h)) * 100) : null;
@@ -86,10 +89,10 @@ export type Acao = { titulo: string; porque: string; peso: number; tipo: "ajuda"
 export function acoes(e: Empresa, agora: string): Acao[] {
   const l: Acao[] = [];
   const add = (peso: number, tipo: Acao["tipo"], titulo: string, porque: string) => l.push({ peso, tipo, titulo, porque });
-  const atual = msgsEntre(e, agora, 0, 6), antes = msgsEntre(e, agora, 7, 13), mes = msgsEntre(e, agora, 0, 29);
+  const { atual, antes } = semanas(e, agora), mes = msgsEntre(e, agora, 0, 29);
   const custo = somaCusto(e.consumo), uso = e.conversas_mes / Math.max(1, limite(e));
   const sem = diasDesde(e.ultimo_acesso, agora);
-  if (antes.r >= 10 && atual.r < antes.r * 0.5) add(95, "risco", "Robô respondendo menos", `${atual.r} respostas nos últimos 7 dias contra ${antes.r} nos 7 anteriores`);
+  if (antes.r >= 10 && atual.r < antes.r * 0.5) add(95, "risco", "Robô respondendo menos", `${atual.r} respostas nos últimos 7 dias completos contra ${antes.r} nos 7 anteriores`);
   if (custo > teto(e)) add(92, "risco", "Custo acima do teto", `R$ ${custo.toFixed(2)} no mês para um teto de R$ ${teto(e).toFixed(0)}`);
   if (e.chamados > 0) add(90, "ajuda", "Responder chamado", `${e.chamados} chamado(s) em aberto`);
   if (!e.testes && !e.whatsapp) add(85, "ajuda", "Fazer o primeiro teste junto", "Nunca usou o simulador");

@@ -22,7 +22,7 @@ export const AJUDA: Record<string, string> = {
   "Leitura de hoje": "Os principais fatos de hoje escritos em frases, montados por regras a partir dos números desta tela.",
   "Falar hoje, nesta ordem": "Lista de quem merece contato, do mais urgente ao menos urgente. A ordem vem de regras: risco de perder, ajuda necessária e chance de venda.",
   "Movimento da operação · 14 dias": "Mensagens por dia nos últimos 14 dias. Azul: o que os clientes finais mandaram. Rosa: respostas do robô. Roxo: respostas da equipe.",
-  "Esta semana contra a anterior": "Compara os últimos 7 dias (com hoje) com os 7 dias antes deles. Seta para cima é crescimento; queda forte do robô merece uma ligação.",
+  "Esta semana contra a anterior": "Compara os últimos 7 dias completos (até ontem) com os 7 dias antes deles. Seta para cima é crescimento; queda forte do robô merece uma ligação.",
   "Saúde dos clientes": "Nota de 0 a 100% de quanto cada cliente aproveita o sistema. São 8 sinais de uso valendo o mesmo. Passe o mouse em cada círculo para ver o que falta. Verde: 60% ou mais. Amarelo: 35% a 59%. Vermelho: abaixo de 35%.",
   "Recursos que os clientes adotaram": "Para cada um dos 8 sinais de saúde, quantos clientes já usam. A barra mais curta mostra onde vale ensinar.",
   "Quem atende · 30 dias": "Divisão das respostas dos últimos 30 dias entre o robô e a equipe do cliente.",
