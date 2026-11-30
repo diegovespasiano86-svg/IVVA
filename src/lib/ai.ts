@@ -418,9 +418,36 @@ type ClaudeMessage = {
   content: string | ClaudeContentBlock[];
 };
 
+/** Só existe quando o dono ligou as regras de funil. */
+const FERRAMENTA_FUNIL = {
+  name: "mover_funil",
+  description: "Registra em que momento da venda o cliente está, para o cartão dele andar no funil do dono. Não avise o cliente.",
+  input_schema: {
+    type: "object",
+    properties: {
+      evento: {
+        type: "string",
+        enum: ["preco", "proposta", "comprou", "desistiu"],
+        description: "preco = pediu preço ou detalhes; proposta = recebeu uma proposta ou orçamento; comprou = disse que quer fechar, que comprou ou que pagou; desistiu = disse que não vai fechar",
+      },
+      motivo: { type: "string", description: "Uma frase curta com o que a pessoa disse" },
+    },
+    required: ["evento"],
+  },
+};
+
+function linhasFunil(vendaModo: string) {
+  return [
+    `FUNIL DE VENDAS: quando a conversa mostrar claramente um destes momentos, chame mover_funil (uma vez por momento): preco, proposta, comprou, desistiu. Não comente isso com o cliente.`,
+    vendaModo === "nao"
+      ? `VENDA: neste negócio você NÃO fecha vendas. Informe e tire dúvidas; quando a pessoa quiser comprar, chame mover_funil com "comprou" e depois solicitar_atendimento_humano, dizendo que a equipe vai concluir.`
+      : `VENDA: conduza a venda até o fim. Nunca afirme que um pagamento foi recebido ou confirmado${vendaModo === "ok" ? "; diga que a equipe confirma o pedido" : ""}.`,
+  ].join("\n\n");
+}
+
 /** Ferramentas que o plano do negócio inclui (as demais nem aparecem para a IA). */
-function ferramentasDoPlano(plano: string | null | undefined, temMidia = false) {
-  return [...TOOLS, ...(temMidia ? [FERRAMENTA_MIDIA] : [])].filter(
+function ferramentasDoPlano(plano: string | null | undefined, temMidia = false, temFunil = false) {
+  return [...TOOLS, ...(temMidia ? [FERRAMENTA_MIDIA] : []), ...(temFunil ? [FERRAMENTA_FUNIL] : [])].filter(
     (f) =>
       !(f.name === "entrar_lista_espera" && !temRecurso(plano, "fila_espera")) &&
       !(f.name === "remarcar_ou_cancelar_agendamento" && !temRecurso(plano, "cancelamento_pelo_chat")) &&
@@ -428,7 +455,7 @@ function ferramentasDoPlano(plano: string | null | undefined, temMidia = false) 
   );
 }
 
-async function chamarClaude(system: string, messages: ClaudeMessage[], plano: string | null | undefined, temMidia: boolean) {
+async function chamarClaude(system: string, messages: ClaudeMessage[], plano: string | null | undefined, temMidia: boolean, temFunil: boolean) {
   const res = await fetch(ANTHROPIC_API, {
     method: "POST",
     headers: headers(),
@@ -437,7 +464,7 @@ async function chamarClaude(system: string, messages: ClaudeMessage[], plano: st
       max_tokens: 1024,
       system,
       messages,
-      tools: ferramentasDoPlano(plano, temMidia),
+      tools: ferramentasDoPlano(plano, temMidia, temFunil),
     }),
   });
   const data = await res.json();
@@ -512,6 +539,17 @@ async function executarFerramenta(
 
   const { createClient } = await import("@supabase/supabase-js");
   const supabase = createClient(supabaseUrl, anonKey);
+
+  if (nome === "mover_funil") {
+    await supabase.rpc("ia_funil_evento", {
+      p_secret: secret,
+      p_tenant_id: ctx.tenantId,
+      p_contact_id: ctx.contactId,
+      p_evento: String(input.evento ?? ""),
+      p_motivo: typeof input.motivo === "string" ? input.motivo : null,
+    });
+    return { resultado: "Registrado. Continue a conversa normalmente, sem falar disso.", handoff: false };
+  }
 
   if (nome === "atualizar_contato") {
     // Não troca um nome completo já salvo só pelo primeiro nome (ex.: "Diego Vespasiano" -> "Diego").
@@ -841,8 +879,13 @@ export async function gerarRespostaWhatsApp(
     console.error("[ia] falha ao ler fotos e vídeos", err);
   }
   const fila: MidiaParaEnviar[] = [];
+  // Regras de funil do dono (null = não ligou; segue só o avanço automático).
+  const { data: funil } = await (await import("@supabase/supabase-js"))
+    .createClient(supabaseUrl, anonKey)
+    .rpc("ia_funil_config", { p_secret: secret, p_tenant_id: ctx.tenantId });
   const system = [
     montarSystemPrompt(ctx),
+    funil ? linhasFunil((funil as { venda_modo: string }).venda_modo) : "",
     midias.length > 0
       ? `FOTOS E VÍDEOS: envie com a ferramenta enviar_midia, seguindo as regras do dono abaixo. Para a empresa use o alvo "empresa". Linhas do histórico que começam com 📎 são registros automáticos do sistema sobre o que já foi enviado: nunca escreva essas linhas você mesmo; para enviar, use a ferramenta.\nRegras do dono:\n${descreverRegras(regras)}\nFotos e vídeos disponíveis:\n${descreverMidias(midias)}`
       : "",
@@ -883,7 +926,7 @@ export async function gerarRespostaWhatsApp(
   let confirmacaoReserva: string | null = null;
 
   for (let turno = 0; turno < MAX_TOOL_TURNS; turno++) {
-    const resposta = await chamarClaude(system, messages, ctx.plano, midias.length > 0);
+    const resposta = await chamarClaude(system, messages, ctx.plano, midias.length > 0, Boolean(funil));
     await registrarConsumo(ctx.simulacao ? "simulador" : "atendimento", MODEL, resposta.usage, ctx.tenantId);
 
     const blocosTexto = resposta.content.filter((b) => b.type === "text") as { type: "text"; text: string }[];

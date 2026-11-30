@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { EVENTOS_FUNIL } from "@/lib/funil-eventos";
 import { FATOR, type UnidadeRetorno } from "@/lib/regra-retorno";
 
 export async function salvarRegras(_prev: string | undefined, formData: FormData) {
@@ -27,6 +28,10 @@ export async function salvarRegras(_prev: string | undefined, formData: FormData
       pedir_email_primeiro_contato: marcado("pedir_email"),
       pedir_instagram_primeiro_contato: marcado("pedir_instagram"),
       usa_empresa: marcado("usa_empresa"),
+      venda_modo: ["auto", "nao"].includes(String(formData.get("venda_modo"))) ? String(formData.get("venda_modo")) : "ok",
+      funil_regras: marcado("funil_ativo")
+        ? Object.fromEntries(EVENTOS_FUNIL.map((e) => [e.id, String(formData.get(`funil_${e.id}`) ?? "")]))
+        : null,
       updated_at: new Date().toISOString(),
     },
     { onConflict: "tenant_id" },

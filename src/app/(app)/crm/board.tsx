@@ -13,6 +13,7 @@ import {
   excluirContatoLgpd,
   moverContato,
   alternarFavorito,
+  confirmarVenda,
 } from "./actions";
 import { Dica } from "@/components/dica";
 
@@ -29,6 +30,7 @@ export type Contato = {
   estado_civil: string | null;
   como_conheceu: string | null;
   created_at: string;
+  venda_confirmar_em?: string | null;
 };
 
 /** Empresa abreviada para o card (máx. 15 caracteres). */
@@ -274,6 +276,7 @@ export default function CrmBoard({
                       <p className="mt-0.5 text-[12px] text-ink-faint">
                         {formatTelefone(contato.telefone)}
                       </p>
+                      {contato.venda_confirmar_em && <ConfirmarVenda contactId={contato.id} />}
                       {contato.tags && contato.tags.length > 0 && (
                         <div className="mt-2 flex flex-wrap gap-1.5">
                           {contato.tags.map((tag) => (
@@ -317,6 +320,26 @@ export default function CrmBoard({
         />
       )}
     </>
+  );
+}
+
+// O robô entendeu que houve venda: só vira venda com o OK do dono.
+function ConfirmarVenda({ contactId }: { contactId: string }) {
+  const router = useRouter();
+  const [salvando, iniciar] = useTransition();
+  const responder = (ok: boolean) =>
+    iniciar(async () => {
+      await confirmarVenda(contactId, ok);
+      router.refresh();
+    });
+  return (
+    <div className="mt-2 rounded-[10px] border border-coral/40 bg-coral/10 px-2 py-1.5" onClick={(e) => e.stopPropagation()}>
+      <p className="text-[11.5px] font-bold text-coral">Confirmar venda?</p>
+      <div className="mt-1 flex gap-1.5">
+        <button type="button" disabled={salvando} className="btn btn-primary btn-sm" onClick={() => responder(true)}>Confirmar</button>
+        <button type="button" disabled={salvando} className="btn btn-secondary btn-sm" onClick={() => responder(false)}>Não</button>
+      </div>
+    </div>
   );
 }
 

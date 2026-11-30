@@ -66,7 +66,7 @@ export default async function CrmPage({
   let consultaContatos = supabase
     .from("contacts")
     .select(
-      "id, nome, empresa, telefone, tags, status_funil, email, data_nascimento, estado_civil, como_conheceu, created_at, favorito",
+      "id, nome, empresa, telefone, tags, status_funil, email, data_nascimento, estado_civil, como_conheceu, created_at, favorito, venda_confirmar_em",
     )
     .order("created_at", { ascending: false });
   if (!souDono) {
@@ -190,7 +190,7 @@ export default async function CrmPage({
       {aba === "funil" && (
         // A chave refaz o quadro quando entra ou sai contato (o quadro guarda a própria cópia da lista).
         <CrmBoard
-          key={`${listaContatos.length}-${listaContatos[0]?.id ?? ""}`}
+          key={`${listaContatos.length}-${listaContatos[0]?.id ?? ""}-${listaContatos.filter((c) => c.venda_confirmar_em).length}`}
           estagios={listaEstagios}
           contatosIniciais={usaEmpresa ? listaContatos : listaContatos.map((c) => ({ ...c, empresa: null }))}
           usaEmpresa={usaEmpresa}

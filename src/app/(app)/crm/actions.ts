@@ -93,6 +93,14 @@ export async function alternarFavorito(contactId: string, favorito: boolean): Pr
   return { ok: true };
 }
 
+export async function confirmarVenda(contactId: string, ok: boolean) {
+  const ctx = await contexto();
+  if (!ctx) return;
+  const { error } = await ctx.supabase.rpc("crm_confirmar_venda", { p_contact_id: contactId, p_ok: ok });
+  if (error) console.error("[crm] confirmar venda", error.message);
+  revalidatePath("/crm");
+}
+
 export async function moverContato(contactId: string, novoEstagio: string) {
   const ctx = await contexto();
   if (!ctx) return;

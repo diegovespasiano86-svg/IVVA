@@ -3,6 +3,7 @@
 import { startTransition, useActionState, useState } from "react";
 import { duracao, emUnidade, FATOR, type UnidadeRetorno } from "@/lib/regra-retorno";
 import { salvarRegras } from "./actions";
+import Funil, { regrasIniciais, type Estagio, type VendaModo } from "./funil";
 
 type Salvo = {
   volta_modo?: string;
@@ -12,6 +13,8 @@ type Salvo = {
   pedir_email_primeiro_contato?: boolean;
   pedir_instagram_primeiro_contato?: boolean;
   usa_empresa?: boolean;
+  funil_regras?: Record<string, string> | null;
+  venda_modo?: string;
 } | null;
 
 const OPCAO = "flex cursor-pointer items-start gap-2.5 rounded-[10px] border border-border px-3 py-2.5 text-[13px] font-semibold has-[:checked]:border-purple has-[:checked]:bg-purple/5";
@@ -36,7 +39,7 @@ function horaDepois(minutos: number) {
   return dias === 0 ? h : `${dias === 1 ? "No dia seguinte" : `${dias} dias depois`}, ${h}`;
 }
 
-export default function RegrasForm({ salvo }: { salvo: Salvo }) {
+export default function RegrasForm({ salvo, estagios }: { salvo: Salvo; estagios: Estagio[] }) {
   const [resultado, acao, salvando] = useActionState(salvarRegras, undefined);
   const inicial = emUnidade(salvo?.volta_minutos ?? 30);
   const [modo, setModo] = useState(salvo?.volta_modo === "tempo" ? "tempo" : "manual");
@@ -49,6 +52,9 @@ export default function RegrasForm({ salvo }: { salvo: Salvo }) {
     pedir_instagram: salvo?.pedir_instagram_primeiro_contato ?? false,
     usa_empresa: salvo?.usa_empresa ?? false,
   });
+  const [funilAtivo, setFunilAtivo] = useState(Boolean(salvo?.funil_regras));
+  const [venda, setVenda] = useState<VendaModo>((salvo?.venda_modo as VendaModo) ?? "ok");
+  const [regras, setRegras] = useState(() => regrasIniciais(estagios, salvo?.funil_regras));
   const numero = Math.max(1, Math.round(Number(n) || 1));
   const minutos = numero * FATOR[unidade];
 
@@ -66,6 +72,9 @@ export default function RegrasForm({ salvo }: { salvo: Salvo }) {
       ? `Depois que você atende, o robô volta quando o cliente escrever após ${duracao(numero, unidade)} sem resposta sua, ou quando você clicar em Robô.`
       : "Depois que você atende, o robô só volta quando você clicar em Robô na conversa.",
     `Guarda no CRM: telefone, ${d.coletar_nome ? "nome e sobrenome" : "nome do WhatsApp"}${d.usa_empresa ? ", empresa" : ""}${d.coletar_origem ? ", como conheceu" : ""}${d.pedir_email ? ", e-mail" : ""}${d.pedir_instagram ? ", Instagram" : ""}.`,
+    funilAtivo
+      ? `${{ ok: "O robô vende e você confirma cada venda", auto: "O robô vende e marca a venda sozinho", nao: "O robô não vende: passa o cliente para você" }[venda]}. Os cartões andam pelas suas regras.`
+      : "Funil no automático: primeira mensagem na 2ª coluna e horário marcado na última.",
   ];
 
   return (
@@ -154,6 +163,8 @@ export default function RegrasForm({ salvo }: { salvo: Salvo }) {
           </div>
         </div>
       </section>
+
+      <Funil estagios={estagios} ativo={funilAtivo} setAtivo={setFunilAtivo} venda={venda} setVenda={setVenda} regras={regras} setRegras={setRegras} />
 
       <section className="card px-5 py-4">
         <p className="mb-2 text-[15px] font-bold">Seu robô vai agir assim</p>
