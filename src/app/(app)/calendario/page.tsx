@@ -10,7 +10,8 @@ import ProfissionaisCard, { type ProfissionalItem, type ConvitePendenteItem } fr
 import { obterEscopo, filtroContatosDoProfissional } from "@/lib/escopo-profissional";
 import { temRecurso } from "@/lib/planos";
 
-export default async function CalendarioPage() {
+export default async function CalendarioPage({ searchParams }: { searchParams: Promise<{ pessoa?: string }> }) {
+  const { pessoa } = await searchParams;
   const supabase = await createClient();
 
   // Janela ampla (2 meses pra trás, 6 pra frente) — dá pra navegar bastante
@@ -243,7 +244,7 @@ export default async function CalendarioPage() {
         </div>
       </details>
 
-      <CalendarView soDe={mexeEquipe ? null : meuId} eventos={[...eventos, ...doGoogle]} profissionais={profissionais ?? []} termos={{ profissional: termos.profissional, servico: termos.servico }} />
+      <CalendarView key={pessoa ?? "todos"} pessoaInicial={(profissionais ?? []).some((p) => p.id === pessoa) ? pessoa : null} soDe={mexeEquipe ? null : meuId} eventos={[...eventos, ...doGoogle]} profissionais={profissionais ?? []} termos={{ profissional: termos.profissional, servico: termos.servico }} />
     </div>
   );
 }

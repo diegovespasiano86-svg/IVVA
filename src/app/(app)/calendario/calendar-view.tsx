@@ -98,17 +98,19 @@ export type EventoAgenda = {
 export default function CalendarView({
   eventos: todos,
   soDe,
+  pessoaInicial,
   profissionais,
   termos,
 }: {
   eventos: EventoAgenda[];
   /** quando preenchido, a pessoa só altera os horários deste profissional */
   soDe?: string | null;
+  pessoaInicial?: string | null;
   profissionais: { id: string; nome: string; cor: string }[];
   termos: { profissional: string; servico: string };
 }) {
   // "Ver agenda de": uma pessoa por vez ou a equipe toda.
-  const [pessoa, setPessoa] = useState<string | null>(null);
+  const [pessoa, setPessoa] = useState<string | null>(pessoaInicial ?? null);
   const eventos = useMemo(() => (pessoa ? todos.filter((e) => e.profissionalId === pessoa) : todos), [todos, pessoa]);
   const [view, setView] = useState<View | "year">(Views.WEEK);
   const [data, setData] = useState(new Date());
