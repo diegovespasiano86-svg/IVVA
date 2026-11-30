@@ -94,7 +94,7 @@ export type EventoAgenda = {
 };
 
 export default function CalendarView({
-  eventos,
+  eventos: todos,
   profissionais,
   termos,
 }: {
@@ -102,6 +102,9 @@ export default function CalendarView({
   profissionais: { id: string; nome: string; cor: string }[];
   termos: { profissional: string; servico: string };
 }) {
+  // "Ver agenda de": uma pessoa por vez ou a equipe toda.
+  const [pessoa, setPessoa] = useState<string | null>(null);
+  const eventos = useMemo(() => (pessoa ? todos.filter((e) => e.profissionalId === pessoa) : todos), [todos, pessoa]);
   const [view, setView] = useState<View | "year">(Views.WEEK);
   const [data, setData] = useState(new Date());
   const [selecionado, setSelecionado] = useState<EventoAgenda | null>(null);
@@ -146,6 +149,23 @@ export default function CalendarView({
 
   return (
     <div className={maximizado ? "fixed inset-0 z-50 flex flex-col bg-bg p-4" : ""}>
+      {profissionais.length > 1 && (
+        <div role="group" aria-label="Ver agenda de" className="mb-3 flex flex-wrap items-center gap-1.5">
+          <span className="text-[12.5px] font-bold text-ink-faint">Ver agenda de:</span>
+          {[{ id: null as string | null, nome: "Todos", cor: "" }, ...profissionais].map((p) => (
+            <button
+              key={p.id ?? "todos"}
+              type="button"
+              aria-pressed={pessoa === p.id}
+              onClick={() => setPessoa(p.id)}
+              className={`flex items-center gap-1.5 rounded-full border px-3 py-1 text-[12.5px] font-bold ${pessoa === p.id ? "border-purple bg-purple/10 text-purple" : "border-border text-ink-soft"}`}
+            >
+              {p.cor && <span className="h-2.5 w-2.5 rounded-full" style={{ background: p.cor }} aria-hidden />}
+              {p.nome}
+            </button>
+          ))}
+        </div>
+      )}
       <div
         className={`card px-4 py-4 ${maximizado ? "flex flex-1 flex-col overflow-hidden" : ""}`}
       >

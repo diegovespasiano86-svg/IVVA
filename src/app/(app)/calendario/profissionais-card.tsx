@@ -121,7 +121,7 @@ export default function ProfissionaisCard({
       <details className="group rounded-[12px] border border-border bg-surface-soft/40" open={vazio}>
         <summary className="flex cursor-pointer list-none items-center gap-2 px-3.5 py-2.5 text-[13px] font-bold [&::-webkit-details-marker]:hidden">
           <UserPlus size={15} />
-          Cadastrar profissional por e-mail
+          Convidar pessoa da equipe (por e-mail)
         </summary>
         <div className="border-t border-border px-3.5 py-3.5">
           <InviteForm rotuloBotao="Enviar convite" />
