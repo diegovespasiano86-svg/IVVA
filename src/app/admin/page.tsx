@@ -166,7 +166,7 @@ export default async function AdminPage() {
               href="/admin/painel"
               className="rounded-[10px] bg-[#0f1438] px-3.5 py-2 text-[12.5px] font-semibold text-white hover:opacity-90"
             >
-              Central de controle
+              Gestão
             </Link>
             <Link
               href="/admin/clientes"
