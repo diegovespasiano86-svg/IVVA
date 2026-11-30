@@ -1,3 +1,4 @@
+import AvisoAtendimento from "@/components/aviso-atendimento";
 import ProximoPasso from "@/components/proximo-passo";
 import { PLANO_LABEL, type PlanoId } from "@/lib/planos";
 import { getFimDoTeste, buscarSessaoPagaPorEmail } from "@/lib/stripe";
@@ -238,13 +239,7 @@ export default async function AppLayout({
             {tarefasCrm.mes > 0 ? `. No mês, são ${tarefasCrm.mes} a fazer.` : "."}
           </Alert>
         )}
-        {aguardandoHumano > 0 && (
-          <Alert tone="danger" pulse action={{ href: "/conversas", label: "Atender agora" }}>
-            {aguardandoHumano === 1
-              ? "1 cliente está aguardando atendimento humano agora."
-              : `${aguardandoHumano} clientes estão aguardando atendimento humano agora.`}
-          </Alert>
-        )}
+        <AvisoAtendimento quantos={aguardandoHumano} />
         {whatsappEmErro && (
           <Alert tone="danger" action={{ href: "/canais", label: "Reconectar" }}>
             O WhatsApp parou de enviar mensagens e os clientes estão sem resposta. Reconecte para restabelecer o atendimento.

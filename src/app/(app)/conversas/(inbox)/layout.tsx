@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import AutoRefresh from "@/components/auto-refresh";
 import InboxShell, { type InboxItem } from "./inbox-shell";
+import "./whats.css";
 
 const JANELA_MS = 24 * 60 * 60 * 1000;
 
@@ -33,7 +34,12 @@ export default async function InboxLayout({ children }: { children: React.ReactN
 
   const ultima = new Map<string, { conteudo: string; remetente: InboxItem["autor"]; created_at: string }>();
   const ultimaDoCliente = new Map<string, string>();
+  const semResposta = new Map<string, number>();
+  const respondida = new Set<string>();
   for (const m of msgs ?? []) {
+    // vem da mais nova para a mais antiga: conta as do cliente até a última resposta
+    if (m.remetente !== "contato") respondida.add(m.conversation_id);
+    else if (!respondida.has(m.conversation_id)) semResposta.set(m.conversation_id, (semResposta.get(m.conversation_id) ?? 0) + 1);
     if (!ultima.has(m.conversation_id)) {
       ultima.set(m.conversation_id, {
         conteudo: m.conteudo,
@@ -61,6 +67,7 @@ export default async function InboxLayout({ children }: { children: React.ReactN
       quando: u?.created_at ?? c.updated_at ?? c.created_at,
       atribuidoA: c.assigned_user_id ?? null,
       atribuidoNome: c.assigned_user_id ? nomePorId.get(c.assigned_user_id)?.split(" ")[0] ?? null : null,
+      semResposta: semResposta.get(c.id) ?? 0,
       janelaAte: doCliente ? new Date(new Date(doCliente).getTime() + JANELA_MS).toISOString() : null,
     };
   });

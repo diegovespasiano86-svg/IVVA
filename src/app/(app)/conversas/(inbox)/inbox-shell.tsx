@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { Clock, MessagesSquare, Search } from "lucide-react";
+import { Activity, ArrowLeft, BarChart3, Bot, Check, ChevronDown, Clock, EllipsisVertical, MessagesSquare, Pin, Search, UserRound, X } from "lucide-react";
+import Menu from "./menu";
+import { alternar, useMarcas } from "./marcas";
 
 export type InboxItem = {
   id: string;
@@ -17,30 +19,36 @@ export type InboxItem = {
   janelaAte: string | null; // ISO: última msg do cliente + 24h
   atribuidoA: string | null;
   atribuidoNome: string | null;
+  /** mensagens do cliente depois da última resposta */
+  semResposta: number;
 };
 
-type Aba = "humano" | "minhas" | "bot" | "encerrada" | "todas";
+type Filtro = "todas" | "naolidas" | "humano" | "minhas" | "bot" | "encerrada";
 
-function relativo(iso: string, now: number) {
-  const min = Math.max(0, Math.round((now - new Date(iso).getTime()) / 60000));
-  if (min < 1) return "agora";
-  if (min < 60) return `${min} min`;
-  const h = Math.round(min / 60);
-  if (h < 24) return `${h} h`;
-  return `${Math.round(h / 24)} d`;
+const FUSO = "America/Sao_Paulo";
+const dia = (d: Date) => d.toLocaleDateString("pt-BR", { timeZone: FUSO, day: "2-digit", month: "2-digit", year: "numeric" });
+
+/** Hora no mesmo padrão da lista do WhatsApp: hora de hoje, "Ontem", dia da semana ou data. */
+function quandoCurto(iso: string, agora: number) {
+  const d = new Date(iso);
+  if (dia(d) === dia(new Date(agora))) return d.toLocaleTimeString("pt-BR", { timeZone: FUSO, hour: "2-digit", minute: "2-digit" });
+  if (dia(d) === dia(new Date(agora - 86400000))) return "Ontem";
+  if (agora - d.getTime() < 6 * 86400000) return d.toLocaleDateString("pt-BR", { timeZone: FUSO, weekday: "long" });
+  return dia(d);
 }
 
-function janela(item: InboxItem, now: number) {
+/** Aviso da janela de 24 h: só aparece quando está acabando ou já fechou. */
+function janela(item: InboxItem, agora: number) {
   if (item.status === "encerrada" || !item.janelaAte) return null;
-  const ms = new Date(item.janelaAte).getTime() - now;
-  if (ms <= 0) return { texto: "Janela fechada", tom: "neutral" as const };
+  const ms = new Date(item.janelaAte).getTime() - agora;
+  if (ms <= 0) return "Janela fechada";
+  if (ms >= 3 * 3600000) return null;
   const h = Math.floor(ms / 3600000);
-  const m = Math.floor((ms % 3600000) / 60000);
-  const texto = h > 0 ? `${h} h restantes` : `${m} min restantes`;
-  return { texto, tom: h < 3 ? ("warn" as const) : ("neutral" as const) };
+  return h > 0 ? `${h} h restantes` : `${Math.max(1, Math.floor(ms / 60000))} min restantes`;
 }
 
-const AUTOR_PREFIXO = { contato: "", bot: "Robô: ", humano: "Você: " } as const;
+const AUTOR_PREFIXO = { contato: "", bot: "Robô: ", humano: "" } as const;
+const MIDIA: Record<string, string> = { "[imagem]": "📷 Foto", "[áudio]": "🎤 Áudio", "[vídeo]": "🎥 Vídeo", "[documento]": "📄 Documento", "[figurinha]": "Figurinha" };
 
 export default function InboxShell({
   items,
@@ -54,9 +62,10 @@ export default function InboxShell({
   const pathname = usePathname();
   const selecionada = pathname.startsWith("/conversas/") ? pathname.split("/")[2] : null;
 
-  const [aba, setAba] = useState<Aba>(() => (items.some((i) => i.status === "humano") ? "humano" : "todas"));
+  const [filtro, setFiltro] = useState<Filtro>("todas");
   const [q, setQ] = useState("");
   const [now, setNow] = useState<number | null>(null);
+  const { marcas, mudar } = useMarcas();
 
   useEffect(() => {
     const t0 = setTimeout(() => setNow(Date.now()), 0);
@@ -67,77 +76,104 @@ export default function InboxShell({
     };
   }, []);
 
-  const contagem = useMemo(
-    () => ({
-      humano: items.filter((i) => i.status === "humano").length,
-      minhas: meuId ? items.filter((i) => i.atribuidoA === meuId && i.status !== "encerrada").length : 0,
-      bot: items.filter((i) => i.status === "bot").length,
-      encerrada: items.filter((i) => i.status === "encerrada").length,
-      todas: items.length,
-    }),
-    [items, meuId],
+  // A conversa aberta conta como lida.
+  const aberta = items.find((i) => i.id === selecionada);
+  const abertaQuando = aberta?.quando;
+  useEffect(() => {
+    if (!selecionada || !abertaQuando) return;
+    mudar((m) => ({ ...m, vistas: { ...m.vistas, [selecionada]: abertaQuando } }));
+  }, [selecionada, abertaQuando, mudar]);
+  // Abrir a conversa tira a marca manual de "não lida".
+  useEffect(() => {
+    if (selecionada) mudar((m) => ({ ...m, naoLidas: m.naoLidas.filter((x) => x !== selecionada) }));
+  }, [selecionada, mudar]);
+
+  const lista = useMemo(
+    () =>
+      items.map((i) => {
+        const marcada = marcas.naoLidas.includes(i.id);
+        const visto = marcas.vistas[i.id];
+        const pendentes = i.id !== selecionada && i.status !== "encerrada" && (!visto || visto < i.quando) ? i.semResposta : 0;
+        return { ...i, fixada: marcas.fixadas.includes(i.id), pendentes, marcada, naoLida: marcada || pendentes > 0 };
+      }),
+    [items, marcas, selecionada],
   );
 
-  const visiveis = useMemo(() => {
-    const n = q.trim().toLowerCase();
-    return items.filter((i) => {
-      if (aba === "minhas") {
-        if (!meuId || i.atribuidoA !== meuId || i.status === "encerrada") return false;
-      } else if (aba !== "todas" && i.status !== aba) return false;
-      if (!n) return true;
-      return `${i.nome} ${i.telefone ?? ""}`.toLowerCase().includes(n);
-    });
-  }, [items, aba, q, meuId]);
+  const contagem = {
+    naolidas: lista.filter((i) => i.naoLida).length,
+    humano: lista.filter((i) => i.status === "humano").length,
+  };
 
-  const ABAS: { id: Aba; label: string }[] = [
-    { id: "humano", label: "Precisam de você" },
+  const n = q.trim().toLowerCase();
+  const visiveis = lista
+    .filter((i) => {
+      if (filtro === "naolidas" && !i.naoLida) return false;
+      if (filtro === "minhas" && (!meuId || i.atribuidoA !== meuId || i.status === "encerrada")) return false;
+      if ((filtro === "humano" || filtro === "bot" || filtro === "encerrada") && i.status !== filtro) return false;
+      if (!n) return true;
+      return `${i.nome} ${i.telefone ?? ""} ${i.previa ?? ""}`.toLowerCase().includes(n);
+    })
+    .sort((a, b) => Number(b.fixada) - Number(a.fixada) || b.quando.localeCompare(a.quando));
+
+  const FILTROS: { id: Filtro; label: string; n?: number }[] = [
+    { id: "todas", label: "Tudo" },
+    { id: "naolidas", label: "Não lidas", n: contagem.naolidas },
+    { id: "humano", label: "Precisam de você", n: contagem.humano },
     { id: "minhas", label: "Minhas" },
     { id: "bot", label: "Com o robô" },
     { id: "encerrada", label: "Encerradas" },
-    { id: "todas", label: "Todas" },
   ];
 
   return (
-    <div className="-mx-4 -mb-24 -mt-6 flex h-[calc(100dvh-58px-64px)] overflow-hidden border-t border-border bg-surface md:-mx-8 md:-mb-8 md:-mt-8 md:h-[calc(100dvh-58px)]">
+    <div className="wa flex min-h-0 flex-1 overflow-hidden">
       {/* ---- lista ---- */}
       <section
         aria-label="Conversas"
-        className={`${selecionada ? "hidden md:flex" : "flex"} w-full shrink-0 flex-col border-r border-border md:w-[360px]`}
+        className={`wa-lista ${selecionada ? "hidden md:flex" : "flex"} w-full shrink-0 flex-col border-r md:w-[340px] xl:w-[420px]`}
       >
-        <div className="border-b border-border px-4 pb-3 pt-4">
-          <h1 className="text-[18px] font-extrabold">Caixa de atendimento</h1>
-          <div className="relative mt-3">
-            <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-faint" />
+        <div className="flex h-[59px] shrink-0 items-center justify-between pl-5 pr-3">
+          <h1 className="text-[22px] font-bold">Atendimento</h1>
+          <Menu rotulo="Mais opções" botao={<EllipsisVertical size={20} />}>
+            <button type="button" onClick={() => mudar((m) => ({ ...m, naoLidas: [], vistas: { ...m.vistas, ...Object.fromEntries(items.map((i) => [i.id, i.quando])) } }))}>
+              <Check size={17} /> Marcar todas como lidas
+            </button>
+            <Link href="/conversas/monitor">
+              <Activity size={17} /> Monitor
+            </Link>
+            <Link href="/conversas/desempenho">
+              <BarChart3 size={17} /> Desempenho
+            </Link>
+          </Menu>
+        </div>
+
+        <div className="shrink-0 px-3 pb-2">
+          <div className="wa-busca flex h-[40px] items-center gap-3 px-4">
+            {q ? (
+              <button type="button" aria-label="Limpar pesquisa" onClick={() => setQ("")}>
+                <ArrowLeft size={17} className="text-[var(--wa-acao)]" />
+              </button>
+            ) : (
+              <Search size={17} className="text-[var(--wa-fraco)]" />
+            )}
             <input
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              placeholder="Buscar por nome ou telefone"
-              className="h-9 w-full rounded-[10px] border border-border bg-bg pl-9 pr-3 text-[13px]"
+              onKeyDown={(e) => e.key === "Escape" && setQ("")}
+              placeholder="Pesquisar nome ou telefone"
+              aria-label="Pesquisar nas conversas"
+              className="flex-1"
             />
+            {q && (
+              <button type="button" aria-label="Apagar texto" onClick={() => setQ("")}>
+                <X size={16} className="text-[var(--wa-fraco)]" />
+              </button>
+            )}
           </div>
-          <div className="mt-3 flex flex-wrap gap-1.5">
-            {ABAS.map((a) => (
-              <button
-                key={a.id}
-                type="button"
-                onClick={() => setAba(a.id)}
-                aria-pressed={aba === a.id}
-                className={`flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-bold ${
-                  aba === a.id ? "bg-ink-deep text-white" : "bg-surface-soft text-ink-soft hover:text-ink"
-                }`}
-              >
-                {a.label}
-                <span
-                  className={`rounded-full px-1.5 text-[11px] ${
-                    aba === a.id
-                      ? "bg-white/20"
-                      : a.id === "humano" && contagem.humano > 0
-                        ? "bg-coral text-white"
-                        : "bg-white"
-                  }`}
-                >
-                  {contagem[a.id]}
-                </span>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {FILTROS.map((f) => (
+              <button key={f.id} type="button" className="wa-chip" aria-pressed={filtro === f.id} onClick={() => setFiltro(f.id)}>
+                {f.label}
+                {f.n ? ` ${f.n}` : ""}
               </button>
             ))}
           </div>
@@ -145,54 +181,66 @@ export default function InboxShell({
 
         <ul className="flex-1 overflow-y-auto">
           {visiveis.length === 0 && (
-            <li className="px-6 py-14 text-center text-[13px] text-ink-faint">
+            <li className="px-6 py-14 text-center text-[14px] text-[var(--wa-fraco)]">
               {items.length === 0
                 ? "Nenhuma conversa ainda. Assim que o WhatsApp estiver conectado, elas aparecem aqui."
-                : "Nenhuma conversa nesta aba."}
+                : "Nenhuma conversa encontrada."}
             </li>
           )}
           {visiveis.map((i) => {
             const j = now ? janela(i, now) : null;
-            const ativa = selecionada === i.id;
             return (
-              <li key={i.id}>
-                <Link
-                  href={`/conversas/${i.id}`}
-                  aria-current={ativa ? "page" : undefined}
-                  className={`flex gap-3 border-b border-border px-4 py-3.5 ${
-                    ativa ? "bg-[#ece9fc]" : "hover:bg-surface-soft"
-                  }`}
-                >
-                  <div className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#ece9fc] text-[13px] font-extrabold text-purple">
+              <li key={i.id} className="wa-item group" data-ativa={selecionada === i.id}>
+                <Link href={`/conversas/${i.id}`} aria-current={selecionada === i.id ? "page" : undefined} className="flex h-[76px] items-center pl-3">
+                  <span className="wa-avatar mr-3 h-[49px] w-[49px] text-[17px]" aria-hidden="true">
                     {i.nome.slice(0, 2).toUpperCase()}
-                    {i.status === "humano" && (
-                      <span className="absolute -right-0.5 -top-0.5 h-3 w-3 rounded-full bg-coral ring-2 ring-white" />
-                    )}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="truncate text-[13.5px] font-bold">{i.nome}</span>
-                      <span className="shrink-0 text-[11px] text-ink-faint" suppressHydrationWarning>
-                        {now ? relativo(i.quando, now) : ""}
+                  </span>
+                  <span className="flex h-full min-w-0 flex-1 flex-col justify-center border-b border-[var(--wa-linha)] pr-4">
+                    <span className="flex items-baseline justify-between gap-2">
+                      <span className="truncate text-[16.5px] leading-[21px]">{i.nome}</span>
+                      <span className={`shrink-0 text-[12px] ${i.naoLida ? "font-semibold text-[var(--wa-acao)]" : "text-[var(--wa-fraco)]"}`} suppressHydrationWarning>
+                        {now ? quandoCurto(i.quando, now) : ""}
                       </span>
-                    </div>
-                    <p className="truncate text-[12.5px] text-ink-soft">
-                      {i.previa ? `${i.autor ? AUTOR_PREFIXO[i.autor] : ""}${i.previa}` : "Sem mensagens ainda."}
-                    </p>
-                    <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                      {i.status === "humano" && aba !== "humano" && <span className="badge badge-danger">Precisa de você</span>}
-                      {i.status === "bot" && aba === "todas" && <span className="badge badge-success">Robô atendendo</span>}
-                      {i.status === "encerrada" && aba === "todas" && <span className="badge badge-neutral">Encerrada</span>}
-                      {i.sac && i.status !== "encerrada" && <span className="badge badge-warn">SAC</span>}
-                      {i.atribuidoNome && i.status !== "encerrada" && <span className="badge badge-brand" title="Responsável pela conversa">{i.atribuidoA === meuId ? "Você" : i.atribuidoNome}</span>}
-                      {j && (
-                        <span className={`badge ${j.tom === "warn" ? "badge-warn" : "badge-neutral"}`} title="Janela de 24 h do WhatsApp: depois dela só é possível enviar modelos aprovados">
-                          <Clock size={11} /> {j.texto}
-                        </span>
-                      )}
-                    </div>
-                  </div>
+                    </span>
+                    <span className="mt-0.5 flex items-center gap-1.5 text-[14px] leading-[20px] text-[var(--wa-fraco)]">
+                      {i.autor === "humano" && <Check size={15} className="shrink-0" aria-label="Enviada pela equipe" />}
+                      {i.autor === "bot" && <Bot size={15} className="shrink-0" aria-hidden="true" />}
+                      <span className={`min-w-0 flex-1 truncate ${i.naoLida ? "font-semibold text-[var(--wa-texto)]" : ""}`}>
+                        {i.previa ? `${i.autor ? AUTOR_PREFIXO[i.autor] : ""}${MIDIA[i.previa] ?? i.previa}` : "Sem mensagens ainda."}
+                      </span>
+                      {i.fixada && <Pin size={15} className="shrink-0 rotate-45" aria-label="Conversa fixada" />}
+                      {i.naoLida && <span className="wa-contador" aria-label="Não lida">{i.pendentes || ""}</span>}
+                      <span className="w-0 shrink-0 transition-[width] group-hover:w-6 group-focus-within:w-6" />
+                    </span>
+                    {(i.status === "humano" || i.sac || i.atribuidoNome || j) && i.status !== "encerrada" && (
+                      <span className="mt-0.5 flex gap-1 overflow-hidden">
+                        {i.status === "humano" && <span className="wa-etiqueta" data-tom="perigo"><UserRound size={11} className="mr-1 inline" />Precisa de você</span>}
+                        {i.sac && <span className="wa-etiqueta" data-tom="alerta">SAC</span>}
+                        {i.atribuidoNome && <span className="wa-etiqueta">{i.atribuidoA === meuId ? "Você" : i.atribuidoNome}</span>}
+                        {j && <span className="wa-etiqueta" data-tom="alerta" title="Janela de 24 h do WhatsApp: depois dela só é possível enviar modelos aprovados"><Clock size={11} className="mr-1 inline" />{j}</span>}
+                      </span>
+                    )}
+                  </span>
                 </Link>
+                <div className="absolute bottom-3 right-2 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100">
+                  <Menu rotulo={`Opções de ${i.nome}`} botao={<ChevronDown size={19} />} className="flex h-6 w-6 items-center justify-center text-[var(--wa-fraco)]">
+                    <button type="button" onClick={() => mudar((m) => ({ ...m, fixadas: alternar(m.fixadas, i.id) }))}>
+                      <Pin size={17} /> {i.fixada ? "Desafixar conversa" : "Fixar conversa"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        mudar((m) =>
+                          i.naoLida
+                            ? { ...m, naoLidas: m.naoLidas.filter((x) => x !== i.id), vistas: { ...m.vistas, [i.id]: i.quando } }
+                            : { ...m, naoLidas: [...m.naoLidas, i.id] },
+                        )
+                      }
+                    >
+                      <Check size={17} /> {i.naoLida ? "Marcar como lida" : "Marcar como não lida"}
+                    </button>
+                  </Menu>
+                </div>
               </li>
             );
           })}
@@ -200,22 +248,20 @@ export default function InboxShell({
       </section>
 
       {/* ---- conversa aberta ---- */}
-      <section className={`${selecionada ? "flex" : "hidden md:flex"} min-w-0 flex-1 flex-col bg-bg`}>
-        <div className="flex-1 overflow-y-auto p-4 md:p-6">{children}</div>
-      </section>
+      <section className={`${selecionada ? "flex" : "hidden md:flex"} min-w-0 flex-1 flex-col`}>{children}</section>
     </div>
   );
 }
 
 export function InboxVazio() {
   return (
-    <div className="flex h-full flex-col items-center justify-center text-center">
-      <span className="mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-[#ece9fc] text-purple">
-        <MessagesSquare size={26} />
+    <div className="wa-topo flex h-full flex-col items-center justify-center px-8 text-center">
+      <span className="wa-avatar mb-5 h-24 w-24">
+        <MessagesSquare size={42} strokeWidth={1.4} />
       </span>
-      <p className="text-[15px] font-extrabold">Selecione uma conversa</p>
-      <p className="mt-1 max-w-[320px] text-[13px] text-ink-soft">
-        Escolha um cliente na lista para ver o histórico completo, acompanhar o robô ou assumir o atendimento.
+      <p className="text-[28px] font-light">ivva Atendimento</p>
+      <p className="mt-3 max-w-[440px] text-[14px] leading-5 text-[var(--wa-fraco)]">
+        Escolha uma conversa na lista para ver o histórico, acompanhar o robô ou assumir o atendimento.
       </p>
     </div>
   );

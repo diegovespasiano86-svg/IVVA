@@ -10,7 +10,7 @@ export default function RascunhoForm({ rascunhoId, texto, fontes }: { rascunhoId
   const [state, formAction, pending] = useActionState(aprovarRascunho, initialState);
 
   return (
-    <div className="mt-3 rounded-[12px] border border-purple/35 bg-purple/5 px-4 py-3.5">
+    <div className="ml-auto mt-3 w-full max-w-[640px] rounded-[12px] border border-dashed border-purple bg-[var(--wa-entra)] px-4 py-3.5">
       <p className="mb-1.5 text-[11.5px] font-bold uppercase tracking-wide text-purple">Resposta sugerida pelo robô, aguardando você</p>
       <form action={formAction} className="flex flex-col gap-2">
         <input type="hidden" name="rascunho_id" value={rascunhoId} />

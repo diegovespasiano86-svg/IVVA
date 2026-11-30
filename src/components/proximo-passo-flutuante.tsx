@@ -33,7 +33,7 @@ export default function ProximoPassoFlutuante({
     }
   }, []);
 
-  if (fechado || pathname === "/dashboard" || pathname.startsWith("/ajuda") || pathname === href) return null;
+  if (fechado || pathname === "/dashboard" || pathname.startsWith("/ajuda") || pathname.startsWith("/conversas") || pathname === href) return null;
 
   return (
     <div className="fixed bottom-4 right-4 z-40 flex max-w-[calc(100vw-2rem)] items-center gap-2 rounded-full border border-border bg-surface py-2 pl-4 pr-2 shadow-[0_10px_30px_-10px_rgba(20,19,27,0.35)]">
