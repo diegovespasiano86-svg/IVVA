@@ -174,7 +174,7 @@ export default function RegrasForm({ salvo, estagios }: { salvo: Salvo; estagios
           ))}
         </ul>
         <div className="flex flex-wrap items-center gap-3">
-          <button type="submit" disabled={salvando} className="btn btn-primary">{salvando ? "Salvando…" : "Salvar regras"}</button>
+          <button type="submit" disabled={salvando} className="btn btn-primary btn-md">{salvando ? "Salvando…" : "Salvar regras"}</button>
           {resultado === "ok" ? (
             <p role="status" className="text-[12.5px] font-semibold text-teal">Regras salvas.</p>
           ) : (
