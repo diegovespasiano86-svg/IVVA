@@ -40,7 +40,10 @@ html[data-theme="dark"] .wa {
 /* A caixa ocupa a área inteira ao lado do menu, como no WhatsApp Web. */
 main:has(.wa) { padding: 0 0 64px; }
 main:has(.wa) > div { max-width: none; display: flex; flex-direction: column; height: calc(100dvh - 58px - 64px); }
-main:has(.wa) > div > [role="status"] { flex: none; margin: 8px 12px; }
+/* a tela de entrada embrulha o conteúdo numa div: ela também precisa respeitar a altura */
+main:has(.wa) > div > div:has(> .wa) { display: flex; flex-direction: column; flex: 1 1 0%; min-height: 0; }
+main:has(.wa) div:has(> .wa) > [role="status"] { flex: none; margin: 8px 12px; }
+.wa h1::before, .wa h1::after { content: none !important; }
 @media (min-width: 768px) {
   main:has(.wa) { padding-bottom: 0; }
   main:has(.wa) > div { height: calc(100dvh - 58px); }
