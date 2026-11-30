@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
-import { ArrowLeft, Bot, Check, CheckCircle2, ChevronDown, ChevronUp, Clock3, Copy, Download, EllipsisVertical, FileText, Image as ImageIcon, Info, Mic, Pin, Search, Video, X } from "lucide-react";
+import { ArrowLeft, Bot, Check, CheckCircle2, ChevronDown, ChevronUp, Clock3, Copy, Download, EllipsisVertical, FileText, Image as ImageIcon, Info, Mic, Pin, Search, Smile, Video, X } from "lucide-react";
 import { encerrarConversa, enviarAnexo, responderConversa, restaurarBot } from "../actions";
 import { BUCKET_ANEXOS, ROTULO_ANEXO, tamanhoLegivel, type TipoAnexo } from "@/lib/anexos";
 import { createClient } from "@/lib/supabase/client";
+import { AVISO_LGPD, NOME_RECEBIDO, lerRecebida, type TipoRecebido } from "@/lib/midia-recebida";
 import PreviaAnexos from "./previa-anexos";
 import { prepararAnexo, type AnexoPronto } from "./preparar-anexo";
 import Menu from "./menu";
@@ -30,6 +31,8 @@ const MIDIAS: Record<string, { icone: typeof Mic; nome: string }> = {
   "[vídeo]": { icone: Video, nome: "Vídeo" },
   "[documento]": { icone: FileText, nome: "Documento" },
 };
+
+const ICONE_RECEBIDO: Record<TipoRecebido, typeof Mic> = { imagem: ImageIcon, "vídeo": Video, "áudio": Mic, documento: FileText, figurinha: Smile };
 
 /** Texto com links clicáveis e o termo pesquisado destacado. */
 function Texto({ texto, termo }: { texto: string; termo: string }) {
@@ -351,9 +354,12 @@ export default function Chat({
                 const novoDia = antes?.dia !== m.dia;
                 const inicio = novoDia || antes?.de !== m.de;
                 const saida = m.de !== "contato";
-                const midia = m.anexo ? undefined : MIDIAS[m.texto];
+                // arquivo do cliente: só o aviso (nunca o arquivo)
+                const recebida = m.de === "contato" ? lerRecebida(m.texto) : null;
+                const IconeRecebido = recebida ? ICONE_RECEBIDO[recebida.tipo] : null;
+                const midia = m.anexo || recebida ? undefined : MIDIAS[m.texto];
                 const url = `/conversas/anexo/${m.id}`;
-                const legenda = m.anexo && m.texto === ROTULO_ANEXO[m.anexo.tipo] ? "" : m.texto;
+                const legenda = recebida ? recebida.legenda : m.anexo && m.texto === ROTULO_ANEXO[m.anexo.tipo] ? "" : m.texto;
                 return (
                   <div key={m.id} id={`m-${m.id}`} className="flex flex-col">
                     {novoDia && <p className="wa-pilula my-2">{m.dia}</p>}
@@ -385,6 +391,15 @@ export default function Chat({
                             </span>
                             <Download size={18} className="shrink-0 text-[var(--wa-fraco)]" />
                           </a>
+                        )}
+                        {recebida && IconeRecebido && (
+                          <span className="wa-documento">
+                            <IconeRecebido size={26} className="shrink-0 text-[var(--wa-fraco)]" />
+                            <span className="min-w-0 flex-1">
+                              <span className="block font-semibold">{NOME_RECEBIDO[recebida.tipo]} {recebida.tipo === "imagem" || recebida.tipo === "figurinha" ? "enviada" : "enviado"} pelo cliente</span>
+                              <span className="block text-[12.5px] leading-4 text-[var(--wa-fraco)]">{AVISO_LGPD}</span>
+                            </span>
+                          </span>
                         )}
                         {midia ? (
                           <span className="inline-flex items-center gap-1.5 italic text-[var(--wa-fraco)]">

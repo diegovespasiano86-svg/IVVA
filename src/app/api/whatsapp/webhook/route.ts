@@ -1,3 +1,4 @@
+import { marcaRecebida } from "@/lib/midia-recebida";
 import { ehNumeroDaIvva, pediuAcessoBlack, respostaAcessoBlack } from "@/lib/acesso-black";
 import { createHmac, timingSafeEqual } from "crypto";
 import { type NextRequest, NextResponse } from "next/server";
@@ -81,6 +82,8 @@ type WhatsAppWebhookBody = {
           };
           image?: { id?: string; mime_type?: string; caption?: string };
           audio?: { id?: string; mime_type?: string };
+          video?: { caption?: string };
+          document?: { caption?: string };
         }[];
         // Avisos de entrega e leitura das mensagens que a gente enviou.
         statuses?: { id?: string; status?: string }[];
@@ -227,6 +230,8 @@ export async function POST(request: NextRequest) {
         let content: string | null = null;
         let botaoId: string | null = null;
         let midia: { id: string; mimeType: string; tipo: "image" | "audio" } | null = null;
+        // Vídeo, documento e figurinha: só o aviso aparece na caixa; o arquivo não é baixado.
+        let somenteAviso = false;
 
         if (msg.type === "text") {
           content = msg.text?.body ?? "";
@@ -235,11 +240,19 @@ export async function POST(request: NextRequest) {
           if (reply?.title) content = `Escolho: ${reply.title}`;
           botaoId = msg.interactive?.button_reply?.id ?? null;
         } else if (msg.type === "image" && msg.image?.id) {
-          content = msg.image.caption?.trim() || "[imagem]";
+          content = marcaRecebida("imagem", msg.image.caption);
           midia = { id: msg.image.id, mimeType: msg.image.mime_type ?? "image/jpeg", tipo: "image" };
         } else if (msg.type === "audio" && msg.audio?.id) {
           content = ""; // resolvido depois de transcrever, dentro de processarMensagem
           midia = { id: msg.audio.id, mimeType: msg.audio.mime_type ?? "audio/ogg", tipo: "audio" };
+        } else if (msg.type === "video" || msg.type === "document" || msg.type === "sticker") {
+          somenteAviso = true;
+          content =
+            msg.type === "video"
+              ? marcaRecebida("vídeo", msg.video?.caption)
+              : msg.type === "document"
+                ? marcaRecebida("documento", msg.document?.caption)
+                : marcaRecebida("figurinha");
         }
 
         if (content === null) continue;
@@ -258,6 +271,7 @@ export async function POST(request: NextRequest) {
             content,
             botaoId,
             midia,
+            somenteAviso,
           });
         } catch (err) {
           // Uma falha (IA fora do ar, erro de rede) não pode derrubar o
@@ -782,6 +796,7 @@ async function processarMensagem(params: {
   content: string;
   botaoId: string | null;
   midia: { id: string; mimeType: string; tipo: "image" | "audio" } | null;
+  somenteAviso: boolean;
 }) {
   const { supabaseUrl, anonKey, internalSecret, phoneNumberId, waId, waMessageId, contactName, botaoId, midia } =
     params;
@@ -827,6 +842,8 @@ async function processarMensagem(params: {
     p_phone_number_id: phoneNumberId,
     p_wa_id: waId,
   });
+  // Arquivo mandado por um número de administrador não é comando: ignora, como antes.
+  if (params.somenteAviso && (adminData as { eh_admin?: boolean } | null)?.eh_admin) return;
   // O pedido de acesso da IVVA BLACK segue como cliente, mesmo vindo de um número de administrador (dá para testar).
   if ((adminData as { eh_admin?: boolean } | null)?.eh_admin && !pediuAcessoBlack(content)) {
     await processarMensagemAdmin({
@@ -861,6 +878,9 @@ async function processarMensagem(params: {
     // "ja_processada": reentrega da Meta pro mesmo evento (idempotência).
     return;
   }
+
+  // Só registra o aviso na conversa; o robô não responde a esses arquivos.
+  if (params.somenteAviso) return;
 
   // Opt-out determinístico: registra no banco e confirma ao cliente, sem passar pela IA.
   if (PEDIDO_DE_PARAR.test(content.trim())) {

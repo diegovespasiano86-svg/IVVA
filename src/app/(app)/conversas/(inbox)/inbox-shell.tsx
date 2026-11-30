@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { Activity, ArrowLeft, BarChart3, Bot, Check, ChevronDown, Clock, EllipsisVertical, MessagesSquare, Pin, Search, UserRound, X } from "lucide-react";
+import { lerRecebida } from "@/lib/midia-recebida";
 import Menu from "./menu";
 import { alternar, useMarcas } from "./marcas";
 
@@ -27,6 +28,13 @@ type Filtro = "todas" | "naolidas" | "humano" | "minhas" | "bot" | "encerrada";
 
 const FUSO = "America/Sao_Paulo";
 const dia = (d: Date) => d.toLocaleDateString("pt-BR", { timeZone: FUSO, day: "2-digit", month: "2-digit", year: "numeric" });
+
+/** "[vídeo] legenda" vira "🎥 Vídeo: legenda". */
+function resumoDaPrevia(texto: string) {
+  if (MIDIA[texto]) return MIDIA[texto];
+  const r = lerRecebida(texto);
+  return r ? `${MIDIA[`[${r.tipo}]`]}: ${r.legenda}` : texto;
+}
 
 /** Hora no mesmo padrão da lista do WhatsApp: hora de hoje, "Ontem", dia da semana ou data. */
 function quandoCurto(iso: string, agora: number) {
@@ -206,7 +214,7 @@ export default function InboxShell({
                       {i.autor === "humano" && <Check size={15} className="shrink-0" aria-label="Enviada pela equipe" />}
                       {i.autor === "bot" && <Bot size={15} className="shrink-0" aria-hidden="true" />}
                       <span className={`min-w-0 flex-1 truncate ${i.naoLida ? "font-semibold text-[var(--wa-texto)]" : ""}`}>
-                        {i.previa ? `${i.autor ? AUTOR_PREFIXO[i.autor] : ""}${MIDIA[i.previa] ?? i.previa}` : "Sem mensagens ainda."}
+                        {i.previa ? `${i.autor ? AUTOR_PREFIXO[i.autor] : ""}${resumoDaPrevia(i.previa)}` : "Sem mensagens ainda."}
                       </span>
                       {i.fixada && <Pin size={15} className="shrink-0 rotate-45" aria-label="Conversa fixada" />}
                       {i.naoLida && <span className="wa-contador" aria-label="Não lida">{i.pendentes || ""}</span>}
