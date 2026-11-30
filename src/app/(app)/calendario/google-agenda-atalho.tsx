@@ -2,11 +2,12 @@ import Link from "next/link";
 import { CalendarSync, Check } from "lucide-react";
 import { desconectarGoogleAgenda } from "../integracoes/google-actions";
 import GoogleImportar from "@/components/google-importar";
+import GooglePassos from "@/components/google-passos";
 import { createClient } from "@/lib/supabase/server";
 import { googleConfigurado } from "@/lib/google-agenda";
 
 /** Atalho no calendário: liga (ou mostra que já está ligada) a agenda do Google para ver os horários no celular. */
-export default async function GoogleAgendaAtalho() {
+export default async function GoogleAgendaAtalho({ aviso }: { aviso?: string }) {
   const supabase = await createClient();
   const {
     data: { user },
@@ -51,6 +52,16 @@ export default async function GoogleAgendaAtalho() {
         </a>
       ) : (
         <span className="text-[12.5px] font-semibold text-ink-faint">Em breve nesta conta.</span>
+      )}
+      {!conectado && disponivel && (
+        <>
+          {(aviso === "negado" || aviso === "erro") && (
+            <p role="status" className="w-full rounded-[10px] bg-coral/10 px-3 py-2 text-[12.5px] font-semibold text-coral">
+              {aviso === "negado" ? "Faltou liberar a agenda. Conecte de novo e marque a caixa." : "Não consegui conectar. Tente de novo."}
+            </p>
+          )}
+          <GooglePassos />
+        </>
       )}
       {conexao?.ativo && (
         <div className="w-full border-t border-border pt-3">

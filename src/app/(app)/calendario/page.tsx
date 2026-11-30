@@ -10,8 +10,8 @@ import ProfissionaisCard, { type ProfissionalItem, type ConvitePendenteItem } fr
 import { obterEscopo, filtroContatosDoProfissional } from "@/lib/escopo-profissional";
 import { temRecurso } from "@/lib/planos";
 
-export default async function CalendarioPage({ searchParams }: { searchParams: Promise<{ pessoa?: string }> }) {
-  const { pessoa } = await searchParams;
+export default async function CalendarioPage({ searchParams }: { searchParams: Promise<{ pessoa?: string; google?: string }> }) {
+  const { pessoa, google } = await searchParams;
   const supabase = await createClient();
 
   // Janela ampla (2 meses pra trás, 6 pra frente) — dá pra navegar bastante
@@ -132,7 +132,7 @@ export default async function CalendarioPage({ searchParams }: { searchParams: P
     <div>
       <PageHeader icon={CalendarDays} title="Calendário" subtitle={`Agenda de todos os ${termos.profissionais.toLowerCase()} — inclui o que o robô marca sozinho pelo WhatsApp.`} />
 
-      <GoogleAgendaAtalho />
+      <GoogleAgendaAtalho aviso={google} />
 
       {souDono && (
         <HorarioAgendaCard

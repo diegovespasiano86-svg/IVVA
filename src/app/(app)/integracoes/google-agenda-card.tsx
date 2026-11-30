@@ -1,4 +1,5 @@
 import GoogleImportar from "@/components/google-importar";
+import GooglePassos from "@/components/google-passos";
 import { createClient } from "@/lib/supabase/server";
 import { googleConfigurado } from "@/lib/google-agenda";
 import { alternarConvidarCliente, desconectarGoogleAgenda, sincronizarAgoraGoogle } from "./google-actions";
@@ -72,9 +73,12 @@ export default async function GoogleAgendaCard({ aviso }: { aviso?: string }) {
           </div>
         </div>
       ) : disponivel ? (
-        <a href="/api/google-agenda/conectar" className="btn btn-primary btn-md w-fit">
-          Conectar Google Agenda
-        </a>
+        <div className="flex flex-col gap-3">
+          <GooglePassos />
+          <a href="/api/google-agenda/conectar" className="btn btn-primary btn-md w-fit">
+            Conectar Google Agenda
+          </a>
+        </div>
       ) : (
         <p className="text-[12.5px] font-semibold text-ink-faint">Em breve nesta conta.</p>
       )}
