@@ -110,12 +110,11 @@ begin
   if v_t is null or current_app_role() is distinct from 'dono' then raise exception 'sem permissao'; end if;
   update contacts set venda_confirmar_em = null where id = p_contact_id and tenant_id = v_t and venda_confirmar_em is not null;
   if not found then return; end if;
-  if p_ok then
-    select fs.key, fs.label into v_alvo from bot_settings bs
-      join funnel_stages fs on fs.tenant_id = bs.tenant_id and fs.key = bs.funil_regras->>'venda'
-     where bs.tenant_id = v_t;
-    if v_alvo.key is not null then update contacts set status_funil = v_alvo.key where id = p_contact_id; end if;
-  end if;
+  v_alvo := null;
+  select fs.key, fs.label into v_alvo from bot_settings bs
+    join funnel_stages fs on fs.tenant_id = bs.tenant_id and fs.key = bs.funil_regras->>'venda'
+   where bs.tenant_id = v_t and p_ok;
+  if p_ok and v_alvo.key is not null then update contacts set status_funil = v_alvo.key where id = p_contact_id; end if;
   insert into contact_notes (tenant_id, contact_id, autor_id, tipo, conteudo)
   values (v_t, p_contact_id, auth.uid(), 'mudanca_estagio',
           case when p_ok then 'Venda confirmada' || coalesce(' e movida para "' || v_alvo.label || '"', '') else 'Venda não confirmada' end);
