@@ -5,6 +5,9 @@ import { useState, useTransition } from "react";
 import { linkWhatsapp } from "@/lib/link-whatsapp";
 import { definirTipoConta } from "./actions";
 import AbaCache from "./aba-cache";
+import { AJUDA, GUIAS, aj } from "./ajuda";
+import Dica from "./dica";
+import { Fechamento, Horarios, LeituraDoDia, SaudeDetalhe, Semana, TemposPorEmpresa, type Atendimento } from "./analises";
 import type { DadosCache } from "./cache-analise";
 import {
   DOLAR, ORIGEM, SINAIS, TETO, acoes, custoReais, diasDesde, limite, msgsEntre, pagando, parteDoRobo, preco, saude, somaCusto, teto,
@@ -42,7 +45,7 @@ function Contato({ nome, telefone, email, texto }: { nome: string | null; telefo
   );
 }
 
-export default function Central({ p, cache }: { p: Painel; cache: DadosCache[] }) {
+export default function Central({ p, cache, atendimento }: { p: Painel; cache: DadosCache[]; atendimento: Atendimento[] }) {
   const agora = p.gerado_em;
   const clientes = p.empresas.filter((e) => e.tipo === "cliente");
   const [aba, setAba] = useState<Aba>("dir");
@@ -58,15 +61,21 @@ export default function Central({ p, cache }: { p: Painel; cache: DadosCache[] }
         <header>
           <h1>CENTRAL DE CONTROLE IVVA</h1>
           <nav role="tablist" aria-label="Visões">
-            {ABAS.map(([id, t]) => <button key={id} type="button" role="tab" aria-selected={aba === id} onClick={() => setAba(id)}>{t}</button>)}
+            {ABAS.map(([id, t]) => <button key={id} type="button" role="tab" aria-selected={aba === id} onClick={() => setAba(id)} data-ajuda={AJUDA[t]}>{t}</button>)}
           </nav>
         </header>
         <p className="nota">Dados ao vivo, atualiza a cada minuto · {new Date(agora).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })} · números gerais contam só as contas marcadas como Cliente ({clientes.length})</p>
+        <details className="guia">
+          <summary>Como ler esta tela</summary>
+          <ul>{GUIAS[aba].map((l) => <li key={l}>{l}</li>)}</ul>
+          <p>Passe o mouse (ou toque) em qualquer título, número, círculo ou botão marcado com ? para ver a explicação.</p>
+        </details>
+        <Dica />
         {!emp ? <p className="nota">Nenhuma empresa cadastrada.</p> : (
           <>
             {aba === "dir" && <Diretoria p={p} clientes={clientes} nome={nome} />}
-            {aba === "uso" && <Uso p={p} clientes={clientes} nome={nome} />}
-            {aba === "emp" && <RaioX p={p} e={emp} trocar={setEscolhida} />}
+            {aba === "uso" && <Uso p={p} clientes={clientes} nome={nome} atendimento={atendimento} />}
+            {aba === "emp" && <RaioX p={p} e={emp} trocar={setEscolhida} atendimento={atendimento} />}
             {aba === "fin" && <Financeiro p={p} clientes={clientes} nome={nome} />}
             {aba === "cache" && <AbaCache p={p} dados={cache} clientes={clientes} nome={nome} />}
             {aba === "cres" && <Crescimento p={p} clientes={clientes} nome={nome} agora={agora} />}
@@ -75,6 +84,12 @@ export default function Central({ p, cache }: { p: Painel; cache: DadosCache[] }
       </div>
     </div>
   );
+}
+
+/** Frase do balão de saúde de um cliente: o que ele já usa e o que falta. */
+function explicaSaude(e: Empresa, agora: string) {
+  const usa = SINAIS.filter(([, f]) => f(e, agora)).map(([t]) => t), falta = SINAIS.filter(([, f]) => !f(e, agora)).map(([t]) => t);
+  return `${e.nome}: cumpre ${usa.length} de ${SINAIS.length} sinais. Usa: ${usa.join(", ") || "nenhum"}. Falta: ${falta.join(", ") || "nada"}.`;
 }
 
 type PV = { p: Painel; clientes: Empresa[]; nome: (e: Empresa) => React.ReactNode };
@@ -118,37 +133,39 @@ function Diretoria({ p, clientes, nome }: PV) {
         ["Usando de verdade", `${usando} de ${clientes.length}`, "robô respondeu nos últimos 7 dias", "--am"],
         ["Resposta pelo robô", robo === null ? "—" : `${robo}%`, "30 dias; o resto é a equipe", "--pink"],
       ]} />
+      <LeituraDoDia p={p} clientes={clientes} />
       <div className="g">
         <Box w="w5" t="Falar hoje, nesta ordem">
           {fila.length === 0 && semConta.length === 0 && <p className="vazio">Nenhuma pendência.</p>}
           {fila.map(({ e, a }) => (
             <div className="row" key={e.id} style={cor(corAcao[a[0].tipo])}>
               <span>{nome(e)}<small>{a[0].titulo}: {a[0].porque}{a.length > 1 ? ` · +${a.length - 1} ponto(s)` : ""}</small></span>
-              <span className="v">{nomeAcao[a[0].tipo]}</span>
+              <span className="v" {...aj(nomeAcao[a[0].tipo])}>{nomeAcao[a[0].tipo]}</span>
               <Contato nome={e.dono} telefone={e.telefone} email={e.email} />
             </div>
           ))}
           {semConta.map((l) => (
             <div className="row" key={l.email + l.criado_em} style={cor("--am")}>
               <span>{l.nome}<small>Deixou os dados em {data(l.criado_em)} e não criou a conta</small></span>
-              <span className="v">Lead</span>
+              <span className="v" {...aj("Lead")}>Lead</span>
               <Contato nome={l.nome} telefone={l.telefone} email={l.email} />
             </div>
           ))}
         </Box>
         <Box w="w7" t="Movimento da operação · 14 dias"><Movimento lista={clientes} agora={agora} /></Box>
       </div>
+      <Semana p={p} lista={clientes} nome={nome} />
       <div className="g">
         <Box t="Saúde dos clientes">
-          <div className="rings">{clientes.map((e) => <Anel key={e.id} p={saude(e, agora)} c={corSaude(saude(e, agora))} rotulo={e.nome} />)}</div>
+          <div className="rings">{clientes.map((e) => <Anel key={e.id} p={saude(e, agora)} c={corSaude(saude(e, agora))} rotulo={e.nome} ajuda={explicaSaude(e, agora)} />)}</div>
         </Box>
         <Box t="Recursos que os clientes adotaram">
           <Barras itens={SINAIS.map(([t, f]) => { const q = clientes.filter((e) => f(e, agora)).length; return { chave: t, rotulo: t, v: q, texto: `${q} de ${clientes.length}` }; })} />
         </Box>
         <Box t="Quem atende · 30 dias">
           <div className="rings">
-            <Anel p={robo} c="--pink" rotulo="Robô" />
-            <Anel p={robo === null ? null : 100 - robo} c="--pp" rotulo="Equipe" />
+            <Anel p={robo} c="--pink" rotulo="Robô" ajuda="Parte das respostas dos últimos 30 dias dada pelo robô." />
+            <Anel p={robo === null ? null : 100 - robo} c="--pp" rotulo="Equipe" ajuda="Parte das respostas dos últimos 30 dias dada por pessoas da equipe do cliente." />
           </div>
         </Box>
       </div>
@@ -156,7 +173,7 @@ function Diretoria({ p, clientes, nome }: PV) {
   );
 }
 
-function Uso({ p, clientes, nome }: PV) {
+function Uso({ p, clientes, nome, atendimento }: PV & { atendimento: Atendimento[] }) {
   const agora = p.gerado_em;
   const soma = (f: (e: Empresa) => number) => clientes.reduce((t, e) => t + f(e), 0);
   const formas = new Map<string, { n: number; v: number }>();
@@ -167,13 +184,13 @@ function Uso({ p, clientes, nome }: PV) {
         <Box w="w12" t="Mapa de uso · clique no nome para detalhar">
           <div className="wrap">
             <table>
-              <thead><tr><th>Empresa</th><th>Tipo</th><th>Saúde</th>{SINAIS.map(([t]) => <th key={t}>{t}</th>)}<th>Último acesso</th></tr></thead>
+              <thead><tr><th>Empresa</th><th {...aj("Tipo")}>Tipo</th><th {...aj("Saúde")}>Saúde</th>{SINAIS.map(([t]) => <th key={t} {...aj(t)}>{t}</th>)}<th {...aj("Último acesso")}>Último acesso</th></tr></thead>
               <tbody>
                 {p.empresas.map((e) => (
                   <tr key={e.id}>
                     <td>{nome(e)}</td><td>{TIPOS[e.tipo]}</td>
                     <td style={{ color: `var(${corSaude(saude(e, agora))})` }}><b>{saude(e, agora)}%</b></td>
-                    {SINAIS.map(([t, f]) => <td key={t}><span className={`dot ${f(e, agora) ? "s" : ""}`} role="img" aria-label={`${t}: ${f(e, agora) ? "usa" : "não usa"}`} title={`${t}: ${f(e, agora) ? "usa" : "não usa"}`} /></td>)}
+                    {SINAIS.map(([t, f]) => <td key={t}><span className={`dot ${f(e, agora) ? "s" : ""}`} role="img" aria-label={`${t}: ${f(e, agora) ? "usa" : "não usa"}`} data-ajuda={`${e.nome} ${f(e, agora) ? "usa" : "não usa"} · ${t}: ${AJUDA[t]}`} /></td>)}
                     <td>{data(e.ultimo_acesso)}</td>
                   </tr>
                 ))}
@@ -182,6 +199,8 @@ function Uso({ p, clientes, nome }: PV) {
           </div>
         </Box>
       </div>
+      <Horarios dados={atendimento} lista={clientes} />
+      <TemposPorEmpresa dados={atendimento} lista={p.empresas} nome={nome} />
       <div className="g">
         <Box t="Respostas pelo robô · 30 dias">
           <Barras itens={p.empresas.map((e) => ({ e, v: parteDoRobo(e.dias) })).filter((x) => x.v !== null).map(({ e, v }) => ({ chave: e.id, rotulo: nome(e), v: v!, texto: `${v}%`, c: "--pink" }))} />
@@ -211,7 +230,7 @@ function Uso({ p, clientes, nome }: PV) {
   );
 }
 
-function RaioX({ p, e, trocar }: { p: Painel; e: Empresa; trocar: (id: string) => void }) {
+function RaioX({ p, e, trocar, atendimento }: { p: Painel; e: Empresa; trocar: (id: string) => void; atendimento: Atendimento[] }) {
   const agora = p.gerado_em;
   const [salvando, iniciar] = useTransition();
   const [erro, setErro] = useState(false);
@@ -243,7 +262,7 @@ function RaioX({ p, e, trocar }: { p: Painel; e: Empresa; trocar: (id: string) =
         <Box t="Indicadores">
           <div className="rings">
             <Anel p={s} c={corSaude(s)} rotulo="Saúde de uso" />
-            <Anel p={parteDoRobo(e.dias)} c="--pink" rotulo="Robô atende" />
+            <Anel p={parteDoRobo(e.dias)} c="--pink" rotulo="Robô atende" ajuda="Parte das respostas dos últimos 30 dias que o robô deu sozinho nesta empresa." />
             <Anel p={Math.round((e.conversas_mes / Math.max(1, limite(e))) * 100)} rotulo="Limite do plano" texto={String(e.conversas_mes)} />
             <Anel p={e.conversas ? Math.round((e.assumido_celular / e.conversas) * 100) : null} c="--am" rotulo="Equipe assumiu" />
           </div>
@@ -251,11 +270,15 @@ function RaioX({ p, e, trocar }: { p: Painel; e: Empresa; trocar: (id: string) =
         </Box>
         <Box w="w8" t="Atendimento por dia · 14 dias"><Movimento lista={[e]} agora={agora} /></Box>
       </div>
+      <Horarios dados={atendimento} lista={[e]} />
+      <div className="g">
+        <Box w="w12" t="O que compõe a saúde"><div className="duas"><SaudeDetalhe e={e} agora={agora} /></div></Box>
+      </div>
       <div className="g">
         <Box t="Como ajudar este cliente">
           {lista.length === 0 && <p className="vazio">Nenhum ponto pendente.</p>}
           {lista.map((a) => (
-            <div className="row" key={a.titulo} style={cor(corAcao[a.tipo])}><span>{a.titulo}<small>{a.porque}</small></span><span className="v">{nomeAcao[a.tipo]}</span></div>
+            <div className="row" key={a.titulo} style={cor(corAcao[a.tipo])}><span>{a.titulo}<small>{a.porque}</small></span><span className="v" {...aj(nomeAcao[a.tipo])}>{nomeAcao[a.tipo]}</span></div>
           ))}
         </Box>
         <Box t="Configuração do robô">
@@ -270,7 +293,7 @@ function RaioX({ p, e, trocar }: { p: Painel; e: Empresa; trocar: (id: string) =
         </Box>
         <Box t="Conexões e recursos">
           {[["WhatsApp", e.whatsapp], ["Google Agenda", e.google], ["Asaas", e.asaas], ["Mercado Pago", e.mercadopago], ["Chave Pix", e.pix_chave], ["Horários por dia", e.horarios]].map(([n, ok]) => (
-            <div className="row" key={String(n)} style={cor(ok ? "--tl" : "--cr")}><span>{n}</span><span className="v">{ok ? "ligado" : "não"}</span></div>
+            <div className="row" key={String(n)} style={cor(ok ? "--tl" : "--cr")} {...aj(String(n), n === "Google Agenda" ? "A agenda do Google do cliente está ligada." : n === "Asaas" || n === "Mercado Pago" ? "Conta para receber pagamentos online." : n === "Chave Pix" ? "Chave Pix cadastrada para o robô informar." : n === "Horários por dia" ? AJUDA["Horários"] : AJUDA[String(n)])}><span>{n}</span><span className="v">{ok ? "ligado" : "não"}</span></div>
           ))}
           <small>Sem uso: {falta.map(([n]) => n).join(", ") || "nada"}</small>
         </Box>
@@ -347,11 +370,12 @@ function Financeiro({ p, clientes, nome }: PV) {
           <Barras itens={agrupar(escolhida ? escolhida.consumo : todos).map(([o, v], i) => ({ chave: o, rotulo: ORIGEM[o] ?? o, v, texto: brl(v, 2), c: CORES[i % CORES.length] }))} />
         </Box>
       </div>
+      <Fechamento p={p} nome={nome} />
       <div className="g">
         <Box w="w12" t="Ganho e perda por empresa">
           <div className="wrap">
             <table>
-              <thead><tr><th>Empresa</th><th>Tipo</th><th>Plano</th><th>Mensalidade</th><th>Pagando</th><th>Custo no mês</th><th>Teto</th><th>Resultado hoje</th><th>Conversas</th></tr></thead>
+              <thead><tr>{["Empresa", "Tipo", "Plano", "Mensalidade", "Pagando", "Custo no mês", "Teto", "Resultado hoje"].map((t) => <th key={t} {...aj(t)}>{t}</th>)}<th {...aj("Limite do plano")}>Conversas</th></tr></thead>
               <tbody>
                 {p.empresas.map((e) => {
                   const c = somaCusto(e.consumo), r = (pagando(e) ? preco(e) : 0) - c;
@@ -384,12 +408,9 @@ function Crescimento({ p, clientes, nome, agora }: PV & { agora: string }) {
     <>
       <div className="g">
         <Box w="w6" t="Funil das listas de interesse">
-          <Barras itens={[
-            { chave: "l", rotulo: "Deixaram os dados", v: leads.length },
-            { chave: "c", rotulo: "Criaram a conta", v: entrou.length },
-            { chave: "z", rotulo: "Conectaram o WhatsApp", v: comZap.length },
-            { chave: "p", rotulo: "Estão pagando", v: pagou.length },
-          ]} />
+          <Barras itens={([["Deixaram os dados", leads.length], ["Criaram a conta", entrou.length], ["Conectaram o WhatsApp", comZap.length], ["Estão pagando", pagou.length]] as const).map(([rotulo, v], i, l) => ({
+            chave: rotulo, rotulo, v, texto: i && l[i - 1][1] ? `${v} · ${Math.round((v / l[i - 1][1]) * 100)}% do passo anterior` : String(v),
+          }))} />
           <small>Visitas e cliques no site ainda não são contados aqui.</small>
         </Box>
         <Box w="w6" t="Fim dos testes">

@@ -1,12 +1,15 @@
 // Gráficos em SVG do painel gerencial (sem biblioteca externa).
 import type { CSSProperties, ReactNode } from "react";
+import { AJUDA, aj } from "./ajuda";
 
 export const cor = (c: string) => ({ "--c": `var(${c})` }) as CSSProperties;
 
 export function Box({ w = "", t, children }: { w?: string; t: string; children: ReactNode }) {
+  // Títulos com complemento (ex.: um percentual entre parênteses) usam a explicação do começo do nome.
+  const texto = AJUDA[t] ?? AJUDA[t.split(" (compensa")[0]];
   return (
     <section className={`box ${w}`}>
-      <h2>{t}</h2>
+      <h2 {...aj(t, texto)}>{t}</h2>
       {children}
     </section>
   );
@@ -16,8 +19,8 @@ export function Kpis({ itens }: { itens: [string, ReactNode, string?, string?][]
   return (
     <div className="kpis">
       {itens.map(([titulo, valor, nota, c]) => (
-        <div className="k" key={titulo} style={cor(c ?? "--cyan")}>
-          {titulo}
+        <div className="k" key={titulo} style={cor(c ?? "--cyan")} {...aj(titulo)}>
+          <span className="t">{titulo}</span>
           <div className="n">{valor}</div>
           <small>{nota}</small>
         </div>
@@ -26,11 +29,11 @@ export function Kpis({ itens }: { itens: [string, ReactNode, string?, string?][]
   );
 }
 
-export function Anel({ p, rotulo, c = "--cyan", texto }: { p: number | null; rotulo: string; c?: string; texto?: string }) {
+export function Anel({ p, rotulo, c = "--cyan", texto, ajuda }: { p: number | null; rotulo: string; c?: string; texto?: string; ajuda?: string }) {
   const v = Math.min(100, p ?? 0);
   const t = texto ?? (p === null ? "—" : `${p}%`);
   return (
-    <div>
+    <div {...aj(rotulo, ajuda ?? AJUDA[rotulo])}>
       <svg viewBox="0 0 100 100" role="img" aria-label={`${rotulo}: ${t}`}>
         <circle cx="50" cy="50" r="40" fill="none" stroke="var(--panel2)" strokeWidth="10" />
         <circle cx="50" cy="50" r="40" fill="none" stroke={`var(${c})`} strokeWidth="10" strokeLinecap={v ? "round" : "butt"} strokeDasharray={`${v * 2.513} 251.3`} transform="rotate(-90 50 50)" />
@@ -41,13 +44,13 @@ export function Anel({ p, rotulo, c = "--cyan", texto }: { p: number | null; rot
   );
 }
 
-export function Barras({ itens }: { itens: { rotulo: ReactNode; chave: string; v: number; texto?: string; c?: string }[] }) {
+export function Barras({ itens }: { itens: { rotulo: ReactNode; chave: string; v: number; texto?: string; c?: string; ajuda?: string }[] }) {
   const max = Math.max(1, ...itens.map((i) => i.v));
   if (!itens.length) return <p className="vazio">Ainda sem dados.</p>;
   return (
     <>
       {itens.map((i) => (
-        <div className="row" key={i.chave} style={cor(i.c ?? "--tl")}>
+        <div className="row" key={i.chave} style={cor(i.c ?? "--tl")} {...aj(i.chave, i.ajuda ?? AJUDA[i.chave])}>
           <span>{i.rotulo}</span>
           <span className="v">{i.texto ?? i.v}</span>
           <div className="m"><i style={{ width: `${(i.v / max) * 100}%` }} /></div>

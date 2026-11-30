@@ -2,6 +2,7 @@
 
 import { useState, useTransition, type ReactNode } from "react";
 import { definirModoCache } from "./actions";
+import { AJUDA, aj } from "./ajuda";
 import { analisar, semCache, CORTE, type Analise, type DadosCache } from "./cache-analise";
 import { custoReais, teto, type Empresa, type Painel } from "./dados";
 import { Anel, Barras, Box, Kpis, Linhas, cor } from "./graficos";
@@ -23,7 +24,7 @@ function Chave({ a }: { a: Analise }) {
   return (
     <div className="chave" role="group" aria-label={`Cache de ${a.e.nome}`}>
       {MODOS.map(([id, t]) => (
-        <button key={id} type="button" disabled={salvando} aria-pressed={a.modo === id} onClick={() => (a.modo === id ? null : id === "ligado" ? setConfirmar(true) : salvar(id))}>{t}</button>
+        <button key={id} type="button" data-ajuda={AJUDA[t]} disabled={salvando} aria-pressed={a.modo === id} onClick={() => (a.modo === id ? null : id === "ligado" ? setConfirmar(true) : salvar(id))}>{t}</button>
       ))}
       {confirmar && (
         <span className="aviso" role="alert">Vale para o atendimento real no WhatsApp.
@@ -77,7 +78,7 @@ export default function AbaCache({ p, dados, clientes, nome }: { p: Painel; dado
         <Box w="w12" t="Acompanhamento por cliente">
           <div className="wrap">
             <table>
-              <thead><tr><th>Empresa</th><th>Respostas 30 dias</th><th>Por dia de uso</th><th>Até 5 min</th><th>Confiança</th><th>Custo medido</th><th>Por resposta</th><th>Mês sem cache</th><th>Mês com cache</th><th>Teto</th><th>Economia prevista</th><th>Economia medida</th></tr></thead>
+              <thead><tr>{["Empresa", "Respostas 30 dias", "Por dia de uso", "Até 5 min", "Confiança", "Custo medido", "Por resposta", "Mês sem cache", "Mês com cache", "Teto", "Economia prevista", "Economia medida"].map((t) => <th key={t} {...aj(t)}>{t}</th>)}</tr></thead>
               <tbody>
                 {todas.map((a) => (
                   <tr key={a.e.id}>
@@ -100,7 +101,7 @@ export default function AbaCache({ p, dados, clientes, nome }: { p: Painel; dado
         </Box>
         <Box t={`Ritmo: chamadas em até 5 minutos (compensa acima de ${Math.round(CORTE * 100)}%)`}>
           <div className="rings">
-            {comDados.map((a) => <Anel key={a.e.id} p={Math.round(a.ritmo! * 100)} c={a.ritmo! > CORTE ? "--tl" : "--cr"} rotulo={a.e.nome} />)}
+            {comDados.map((a) => <Anel key={a.e.id} p={Math.round(a.ritmo! * 100)} c={a.ritmo! > CORTE ? "--tl" : "--cr"} rotulo={a.e.nome} ajuda={`${a.e.nome}: ${Math.round(a.ritmo! * 100)}% das chamadas vêm até 5 minutos depois da anterior. Confiança ${a.confianca.toLowerCase()}.`} />)}
           </div>
           {!comDados.length && <p className="vazio">Ainda sem dados.</p>}
         </Box>
