@@ -7,6 +7,7 @@ import { definirTipoConta } from "./actions";
 import AbaCache from "./aba-cache";
 import { AJUDA, GUIAS, aj } from "./ajuda";
 import Dica from "./dica";
+import Analista from "./analista";
 import { Fechamento, Horarios, LeituraDoDia, SaudeDetalhe, Semana, TemposPorEmpresa, type Atendimento } from "./analises";
 import type { DadosCache } from "./cache-analise";
 import {
@@ -29,9 +30,9 @@ const corSaude = (p: number) => (p >= 60 ? "--tl" : p >= 35 ? "--am" : "--cr");
 const corAcao = { risco: "--cr", ajuda: "--am", upsell: "--tl" } as const;
 const nomeAcao = { risco: "Risco", ajuda: "Ajudar", upsell: "Upsell" } as const;
 
-/** Os últimos `n` dias no horário de Brasília, do mais antigo para hoje. */
+/** Os últimos `n` dias completos no horário de Brasília, do mais antigo até ontem. */
 const ultimosDias = (agora: string, n: number) =>
-  Array.from({ length: n }, (_, i) => new Date(Date.parse(agora) - (n - 1 - i) * 86400000).toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" }));
+  Array.from({ length: n }, (_, i) => new Date(Date.parse(agora) - (n - i) * 86400000).toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" }));
 
 function Contato({ nome, telefone, email, texto }: { nome: string | null; telefone: string | null; email: string | null; texto?: string }) {
   const ola = texto ?? `Oi${nome ? `, ${nome.split(" ")[0]}` : ""}! Aqui é da ivva. Posso te ajudar a aproveitar melhor o sistema? Que dia fica bom para uma conversa rápida?`;
@@ -73,6 +74,7 @@ export default function Central({ p, cache, atendimento }: { p: Painel; cache: D
         <Dica />
         {!emp ? <p className="nota">Nenhuma empresa cadastrada.</p> : (
           <>
+            <Analista aba={aba} p={p} clientes={clientes} emp={emp} cache={cache} atendimento={atendimento} />
             {aba === "dir" && <Diretoria p={p} clientes={clientes} nome={nome} />}
             {aba === "uso" && <Uso p={p} clientes={clientes} nome={nome} atendimento={atendimento} />}
             {aba === "emp" && <RaioX p={p} e={emp} trocar={setEscolhida} atendimento={atendimento} />}

@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { AJUDA, aj } from "./ajuda";
 import { SINAIS, acoes, msgsEntre, pagando, preco, saude, semanas, somaCusto, teto, type Empresa, type Painel } from "./dados";
 import { Box, Kpis, cor } from "./graficos";
+import { fechamento } from "./projecao";
 
 export type Atendimento = {
   id: string;
@@ -180,27 +181,22 @@ export function TemposPorEmpresa({ dados, lista, nome }: { dados: Atendimento[];
 }
 
 export function Fechamento({ p, nome }: { p: Painel; nome: Nome }) {
-  const hoje = new Date(p.gerado_em).toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
-  const noMes = new Date(Number(hoje.slice(0, 4)), Number(hoje.slice(5, 7)), 0).getDate();
-  const inicioMes = `${hoje.slice(0, 8)}01`;
-  const medicao = p.consumo_desde ? new Date(p.consumo_desde).toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" }) : hoje;
-  // Divide pelos dias realmente medidos neste mês (a medição pode ter começado no meio dele).
-  const medidos = Number(hoje.slice(8)) - Number((medicao > inicioMes ? medicao : inicioMes).slice(8)) + 1;
+  const { medidos, faltam, previsto } = fechamento(p);
   return (
     <div className="g">
       <Box w="w12" t="Fechamento previsto do mês">
         <div className="wrap">
           <table>
-            <thead><tr><th>Empresa</th><th {...aj("Custo no mês")}>Custo até hoje</th><th {...aj("Fechamento previsto do mês", "Custo diário medido multiplicado pelos dias do mês.")}>Previsto no mês</th><th {...aj("Teto")}>Teto</th><th {...aj("Mensalidade menos custo", "Mensalidade menos o custo previsto: quanto sobraria do mês se o cliente pagar.")}>Sobra da mensalidade</th></tr></thead>
+            <thead><tr><th>Empresa</th><th {...aj("Custo no mês")}>Custo até hoje</th><th {...aj("Fechamento previsto do mês", "O que já foi gasto mais o ritmo diário medido nos dias que ainda faltam.")}>Previsto no fim do mês</th><th {...aj("Teto")}>Teto</th><th {...aj("Mensalidade menos custo", "Mensalidade menos o custo previsto para este mês: quanto sobraria se o cliente pagar.")}>Sobra da mensalidade</th></tr></thead>
             <tbody>
               {p.empresas.map((e) => {
-                const c = somaCusto(e.consumo), prev = (c / Math.max(1, medidos)) * noMes;
+                const c = somaCusto(e.consumo), prev = previsto(c);
                 return <tr key={e.id}><td>{nome(e)}</td><td>{brl(c)}</td><td style={{ color: prev > teto(e) ? "var(--cr)" : "var(--tl)" }}>{c ? brl(prev) : "sem medição"}</td><td>{brl(teto(e))}</td><td>{c ? brl(preco(e) - prev) : "—"}</td></tr>;
               })}
             </tbody>
           </table>
         </div>
-        <small>Base: {plural(medidos, "dia medido", "dias medidos")} neste mês. Com menos de 7 dias, trate como indicação, não como previsão. {AJUDA["Resultado"]}</small>
+        <small>Base: {plural(medidos, "dia medido", "dias medidos")} neste mês; {faltam ? plural(faltam, "dia restante", "dias restantes") : "hoje é o último dia"}. Com menos de 7 dias, trate como indicação, não como previsão. {AJUDA["Resultado"]}</small>
       </Box>
     </div>
   );

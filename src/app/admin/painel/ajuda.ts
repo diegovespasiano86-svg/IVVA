@@ -12,6 +12,9 @@ export const AJUDA: Record<string, string> = {
   "Custo e cache": "Economia de custo da IA, cliente por cliente, com a chave para ligar ou desligar o cache.",
   "Crescimento": "De interessado a pagante: funil, testes acabando, cadastros parados e chances de vender plano maior.",
 
+  // Todas as abas
+  "Comentário do analista": "O que mudou, por que importa e o que fazer, em até três pontos. É montado por regras a partir dos números da tela, sem IA: use como roteiro e confirme antes de falar com o cliente.",
+
   // Diretoria
   "Receita no mês": "Soma das mensalidades, a preço de tabela, dos clientes com assinatura ativa. Quem está em teste não entra.",
   "Em teste, se assinarem": "Quanto entraria por mês se todos os clientes que ainda não pagam assinassem o plano atual. É potencial, não é dinheiro garantido.",
@@ -21,7 +24,7 @@ export const AJUDA: Record<string, string> = {
   "Resposta pelo robô": "De cada 100 respostas dadas aos clientes finais em 30 dias, quantas foram do robô. O resto foi a equipe.",
   "Leitura de hoje": "Os principais fatos de hoje escritos em frases, montados por regras a partir dos números desta tela.",
   "Falar hoje, nesta ordem": "Lista de quem merece contato, do mais urgente ao menos urgente. A ordem vem de regras: risco de perder, ajuda necessária e chance de venda.",
-  "Movimento da operação · 14 dias": "Mensagens por dia nos últimos 14 dias. Azul: o que os clientes finais mandaram. Rosa: respostas do robô. Roxo: respostas da equipe.",
+  "Movimento da operação · 14 dias": "Mensagens por dia nos últimos 14 dias completos (até ontem). Azul: o que os clientes finais mandaram. Rosa: respostas do robô. Roxo: respostas da equipe.",
   "Esta semana contra a anterior": "Compara os últimos 7 dias completos (até ontem) com os 7 dias antes deles. Seta para cima é crescimento; queda forte do robô merece uma ligação.",
   "Saúde dos clientes": "Nota de 0 a 100% de quanto cada cliente aproveita o sistema. São 8 sinais de uso valendo o mesmo. Passe o mouse em cada círculo para ver o que falta. Verde: 60% ou mais. Amarelo: 35% a 59%. Vermelho: abaixo de 35%.",
   "Recursos que os clientes adotaram": "Para cada um dos 8 sinais de saúde, quantos clientes já usam. A barra mais curta mostra onde vale ensinar.",
@@ -71,7 +74,7 @@ export const AJUDA: Record<string, string> = {
   "Limite do plano": "Conversas usadas no mês em relação ao que o plano inclui. O número no centro é a quantidade; o círculo é a porcentagem.",
   "Equipe assumiu": "Parte das conversas em que uma pessoa respondeu pelo celular e assumiu o atendimento.",
   "O que compõe a saúde": "Os 8 sinais que formam a nota de saúde, o que está cumprido e o que fazer com o que falta.",
-  "Atendimento por dia · 14 dias": "Mensagens por dia desta empresa: recebidas, respondidas pelo robô e pela equipe.",
+  "Atendimento por dia · 14 dias": "Mensagens por dia desta empresa nos 14 dias até ontem: recebidas, respondidas pelo robô e pela equipe.",
   "Como ajudar este cliente": "Ações sugeridas por regras, da mais urgente à menos urgente.",
   "Configuração do robô": "Quanto o robô desta empresa foi preparado: base, regras, testes, produtos, mídias e campanhas.",
   "Conexões e recursos": "O que está ligado nesta conta.",
@@ -86,7 +89,7 @@ export const AJUDA: Record<string, string> = {
   "Clientes acima do teto": `Clientes cujo custo de IA no mês já passou de ${T} da mensalidade.`,
   "Teto somado": "Soma dos limites de custo de todos os clientes no mês.",
   "Custo acumulado, média e teto": "Azul: custo somando dia a dia. Verde: média por cliente. Vermelho tracejado: ritmo máximo permitido.",
-  "Fechamento previsto do mês": "Se o ritmo medido até hoje continuar, quanto cada empresa deve custar até o fim do mês e quanto sobra da mensalidade. É estimativa.",
+  "Fechamento previsto do mês": "O gasto até hoje mais o ritmo medido nos dias que faltam: quanto cada empresa deve custar até o fim do mês e quanto sobra da mensalidade. É estimativa.",
   "Ganho e perda por empresa": "Para cada empresa: o que paga, o que custa, o limite e o resultado de hoje.",
   "Plano": "Plano contratado.",
   "Mensalidade": "Preço de tabela do plano.",
@@ -117,7 +120,7 @@ export const AJUDA: Record<string, string> = {
   "Mês com cache": "A mesma projeção com o cache ligado.",
   "Economia prevista": "Quanto o cache deve poupar, calculado pelo ritmo de mensagens deste cliente.",
   "Economia medida": "Quanto poupou de verdade nas chamadas com cache (entre parênteses, quantas foram).",
-  "Custo por dia · com e sem cache (14 dias)": "Linha cheia: custo real. Linha tracejada: quanto teria custado sem cache. O espaço entre elas é a economia.",
+  "Custo por dia · com e sem cache (14 dias)": "Os 14 dias até ontem. Linha cheia: custo real. Linha tracejada: quanto teria custado sem cache. O espaço entre elas é a economia.",
   "Ritmo: chamadas em até 5 minutos": "Quanto mais alto, mais o cache é reaproveitado. Abaixo de 22% ele sai mais caro do que não usar.",
   "Projeção do mês sem cache": "Quem vai custar mais se nada mudar.",
   "Quanto o cache pode economizar por mês": "Onde ligar o cache traz mais dinheiro de volta.",

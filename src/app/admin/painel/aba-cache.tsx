@@ -48,7 +48,7 @@ export default function AbaCache({ p, dados, clientes, nome }: { p: Painel; dado
   const medidas = linhas.filter((l) => l.cc);
   const poupado = medidas.reduce((t, l) => t + semCache(l) - custoReais(l), 0);
   const hoje = new Date(p.gerado_em).getTime();
-  const dias = Array.from({ length: 14 }, (_, i) => new Date(hoje - (13 - i) * 86400000).toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" }));
+  const dias = Array.from({ length: 14 }, (_, i) => new Date(hoje - (14 - i) * 86400000).toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" }));
   const porDia = (f: typeof custoReais) => dias.map((d) => linhas.filter((l) => l.d === d).reduce((t, l) => t + f(l), 0));
   const comDados = todas.filter((a) => a.ritmo !== null);
 
