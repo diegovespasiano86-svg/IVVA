@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { SendHorizontal, Smile, X } from "lucide-react";
+import { FileText, Image as ImageIcon, Plus, SendHorizontal, Smile, X } from "lucide-react";
+import { ACEITA_DOCUMENTO, ACEITA_MIDIA } from "@/lib/anexos";
+import Menu from "./menu";
 import { EMOJIS } from "./emojis";
 
 const CHAVE = (id: string) => `ivva-rascunho-${id}`;
@@ -11,16 +13,26 @@ export default function Composer({
   conversationId,
   enviando,
   onEnviar,
+  onArquivos,
 }: {
   conversationId: string;
   enviando: boolean;
   /** devolve true quando a mensagem saiu (aí o campo é limpo) */
   onEnviar: (texto: string) => Promise<boolean>;
+  onArquivos: (arquivos: File[], comoDocumento: boolean) => void;
 }) {
   const [texto, setTexto] = useState("");
   const [emojis, setEmojis] = useState(false);
   const [grupo, setGrupo] = useState(0);
   const ref = useRef<HTMLTextAreaElement>(null);
+  const midia = useRef<HTMLInputElement>(null);
+  const documento = useRef<HTMLInputElement>(null);
+
+  function escolheu(e: React.ChangeEvent<HTMLInputElement>, comoDocumento: boolean) {
+    const lista = Array.from(e.target.files ?? []);
+    e.target.value = ""; // permite escolher o mesmo arquivo de novo
+    if (lista.length) onArquivos(lista, comoDocumento);
+  }
 
   useEffect(() => {
     try {
@@ -82,7 +94,19 @@ export default function Composer({
           </div>
         </div>
       )}
+      <input ref={midia} type="file" accept={ACEITA_MIDIA} multiple hidden onChange={(e) => escolheu(e, false)} />
+      <input ref={documento} type="file" accept={ACEITA_DOCUMENTO} multiple hidden onChange={(e) => escolheu(e, true)} />
       <div className="wa-campo flex items-end gap-1 p-1.5">
+        <div className="wa-anexar">
+          <Menu rotulo="Anexar" alinhar="inicio" botao={<Plus size={24} />}>
+            <button type="button" onClick={() => documento.current?.click()}>
+              <FileText size={18} className="text-[var(--wa-acao)]" /> Documento
+            </button>
+            <button type="button" onClick={() => midia.current?.click()}>
+              <ImageIcon size={18} className="text-blue" /> Fotos e vídeos
+            </button>
+          </Menu>
+        </div>
         <button type="button" className="wa-icone" aria-label={emojis ? "Fechar emojis" : "Emojis"} title="Emojis" aria-expanded={emojis} onClick={() => setEmojis((v) => !v)}>
           {emojis ? <X size={22} /> : <Smile size={23} />}
         </button>
@@ -95,6 +119,14 @@ export default function Composer({
             aria-label="Digite uma mensagem"
             placeholder="Digite uma mensagem"
             onChange={(e) => guardar(e.target.value)}
+            onPaste={(e) => {
+              // colar uma imagem (Ctrl+V) abre a prévia, como no WhatsApp
+              const colados = Array.from(e.clipboardData.files);
+              if (colados.length) {
+                e.preventDefault();
+                onArquivos(colados, false);
+              }
+            }}
             onKeyDown={(e) => {
               if (e.key === "Escape") setEmojis(false);
               // No celular o Enter quebra a linha, como no aplicativo.

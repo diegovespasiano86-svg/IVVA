@@ -376,3 +376,33 @@ export async function consultarSaudeNumero(phoneNumberId: string, token: string)
     return null;
   }
 }
+
+// Arquivo enviado pela equipe (foto, vídeo ou documento) por link temporário. Só dentro da janela de 24h.
+export async function sendWhatsAppArquivo(
+  creds: WhatsAppCreds,
+  to: string,
+  tipo: "foto" | "video" | "documento",
+  link: string,
+  opcoes: { legenda?: string; nome?: string } = {},
+) {
+  const { phoneNumberId, token } = creds;
+  const campo = tipo === "foto" ? "image" : tipo === "video" ? "video" : "document";
+  const res = await fetch(`https://graph.facebook.com/${GRAPH_API_VERSION}/${phoneNumberId}/messages`, {
+    method: "POST",
+    signal: AbortSignal.timeout(20000),
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      messaging_product: "whatsapp",
+      to,
+      type: campo,
+      [campo]: {
+        link,
+        ...(opcoes.legenda ? { caption: opcoes.legenda.slice(0, 1024) } : {}),
+        ...(campo === "document" && opcoes.nome ? { filename: opcoes.nome } : {}),
+      },
+    }),
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data?.error?.message ?? "Falha ao enviar o arquivo no WhatsApp");
+  return data as { messages?: { id?: string }[] };
+}

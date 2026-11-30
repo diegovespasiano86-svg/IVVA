@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import Chat, { type Mensagem } from "../chat";
+import type { Anexo } from "@/lib/anexos";
 import { encerrarConversa } from "../../actions";
 import { atribuirConversa } from "../../../clientes/segmentacao-actions";
 import AtendimentoRobo from "../../../clientes/atendimento-robo";
@@ -26,7 +27,7 @@ export default async function ConversaDetalhePage({
 
   const { data: conversa } = await supabase
     .from("conversations")
-    .select("id, status, created_at, handoff_motivo, assigned_user_id, contact_id, contacts(nome, telefone, robo_modo, robo_silenciado_ate)")
+    .select("id, tenant_id, status, created_at, handoff_motivo, assigned_user_id, contact_id, contacts(nome, telefone, robo_modo, robo_silenciado_ate)")
     .eq("id", id)
     .maybeSingle();
 
@@ -37,7 +38,7 @@ export default async function ConversaDetalhePage({
   // As 1.000 mais recentes (depois voltam para a ordem de leitura).
   const { data: recentes } = await supabase
     .from("messages")
-    .select("id, remetente, conteudo, created_at, fontes")
+    .select("id, remetente, conteudo, created_at, fontes, anexo")
     .eq("conversation_id", id)
     .order("created_at", { ascending: false })
     .limit(1000);
@@ -78,6 +79,7 @@ export default async function ConversaDetalhePage({
       hora: d.toLocaleTimeString("pt-BR", { timeZone: FUSO, hour: "2-digit", minute: "2-digit" }),
       dia: data === hoje ? "Hoje" : data === ontem ? "Ontem" : data,
       fontes: Array.isArray(m.fontes) ? (m.fontes as string[]) : [],
+      anexo: m.anexo ? (({ tipo, nome, tamanho }) => ({ tipo, nome, tamanho }))(m.anexo as Anexo) : null,
     };
   });
 
@@ -170,6 +172,7 @@ export default async function ConversaDetalhePage({
       mensagens={mensagens}
       rascunho={rascunho ? { id: rascunho.id, texto: rascunho.conteudo, fontes: Array.isArray(rascunho.fontes) ? (rascunho.fontes as string[]) : [] } : null}
       janelaFechada={janelaFechada}
+      negocioId={conversa.tenant_id}
       painel={painel}
     />
   );

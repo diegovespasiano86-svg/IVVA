@@ -122,6 +122,10 @@ main:has(.wa) > div > [role="status"] { flex: none; margin: 8px 12px; }
 @media (hover: none) { .wa-seta { opacity: 0.7; } }
 .wa-menu { white-space: normal; line-height: 20px; color: var(--wa-texto); font-style: normal; font-weight: 400; }
 .wa-balao .wa-menu { top: 26px; }
+.wa-anexar .wa-menu { top: auto; bottom: 100%; margin-bottom: 10px; }
+.wa-midia { display: block; max-width: 330px; width: 100%; max-height: 340px; border-radius: 6px; object-fit: cover; margin: 0 0 4px; background: var(--wa-linha); }
+.wa-documento { display: flex; align-items: center; gap: 10px; min-width: 220px; margin-bottom: 4px; padding: 10px 12px; border-radius: 6px; background: var(--wa-linha); white-space: normal; }
+.wa .wa-campo input:focus, .wa .wa-campo textarea:focus, .wa .wa-busca input:focus { outline: none; box-shadow: none; }
 .wa mark { background: rgba(255, 196, 40, 0.5); color: inherit; border-radius: 2px; }
 
 .wa-pilula {

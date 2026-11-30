@@ -2,7 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { sendWhatsAppText } from "@/lib/whatsapp";
+import { sendWhatsAppArquivo, sendWhatsAppText } from "@/lib/whatsapp";
+import { BUCKET_ANEXOS, MAX_ANEXO, ROTULO_ANEXO, type Anexo } from "@/lib/anexos";
 import { sugerirFatoConhecimento } from "@/lib/sugestao-conhecimento";
 
 export async function responderConversa(
@@ -61,6 +62,79 @@ export async function responderConversa(
     remetente: "humano",
     conteudo,
   });
+
+  await supabase
+    .from("conversations")
+    .update({ status: "humano", humano_ultima_em: new Date().toISOString() })
+    .eq("id", conversationId);
+
+  revalidatePath("/conversas");
+  revalidatePath(`/conversas/${conversationId}`);
+  revalidatePath("/sac");
+  return { erro: null };
+}
+
+// Envia um arquivo que o navegador acabou de guardar na pasta do próprio negócio.
+export async function enviarAnexo(dados: {
+  conversationId: string;
+  anexo: Anexo;
+  legenda: string;
+}): Promise<{ erro: string | null }> {
+  const { conversationId, anexo } = dados;
+  const legenda = String(dados.legenda ?? "").trim().slice(0, 1024);
+  const nome = String(anexo?.nome ?? "arquivo").slice(0, 200);
+  if (!/^[0-9a-f-]{36}$/i.test(conversationId)) return { erro: "Conversa não encontrada." };
+  if (!["foto", "video", "documento"].includes(anexo?.tipo) || !/^[0-9a-f-]{36}\/[0-9a-f-]{36}\.[a-z0-9]{2,5}$/.test(anexo?.path ?? "")) {
+    return { erro: "Arquivo inválido." };
+  }
+
+  const supabase = await createClient();
+  // Telefone e negócio vêm da PRÓPRIA conversa (a RLS garante que é a sua).
+  const { data: conversa } = await supabase
+    .from("conversations")
+    .select("id, status, tenant_id, contacts(telefone)")
+    .eq("id", conversationId)
+    .maybeSingle();
+  const telefone = (conversa?.contacts as unknown as { telefone: string } | null)?.telefone;
+  if (!conversa || !telefone) return { erro: "Conversa não encontrada." };
+  if (conversa.status === "encerrada") return { erro: "Essa conversa já foi encerrada." };
+  if (!anexo.path.startsWith(`${conversa.tenant_id}/`)) return { erro: "Arquivo inválido." };
+
+  // Tamanho e tipo conferidos no arquivo realmente guardado, não no que o navegador diz.
+  const arquivos = supabase.storage.from(BUCKET_ANEXOS);
+  const { data: info } = await arquivos.info(anexo.path);
+  if (!info || !info.size || info.size > MAX_ANEXO) return { erro: "Não encontrei o arquivo. Tente anexar de novo." };
+  const { data: link } = await arquivos.createSignedUrl(anexo.path, 3600);
+  if (!link) return { erro: "Não consegui preparar o arquivo para envio." };
+
+  const secret = process.env.WHATSAPP_WEBHOOK_INTERNAL_SECRET;
+  if (!secret) return { erro: "Configuração do servidor incompleta. Fale com a gente." };
+  const { data: contas } = await supabase.rpc("whatsapp_conta_atual_srv", { p_secret: secret });
+  const conta = contas?.[0];
+  if (!conta) return { erro: "WhatsApp ainda não conectado. Vá em Conta e assinatura." };
+
+  let waId: string | null = null;
+  try {
+    const r = await sendWhatsAppArquivo(
+      { phoneNumberId: conta.phone_number_id, token: conta.access_token },
+      telefone,
+      anexo.tipo,
+      link.signedUrl,
+      { legenda, nome },
+    );
+    waId = r.messages?.[0]?.id ?? null;
+  } catch (err) {
+    return { erro: err instanceof Error ? err.message : "Falha ao enviar pelo WhatsApp." };
+  }
+
+  const { error } = await supabase.from("messages").insert({
+    conversation_id: conversationId,
+    remetente: "humano",
+    conteudo: legenda || ROTULO_ANEXO[anexo.tipo],
+    wa_message_id: waId,
+    anexo: { tipo: anexo.tipo, path: anexo.path, nome, mime: info.contentType ?? anexo.mime, tamanho: info.size },
+  });
+  if (error) console.error("[conversas] anexo enviado, mas não registrado", error);
 
   await supabase
     .from("conversations")

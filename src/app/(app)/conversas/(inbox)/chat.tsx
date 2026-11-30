@@ -2,8 +2,12 @@
 
 import Link from "next/link";
 import { useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
-import { ArrowLeft, Bot, Check, CheckCircle2, ChevronDown, ChevronUp, Clock3, Copy, EllipsisVertical, FileText, Image as ImageIcon, Info, Mic, Pin, Search, Video, X } from "lucide-react";
-import { encerrarConversa, responderConversa, restaurarBot } from "../actions";
+import { ArrowLeft, Bot, Check, CheckCircle2, ChevronDown, ChevronUp, Clock3, Copy, Download, EllipsisVertical, FileText, Image as ImageIcon, Info, Mic, Pin, Search, Video, X } from "lucide-react";
+import { encerrarConversa, enviarAnexo, responderConversa, restaurarBot } from "../actions";
+import { BUCKET_ANEXOS, ROTULO_ANEXO, tamanhoLegivel, type TipoAnexo } from "@/lib/anexos";
+import { createClient } from "@/lib/supabase/client";
+import PreviaAnexos from "./previa-anexos";
+import { prepararAnexo, type AnexoPronto } from "./preparar-anexo";
 import Menu from "./menu";
 import Composer from "./composer";
 import RascunhoForm from "./rascunho-form";
@@ -17,6 +21,7 @@ export type Mensagem = {
   /** rótulo do dia: "Hoje", "Ontem" ou a data */
   dia: string;
   fontes: string[];
+  anexo?: { tipo: TipoAnexo; nome: string; tamanho: number } | null;
 };
 
 const MIDIAS: Record<string, { icone: typeof Mic; nome: string }> = {
@@ -63,6 +68,7 @@ export default function Chat({
   mensagens,
   rascunho,
   janelaFechada,
+  negocioId,
   painel,
 }: {
   id: string;
@@ -72,6 +78,7 @@ export default function Chat({
   mensagens: Mensagem[];
   rascunho: { id: string; texto: string; fontes: string[] } | null;
   janelaFechada: boolean;
+  negocioId: string;
   /** conteúdo de "Dados do contato" */
   painel: React.ReactNode;
 }) {
@@ -145,6 +152,50 @@ export default function Chat({
     });
   }
 
+  const [anexos, setAnexos] = useState<AnexoPronto[]>([]);
+  const [subindo, setSubindo] = useState<string | null>(null);
+  const [arrastando, setArrastando] = useState(false);
+
+  async function escolherArquivos(lista: File[], comoDocumento: boolean) {
+    setErro(null);
+    const prontos: AnexoPronto[] = [];
+    for (const f of lista.slice(0, 10)) {
+      try {
+        prontos.push(await prepararAnexo(f, comoDocumento));
+      } catch (e) {
+        setErro(`${f.name}: ${e instanceof Error ? e.message : "não consegui abrir o arquivo."}`);
+      }
+    }
+    if (prontos.length) setAnexos((a) => [...a, ...prontos].slice(0, 10));
+  }
+
+  /** Envia um por um; o que falhar continua na prévia para tentar de novo. */
+  async function enviarArquivos(legendas: string[]) {
+    setErro(null);
+    colado.current = true;
+    const fila = [...anexos];
+    for (let i = 0; i < fila.length; i++) {
+      const a = fila[i];
+      setSubindo(fila.length > 1 ? `Enviando ${i + 1} de ${fila.length}…` : "Enviando…");
+      let falha: string | null;
+      try {
+        const path = `${negocioId}/${crypto.randomUUID()}.${a.extensao}`;
+        const { error } = await createClient().storage.from(BUCKET_ANEXOS).upload(path, new Blob([a.blob], { type: a.mime }), { contentType: a.mime });
+        falha = error
+          ? "Não consegui guardar o arquivo. Confira a internet; se persistir, o espaço de anexos pode estar cheio."
+          : (await enviarAnexo({ conversationId: id, legenda: legendas[i] ?? "", anexo: { tipo: a.tipo, path, nome: a.nome, mime: a.mime, tamanho: a.blob.size } })).erro;
+      } catch {
+        falha = "Sem conexão. Confira a internet e tente de novo.";
+      }
+      if (falha) {
+        setErro(falha);
+        break;
+      }
+      setAnexos((atuais) => atuais.filter((x) => x !== a));
+    }
+    setSubindo(null);
+  }
+
   async function copiar(texto: string) {
     try {
       await navigator.clipboard.writeText(texto);
@@ -171,7 +222,41 @@ export default function Chat({
 
   return (
     <div className="flex h-full min-h-0">
-      <div className={`${dados ? "hidden lg:flex" : "flex"} min-w-0 flex-1 flex-col`}>
+      <div
+        className={`${dados ? "hidden lg:flex" : "flex"} relative min-w-0 flex-1 flex-col`}
+        onDragOver={(e) => {
+          if (status === "encerrada" || !e.dataTransfer.types.includes("Files")) return;
+          e.preventDefault();
+          setArrastando(true);
+        }}
+        onDragLeave={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setArrastando(false);
+        }}
+        onDrop={(e) => {
+          e.preventDefault();
+          setArrastando(false);
+          if (status !== "encerrada") void escolherArquivos(Array.from(e.dataTransfer.files), false);
+        }}
+      >
+        {arrastando && (
+          <div className="wa-topo pointer-events-none absolute inset-0 z-50 flex items-center justify-center border-2 border-dashed border-[var(--wa-acao)] text-[18px]">
+            Solte o arquivo aqui
+          </div>
+        )}
+        {anexos.length > 0 && (
+          <PreviaAnexos
+            anexos={anexos}
+            subindo={subindo}
+            erro={erro}
+            onRemover={(a) => setAnexos((atuais) => atuais.filter((x) => x !== a))}
+            onFechar={() => {
+              setAnexos([]);
+              setErro(null);
+            }}
+            onMais={(f) => void escolherArquivos(f, false)}
+            onEnviar={(l) => void enviarArquivos(l)}
+          />
+        )}
         {/* ---- cabeçalho ---- */}
         <header className="wa-topo flex shrink-0 items-center gap-1 border-b border-[var(--wa-linha)] px-2 md:px-3">
           <Link href="/conversas" className="wa-icone md:!hidden" aria-label="Voltar para as conversas">
@@ -266,7 +351,9 @@ export default function Chat({
                 const novoDia = antes?.dia !== m.dia;
                 const inicio = novoDia || antes?.de !== m.de;
                 const saida = m.de !== "contato";
-                const midia = MIDIAS[m.texto];
+                const midia = m.anexo ? undefined : MIDIAS[m.texto];
+                const url = `/conversas/anexo/${m.id}`;
+                const legenda = m.anexo && m.texto === ROTULO_ANEXO[m.anexo.tipo] ? "" : m.texto;
                 return (
                   <div key={m.id} id={`m-${m.id}`} className="flex flex-col">
                     {novoDia && <p className="wa-pilula my-2">{m.dia}</p>}
@@ -282,12 +369,29 @@ export default function Chat({
                         {saida && inicio && (
                           <span className={`mb-0.5 block text-[12.5px] font-semibold ${m.de === "bot" ? "text-teal" : "text-[var(--wa-acao)]"}`}>{m.de === "bot" ? "Robô" : "Equipe"}</span>
                         )}
+                        {m.anexo?.tipo === "foto" && (
+                          <a href={url} target="_blank" rel="noopener noreferrer">
+                            {/* eslint-disable-next-line @next/next/no-img-element -- link privado e temporário */}
+                            <img src={url} alt={m.anexo.nome} className="wa-midia" onLoad={() => colado.current && irAoFim()} />
+                          </a>
+                        )}
+                        {m.anexo?.tipo === "video" && <video src={url} controls preload="metadata" className="wa-midia" />}
+                        {m.anexo?.tipo === "documento" && (
+                          <a href={`${url}?baixar=1`} className="wa-documento" title="Baixar documento">
+                            <FileText size={28} className="shrink-0 text-[var(--wa-acao)]" />
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate">{m.anexo.nome}</span>
+                              <span className="text-[12px] text-[var(--wa-fraco)]">{tamanhoLegivel(m.anexo.tamanho)}</span>
+                            </span>
+                            <Download size={18} className="shrink-0 text-[var(--wa-fraco)]" />
+                          </a>
+                        )}
                         {midia ? (
                           <span className="inline-flex items-center gap-1.5 italic text-[var(--wa-fraco)]">
                             <midia.icone size={16} /> {midia.nome}
                           </span>
                         ) : (
-                          <Texto texto={m.texto} termo={termo} />
+                          <Texto texto={legenda} termo={termo} />
                         )}
                         <span className="wa-hora">
                           {m.hora}
@@ -338,7 +442,7 @@ export default function Chat({
             ) : (
               <>
                 {janelaFechada && <p className="wa-pilula mx-3 mb-1 !max-w-none">Passaram 24 h da última mensagem do cliente. O WhatsApp só permite modelos aprovados até o cliente responder.</p>}
-                <Composer key={id} conversationId={id} enviando={enviando} onEnviar={enviar} />
+                <Composer key={id} conversationId={id} enviando={enviando} onEnviar={enviar} onArquivos={(f, doc) => void escolherArquivos(f, doc)} />
               </>
             )}
           </div>
