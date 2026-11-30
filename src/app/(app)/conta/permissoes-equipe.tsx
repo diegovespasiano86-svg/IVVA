@@ -31,7 +31,7 @@ export default function PermissoesEquipe({ alvo, id, nome, permissoes }: { alvo:
     `rounded-full border px-3 py-1 text-[12px] font-bold disabled:opacity-60 ${ligado ? "border-purple bg-purple/10 text-purple" : "border-border text-ink-soft"}`;
 
   return (
-    <details className="group mt-1.5 w-full">
+    <details open className="group mt-1.5 w-full">
       <summary className="flex cursor-pointer list-none items-center gap-1.5 text-[12.5px] font-bold text-purple [&::-webkit-details-marker]:hidden">
         <SlidersHorizontal size={14} aria-hidden /> O que pode fazer: {modelo?.nome ?? "Personalizado"}
         <ChevronDown size={14} aria-hidden className="transition-transform group-open:rotate-180" />

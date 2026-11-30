@@ -337,7 +337,7 @@ export default function AppShell({
                       href="/conta"
                       className="mt-1 block rounded-lg px-3 py-2 text-[13px] font-semibold text-ink-soft hover:bg-surface-soft hover:text-ink"
                     >
-                      Conta e assinatura
+                      Plano e consumo
                     </Link>
                   )}
                   <button

@@ -2,6 +2,9 @@ import AbasRobo from "@/components/abas-robo";
 import { createClient } from "@/lib/supabase/server";
 import AssistantForm from "./assistant-form";
 import LinkPublico from "./link-publico";
+import TermosForm from "../conta/termos-form";
+import { termosDoSegmento, limparTermosPersonalizados } from "@/lib/termos";
+import { getSegmento } from "@/lib/segmentos";
 import { pode } from "@/lib/permissoes";
 export default async function RoboPage() {
   const supabase = await createClient();
@@ -12,7 +15,7 @@ export default async function RoboPage() {
 
   const { data: perfil } = await supabase
     .from("users")
-    .select("role, permissoes, tenants(identidade_assistente, plano, antecedencia_minima_horas)")
+    .select("role, permissoes, tenants(identidade_assistente, plano, antecedencia_minima_horas, segmento, termos)")
     .eq("id", user?.id ?? "")
     .maybeSingle();
 
@@ -29,6 +32,8 @@ export default async function RoboPage() {
     } | null;
     plano: string;
     antecedencia_minima_horas?: number | null;
+    segmento: string | null;
+    termos: unknown;
   } | null;
 
   if (!isDono) {
@@ -100,6 +105,16 @@ export default async function RoboPage() {
         </p>
         <AssistantForm key={JSON.stringify([tenant?.identidade_assistente, tenant?.antecedencia_minima_horas])} identidade={tenant?.identidade_assistente ?? null} antecedenciaHoras={tenant?.antecedencia_minima_horas ?? 0} />
       </div>
+
+      {perfil?.role === "dono" && (
+        <div className="mt-4 max-w-[760px]">
+          <TermosForm
+            padrao={termosDoSegmento(tenant?.segmento)}
+            atuais={limparTermosPersonalizados(tenant?.termos)}
+            nichoNome={getSegmento(tenant?.segmento ?? "")?.nome ?? "Outro tipo de negócio"}
+          />
+        </div>
+      )}
     </div>
   );
 }

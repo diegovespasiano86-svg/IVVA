@@ -352,7 +352,7 @@ export async function criarConvite(
     origin,
   });
 
-  revalidatePath("/conta");
+  revalidatePath("/equipe");
   revalidatePath("/canais");
   revalidatePath("/", "layout");
   revalidatePath("/calendario");
@@ -366,7 +366,7 @@ export async function revogarConvite(formData: FormData) {
   const supabase = await createClient();
   await supabase.from("invites").update({ status: "revogado" }).eq("id", id);
 
-  revalidatePath("/conta");
+  revalidatePath("/equipe");
   revalidatePath("/canais");
   revalidatePath("/", "layout");
   revalidatePath("/calendario");

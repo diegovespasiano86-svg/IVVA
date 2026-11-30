@@ -1,5 +1,5 @@
 // O que cada pessoa da equipe (acesso "Usuário") pode fazer. O administrador escolhe em
-// Conta e equipe. Administrador pode tudo. Os padrões aqui e na função pode() do banco
+// Equipe. Administrador pode tudo. Os padrões aqui e na função pode() do banco
 // precisam ser iguais.
 
 export type Nivel = "nao" | "ver" | "editar";

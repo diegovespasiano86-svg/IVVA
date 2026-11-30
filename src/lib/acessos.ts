@@ -11,7 +11,7 @@ export const ACESSOS: Record<
   profissional: {
     rotulo: "Usuário",
     resumo:
-      "Usa o sistema no dia a dia. O administrador define, em Conta e equipe, o que a pessoa visualiza ou configura.",
+      "Usa o sistema no dia a dia. O administrador define, em Equipe, o que a pessoa visualiza ou configura.",
     pode: [
       "Consultar a agenda da equipe e marcar, remarcar ou cancelar os próprios horários",
       "Responder clientes na caixa de atendimento quando o robô para, e consultar o SAC",

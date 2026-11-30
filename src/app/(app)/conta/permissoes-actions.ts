@@ -22,6 +22,6 @@ export async function salvarPermissoes(alvo: "usuario" | "convite", id: string, 
     .eq("tenant_id", perfil.tenant_id)
     .select("id");
   if (error || !data?.length) return { erro: "Não consegui salvar agora. Tente de novo." };
-  revalidatePath("/conta");
+  revalidatePath("/equipe");
   return { erro: null };
 }
