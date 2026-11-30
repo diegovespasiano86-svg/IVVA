@@ -359,16 +359,23 @@ async function processarContatoSync(params: {
   if (contatos.length === 0) return;
 
   const supabase = createClient(supabaseUrl, anonKey);
-  for (const contato of contatos) {
-    const { error } = await supabase.rpc("whatsapp_registrar_contato_sync", {
-      p_secret: internalSecret,
-      p_phone_number_id: phoneNumberId,
-      p_telefone: contato.telefone,
-      p_nome: contato.nome,
-      p_action: contato.action,
-    });
-    if (error) {
-      console.error("[whatsapp webhook] falha ao registrar contato sync", error);
+  // A agenda chega com centenas de contatos de uma vez: gravar um por um estourava os 60 s.
+  const unicos = [...new Map(contatos.map((c) => [`${c.telefone}|${c.action}`, c])).values()];
+  const LOTE = 20;
+  for (let i = 0; i < unicos.length; i += LOTE) {
+    const resultados = await Promise.all(
+      unicos.slice(i, i + LOTE).map((contato) =>
+        supabase.rpc("whatsapp_registrar_contato_sync", {
+          p_secret: internalSecret,
+          p_phone_number_id: phoneNumberId,
+          p_telefone: contato.telefone,
+          p_nome: contato.nome,
+          p_action: contato.action,
+        }),
+      ),
+    );
+    for (const { error } of resultados) {
+      if (error) console.error("[whatsapp webhook] falha ao registrar contato sync", error);
     }
   }
 }
