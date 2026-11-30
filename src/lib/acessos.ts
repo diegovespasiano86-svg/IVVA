@@ -11,18 +11,19 @@ export const ACESSOS: Record<
   profissional: {
     rotulo: "Usuário",
     resumo:
-      "Usa o sistema no dia a dia: consulta e atende, sem mexer nas configurações do negócio.",
+      "Usa o sistema no dia a dia. O administrador define, em Conta e equipe, o que a pessoa visualiza ou configura.",
     pode: [
-      "Ver a agenda e marcar, remarcar ou cancelar os próprios horários",
+      "Consultar a agenda da equipe e marcar, remarcar ou cancelar os próprios horários",
       "Responder clientes na caixa de atendimento quando o robô para, e consultar o SAC",
       "Cadastrar e consultar os próprios contatos no CRM, com anotações e funil",
-      "Ajustar a quantidade do estoque",
+      "Editar a quantidade do estoque",
+      "Visualizar produtos, robô, base de clientes e disparos, sem configurar",
       "Registrar pagamentos no checkout",
     ],
     naoPode: [
-      "Criar ou alterar preços, serviços, produtos, colunas do funil, etiquetas e listas",
-      "Mexer no robô, na base de conhecimento, em campanhas, no WhatsApp, em relatórios ou no plano",
-      "Convidar pessoas ou apagar contatos",
+      "Configurar produtos, preços, robô, base de conhecimento e disparos (a não ser que o administrador libere)",
+      "Importar planilhas e ver relatórios (a não ser que o administrador libere)",
+      "Convidar pessoas, apagar contatos, mexer no WhatsApp ou no plano",
     ],
   },
   dono: {

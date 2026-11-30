@@ -73,7 +73,7 @@ export async function updateSession(request: NextRequest) {
   if (user && !isPublicRoute) {
     const { data: perfil } = await supabase
       .from("users")
-      .select("role, tenants(acesso_bloqueado)")
+      .select("role, permissoes, tenants(acesso_bloqueado)")
       .eq("id", user.id)
       .maybeSingle();
 
@@ -81,7 +81,7 @@ export async function updateSession(request: NextRequest) {
     // nav.ts). O menu já esconde o resto, e aqui quem digita o endereço também é barrado.
     // Cobre as telas e as ações delas, que chegam pelo mesmo endereço.
     const papel = perfil?.role === "profissional" ? "profissional" : "dono";
-    if (!rotaPermitida(papel, pathname)) {
+    if (!rotaPermitida(papel, pathname, perfil?.permissoes)) {
       const url = request.nextUrl.clone();
       url.pathname = "/dashboard";
       url.search = "";

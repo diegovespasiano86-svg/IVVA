@@ -10,6 +10,7 @@ import type { Termos } from "@/lib/termos";
 import ProdutoForm from "@/components/produto-form";
 import { urlDaMidia } from "@/lib/midias";
 import { LinhaItem, CopiarLista, type ItemCatalogo, type InsumoOpcao } from "./catalogo-client";
+import { pode } from "@/lib/permissoes";
 
 const IDS_FILTRO = ["todos", "servico", "venda", "insumo"] as const;
 
@@ -28,8 +29,9 @@ export default async function CatalogoPage(props: { searchParams: Promise<{ tipo
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  const { data: perfil } = await supabase.from("users").select("role, tenant_id, tenants(plano)").eq("id", user?.id ?? "").maybeSingle();
-  const ehDono = perfil?.role === "dono";
+  const { data: perfil } = await supabase.from("users").select("role, permissoes, tenant_id, tenants(plano)").eq("id", user?.id ?? "").maybeSingle();
+  const ehDono = pode(perfil, "produtos");
+  const podeEstoque = pode(perfil, "estoque");
   const estoqueLiberado = temRecurso((perfil?.tenants as unknown as { plano: string } | null)?.plano, "estoque");
 
   const termos = await carregarTermos(supabase);
@@ -165,7 +167,7 @@ export default async function CatalogoPage(props: { searchParams: Promise<{ tipo
           ) : (
             <ul className="card overflow-hidden">
               {visiveis.map((i, idx) => (
-                <LinhaItem key={i.id} item={i} tenantId={tenantId} ehDono={ehDono} estoqueLiberado={estoqueLiberado} insumos={insumos} termos={termos} indice={idx} />
+                <LinhaItem key={i.id} item={i} tenantId={tenantId} ehDono={ehDono} podeEstoque={podeEstoque} estoqueLiberado={estoqueLiberado} insumos={insumos} termos={termos} indice={idx} />
               ))}
             </ul>
           )}

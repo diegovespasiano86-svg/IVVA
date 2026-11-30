@@ -10,6 +10,7 @@ import { adicionarNotaCliente } from "../actions";
 import EtiquetasListas from "./etiquetas-listas";
 import AtendimentoRobo from "../atendimento-robo";
 import EstrelaFavorito from "@/components/estrela-favorito";
+import { pode } from "@/lib/permissoes";
 
 const FORMA: Record<string, string> = { pix: "Pix", credito: "Crédito", debito: "Débito", dinheiro: "Dinheiro" };
 const AGENDA: Record<string, string> = { agendado: "Agendado", concluido: "Concluído", cancelado: "Cancelado" };
@@ -25,7 +26,7 @@ export default async function ClientePerfilPage({ params }: { params: Promise<{ 
   } = await supabase.auth.getUser();
 
   const [{ data: perfil }, { data: c }] = await Promise.all([
-    supabase.from("users").select("role").eq("id", user?.id ?? "").maybeSingle(),
+    supabase.from("users").select("role, permissoes").eq("id", user?.id ?? "").maybeSingle(),
     supabase
       .from("contacts")
       .select("id, nome, telefone, email, instagram, status_funil, created_at, data_nascimento, como_conheceu, aceita_mensagem_automatica, robo_modo, robo_silenciado_ate, favorito")
@@ -33,7 +34,7 @@ export default async function ClientePerfilPage({ params }: { params: Promise<{ 
       .maybeSingle(),
   ]);
   if (!c) notFound();
-  const dono = perfil?.role === "dono";
+  const dono = pode(perfil, "relatorios", "ver");
 
   const [{ data: pagamentos }, { data: agenda }, { data: conversas }, { data: avaliacoes }, { data: notas }, { data: etapa }] = await Promise.all([
     supabase.from("payments").select("valor_total, forma_pagamento, created_at").eq("contact_id", id).order("created_at", { ascending: false }).limit(100),

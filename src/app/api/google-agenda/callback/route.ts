@@ -5,7 +5,8 @@ import { cifrar, emailDoGoogle, importarOcupados, lerState, sincronizarGoogleAge
 // Volta do Google: guarda o acesso (criptografado) e já manda os próximos agendamentos para a agenda.
 export async function GET(req: Request) {
   const url = new URL(req.url);
-  const volta = (resultado: string) => NextResponse.redirect(`${url.origin}/integracoes?google=${resultado}`);
+  let destino = "/calendario";
+  const volta = (resultado: string) => NextResponse.redirect(`${url.origin}${destino}?google=${resultado}`);
 
   const code = url.searchParams.get("code");
   const userDoState = lerState(url.searchParams.get("state") ?? "");
@@ -17,7 +18,8 @@ export async function GET(req: Request) {
   } = await supabase.auth.getUser();
   if (!user || user.id !== userDoState) return volta("erro");
 
-  const { data: perfil } = await supabase.from("users").select("tenant_id").eq("id", user.id).maybeSingle();
+  const { data: perfil } = await supabase.from("users").select("tenant_id, role, permissoes").eq("id", user.id).maybeSingle();
+  if (perfil?.role === "dono") destino = "/integracoes";
   const secret = process.env.WHATSAPP_WEBHOOK_INTERNAL_SECRET;
   if (!perfil || !secret) return volta("erro");
 

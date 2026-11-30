@@ -2,6 +2,7 @@ import AbasRobo from "@/components/abas-robo";
 import { createClient } from "@/lib/supabase/server";
 import AssistantForm from "./assistant-form";
 import LinkPublico from "./link-publico";
+import { pode } from "@/lib/permissoes";
 export default async function RoboPage() {
   const supabase = await createClient();
 
@@ -11,11 +12,11 @@ export default async function RoboPage() {
 
   const { data: perfil } = await supabase
     .from("users")
-    .select("role, tenants(identidade_assistente, plano, antecedencia_minima_horas)")
+    .select("role, permissoes, tenants(identidade_assistente, plano, antecedencia_minima_horas)")
     .eq("id", user?.id ?? "")
     .maybeSingle();
 
-  const isDono = perfil?.role === "dono";
+  const isDono = pode(perfil, "robo", "ver");
 
   const tenant = perfil?.tenants as unknown as {
     identidade_assistente: {
@@ -52,7 +53,7 @@ export default async function RoboPage() {
     <div>
       <AbasRobo ativa="/robo" />
 
-      {!conta && (
+      {!conta && perfil?.role === "dono" && (
         <a
           href="/canais"
           className="mb-4 block rounded-[12px] border border-purple/30 bg-purple/5 px-4 py-3 text-[13px] font-semibold text-purple"
@@ -87,7 +88,7 @@ export default async function RoboPage() {
         </div>
       )}
 
-      <LinkPublico />
+      {pode(perfil, "robo") && <LinkPublico />}
 
       <div className="card max-w-[760px] px-5 py-4">
         <p className="mb-1 text-[14px] font-bold">

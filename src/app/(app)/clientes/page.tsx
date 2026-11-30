@@ -10,6 +10,7 @@ import EstrelaFavorito from "@/components/estrela-favorito";
 import { estadoRobo, rotuloEstadoRobo } from "@/lib/robo-atendimento";
 import { carregarBase, mesAtualSP, mesDe } from "@/lib/clientes-dados";
 import { brl } from "@/lib/relatorios";
+import { pode } from "@/lib/permissoes";
 
 const POR_PAGINA = 25;
 
@@ -21,9 +22,9 @@ export default async function ClientesPage({ searchParams }: { searchParams: Pro
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  const { data: perfil } = await supabase.from("users").select("role").eq("id", user?.id ?? "").maybeSingle();
+  const { data: perfil } = await supabase.from("users").select("role, permissoes").eq("id", user?.id ?? "").maybeSingle();
   const termos = await carregarTermos(supabase);
-  if (perfil?.role !== "dono") {
+  if (!pode(perfil, "clientes", "ver")) {
     return (
       <div>
         <PageHeader icon={Users} title={termos.clientes} />

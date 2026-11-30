@@ -215,7 +215,7 @@ function FichaPanel({ item, insumos, aoFechar }: { item: ItemCatalogo; insumos: 
   );
 }
 
-export function LinhaItem({ item, tenantId, ehDono, estoqueLiberado, insumos, termos, indice = 0 }: { item: ItemCatalogo; tenantId: string; ehDono: boolean; estoqueLiberado: boolean; insumos: InsumoOpcao[]; termos: Termos; indice?: number }) {
+export function LinhaItem({ item, tenantId, ehDono, podeEstoque = true, estoqueLiberado, insumos, termos, indice = 0 }: { item: ItemCatalogo; tenantId: string; ehDono: boolean; podeEstoque?: boolean; estoqueLiberado: boolean; insumos: InsumoOpcao[]; termos: Termos; indice?: number }) {
   const [painel, setPainel] = useState<"editar" | "movimento" | "ficha" | null>(null);
   const custoFicha = custoDaFicha(item.ficha, insumos);
   const fechar = () => setPainel(null);
@@ -244,7 +244,7 @@ export function LinhaItem({ item, tenantId, ehDono, estoqueLiberado, insumos, te
           {item.controla_estoque ? (
             <>
               <span className={`rounded-full px-2.5 py-0.5 text-[11.5px] font-bold ${baixo ? "bg-coral/10 text-coral" : "bg-surface-soft text-ink-soft"}`}>{item.estoque_atual} un.</span>
-              {estoqueLiberado && (
+              {estoqueLiberado && podeEstoque && (
                 <>
                   <form action={ajusteRapido}><input type="hidden" name="id" value={item.id} /><input type="hidden" name="delta" value="-1" />
                     <button aria-label="Tirar 1 unidade" className="h-7 w-7 rounded-full border border-border text-[14px] hover:bg-surface-soft">−</button></form>
@@ -258,7 +258,7 @@ export function LinhaItem({ item, tenantId, ehDono, estoqueLiberado, insumos, te
           )}
         </div>
         <div className="flex items-center gap-1.5">
-          {item.controla_estoque && estoqueLiberado && (
+          {item.controla_estoque && estoqueLiberado && podeEstoque && (
             <button type="button" onClick={() => setPainel(painel === "movimento" ? null : "movimento")} className="btn btn-secondary btn-sm">Movimentar</button>
           )}
           {ehDono && item.tipo === "servico" && estoqueLiberado && (

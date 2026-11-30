@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { hashPin } from "@/lib/pin";
 import { temRecurso } from "@/lib/planos";
 import { acharVoz } from "@/lib/vozes";
+import { pode } from "@/lib/permissoes";
 
 export async function atualizarIdentidadeAssistente(
   _prevState: string | undefined,
@@ -31,11 +32,11 @@ export async function atualizarIdentidadeAssistente(
 
   const { data: perfil } = await supabase
     .from("users")
-    .select("tenant_id, role")
+    .select("tenant_id, role, permissoes")
     .eq("id", user.id)
     .maybeSingle();
 
-  if (!perfil || perfil.role !== "dono") {
+  if (!perfil || !pode(perfil, "robo")) {
     return "Só o dono do negócio pode configurar o atendimento.";
   }
 
@@ -75,11 +76,11 @@ export async function atualizarBotSettings(
 
   const { data: perfil } = await supabase
     .from("users")
-    .select("tenant_id, role, tenants(plano)")
+    .select("tenant_id, role, permissoes, tenants(plano)")
     .eq("id", user.id)
     .maybeSingle();
 
-  if (!perfil || perfil.role !== "dono") {
+  if (!perfil || !pode(perfil, "robo")) {
     return "Só o dono do negócio pode configurar isso.";
   }
 

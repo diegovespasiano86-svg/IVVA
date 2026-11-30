@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { montarVenda, type Forma, type MotivoRecusa, type VendaBruta, type VendaPronta } from "@/lib/vendas-importacao";
+import { pode } from "@/lib/permissoes";
 
 export type ResultadoVendas = {
   ok: boolean;
@@ -27,9 +28,9 @@ async function contexto() {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return null;
-  const { data: perfil } = await supabase.from("users").select("tenant_id, role").eq("id", user.id).maybeSingle();
+  const { data: perfil } = await supabase.from("users").select("tenant_id, role, permissoes").eq("id", user.id).maybeSingle();
   if (!perfil) return null;
-  return { supabase, userId: user.id, tenantId: perfil.tenant_id as string, role: perfil.role as string };
+  return { supabase, userId: user.id, tenantId: perfil.tenant_id as string, role: perfil.role as string, permissoes: perfil.permissoes as unknown };
 }
 
 /**
@@ -40,7 +41,7 @@ export async function importarVendas(linhas: VendaBruta[], formaPadrao: string |
   const r = vazio();
   const ctx = await contexto();
   if (!ctx) return { ...r, erro: "Sessão expirada. Entre de novo." };
-  if (ctx.role !== "dono") return { ...r, erro: "Só o dono do negócio importa o histórico de vendas." };
+  if (!pode(ctx, "importar")) return { ...r, erro: "Peça ao administrador a permissão de importar dados." };
   if (!Array.isArray(linhas) || linhas.length === 0) return { ...r, erro: "Nenhuma linha para importar." };
   if (linhas.length > MAX_LINHAS) return { ...r, erro: `Importe até ${MAX_LINHAS} vendas por vez.` };
   const padrao = FORMAS.find((f) => f === formaPadrao) ?? null;

@@ -3,6 +3,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { extrairEntradasConhecimento } from "@/lib/extracao-conhecimento";
 import { lerTextoDoSite } from "@/lib/ler-site";
+import { pode } from "@/lib/permissoes";
 
 export type LerSiteState = { entradas: string[]; erro: string | null; aviso: string | null; arquivoId: null };
 
@@ -15,8 +16,8 @@ export async function lerMeuSite(_prev: LerSiteState, formData: FormData): Promi
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return { ...VAZIO, erro: "Sua sessão expirou. Entre de novo." };
-  const { data: perfil } = await supabase.from("users").select("role").eq("id", user.id).maybeSingle();
-  if (perfil?.role !== "dono") return { ...VAZIO, erro: "Só o dono do negócio pode alterar a base de conhecimento." };
+  const { data: perfil } = await supabase.from("users").select("role, permissoes").eq("id", user.id).maybeSingle();
+  if (!pode(perfil, "robo")) return { ...VAZIO, erro: "Só o dono do negócio pode alterar a base de conhecimento." };
 
   const endereco = String(formData.get("endereco") ?? "");
   if (!endereco.trim()) return { ...VAZIO, erro: "Digite o endereço do seu site." };

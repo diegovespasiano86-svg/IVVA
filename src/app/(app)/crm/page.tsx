@@ -10,6 +10,7 @@ import StageManager from "./stage-manager";
 import { filtroContatosDoProfissional } from "@/lib/escopo-profissional";
 import TarefasLista, { type TarefaLinhaDados } from "./tarefas-lista";
 import { fimDaSemana, fimDoMes, hojeSP } from "@/lib/crm-tarefas";
+import { pode } from "@/lib/permissoes";
 
 const MESES = [
   "jan", "fev", "mar", "abr", "mai", "jun",
@@ -43,11 +44,12 @@ export default async function CrmPage({
   const { data: perfil } = user
     ? await supabase
         .from("users")
-        .select("role, professional_id")
+        .select("role, permissoes, professional_id")
         .eq("id", user.id)
         .maybeSingle()
     : { data: null };
-  const souDono = perfil?.role === "dono";
+  const souDono = pode(perfil, "clientes"); // configura o funil e revisa o histórico
+  const veTodos = pode(perfil, "equipe", "ver");
   const { data: cfgEmpresa } = await supabase.from("bot_settings").select("usa_empresa").maybeSingle();
   const usaEmpresa = Boolean(cfgEmpresa?.usa_empresa);
   // Duas telas: Funil e Tarefas. A revisão do histórico do WhatsApp (só do administrador) é aberta
@@ -58,9 +60,9 @@ export default async function CrmPage({
   const fimMes = fimDoMes(hoje);
 
   // Profissional: base própria (contatos que cadastrou + os que já atendeu na agenda).
-  const semCadastroProfissional = !souDono && !perfil?.professional_id;
+  const semCadastroProfissional = !veTodos && !perfil?.professional_id;
   const filtroBase =
-    !souDono && perfil?.professional_id
+    !veTodos && perfil?.professional_id
       ? await filtroContatosDoProfissional(supabase, perfil.professional_id)
       : null;
   let consultaContatos = supabase
@@ -69,7 +71,7 @@ export default async function CrmPage({
       "id, nome, empresa, telefone, tags, status_funil, email, data_nascimento, estado_civil, como_conheceu, created_at, favorito, venda_confirmar_em",
     )
     .order("created_at", { ascending: false });
-  if (!souDono) {
+  if (!veTodos) {
     consultaContatos = filtroBase
       ? consultaContatos.or(filtroBase)
       : consultaContatos.eq("id", "00000000-0000-0000-0000-000000000000");

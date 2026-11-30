@@ -16,6 +16,7 @@ import { LineAreaChart } from "@/components/charts";
 import { CATEGORIA_LABEL, type CategoriaResumo } from "@/lib/resumo-conversas";
 import { PERIODOS, agrupar, brl, formatarDuracao, lerPeriodo, mediana, serieDiaria } from "@/lib/relatorios";
 import { ROTULO_DATASET, TIPOS_DATASET } from "@/lib/relatorios-dados";
+import { pode } from "@/lib/permissoes";
 
 const ABAS = [
   { id: "geral", label: "Visão geral" },
@@ -45,9 +46,9 @@ export default async function RelatoriosPage({ searchParams }: { searchParams: P
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  const { data: perfil } = await supabase.from("users").select("role, tenants(plano)").eq("id", user?.id ?? "").maybeSingle();
+  const { data: perfil } = await supabase.from("users").select("role, permissoes, tenants(plano)").eq("id", user?.id ?? "").maybeSingle();
   const plano = (perfil?.tenants as unknown as { plano: string } | null)?.plano;
-  if (perfil?.role !== "dono") {
+  if (!pode(perfil, "relatorios", "ver")) {
     return (
       <div>
         <PageHeader icon={BarChart3} title="Relatórios" />

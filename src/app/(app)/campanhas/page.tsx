@@ -5,6 +5,7 @@ import PageHeader from "@/components/page-header";
 import EmptyState from "@/components/empty-state";
 import { STATUS_CAMPANHA, type StatusCampanha } from "@/lib/campanhas";
 import { excluirRascunho } from "./actions";
+import { pode } from "@/lib/permissoes";
 
 export default async function CampanhasPage({ searchParams }: { searchParams: Promise<{ e?: string }> }) {
   const sp = await searchParams;
@@ -17,9 +18,9 @@ export default async function CampanhasPage({ searchParams }: { searchParams: Pr
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  const { data: perfil } = await supabase.from("users").select("role").eq("id", user?.id ?? "").maybeSingle();
+  const { data: perfil } = await supabase.from("users").select("role, permissoes").eq("id", user?.id ?? "").maybeSingle();
 
-  if (perfil?.role !== "dono") {
+  if (!pode(perfil, "campanhas", "ver")) {
     return (
       <div>
         <PageHeader icon={Megaphone} title="Campanhas" />

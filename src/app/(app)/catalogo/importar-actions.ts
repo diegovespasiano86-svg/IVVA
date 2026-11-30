@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { temRecurso } from "@/lib/planos";
 import { montarLinha, type LinhaItem } from "@/lib/catalogo-importacao";
+import { pode } from "@/lib/permissoes";
 
 export type ResultadoImportacaoItens = {
   ok: boolean;
@@ -31,9 +32,9 @@ export async function importarItens(linhas: Record<string, string>[]): Promise<R
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return { ok: false, erro: "Sessão expirada. Entre de novo.", ...vazio };
-  const { data: perfil } = await supabase.from("users").select("tenant_id, role, tenants(plano)").eq("id", user.id).maybeSingle();
+  const { data: perfil } = await supabase.from("users").select("tenant_id, role, permissoes, tenants(plano)").eq("id", user.id).maybeSingle();
   if (!perfil) return { ok: false, erro: "Não encontramos o seu negócio.", ...vazio };
-  if (perfil.role !== "dono") return { ok: false, erro: "Só o administrador importa itens no catálogo.", ...vazio };
+  if (!(pode(perfil, "importar") || pode(perfil, "produtos"))) return { ok: false, erro: "Só o administrador importa itens no catálogo.", ...vazio };
   if (!Array.isArray(linhas) || linhas.length === 0) return { ok: false, erro: "Nenhuma linha para importar.", ...vazio };
   if (linhas.length > MAX_LINHAS) return { ok: false, erro: `Máximo de ${MAX_LINHAS} itens por vez. Divida o arquivo em partes.`, ...vazio };
 

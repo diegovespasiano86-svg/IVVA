@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import PageHeader from "@/components/page-header";
 import EmptyState from "@/components/empty-state";
 import { temRecurso, planoMinimoPara, nomePlano, type Recurso } from "@/lib/planos";
+import { pode } from "@/lib/permissoes";
 
 type Cfg = {
   pos_venda_ativo?: boolean;
@@ -24,10 +25,10 @@ export default async function AutomacoesPage() {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  const { data: perfil } = await supabase.from("users").select("role, tenants(plano)").eq("id", user?.id ?? "").maybeSingle();
+  const { data: perfil } = await supabase.from("users").select("role, permissoes, tenants(plano)").eq("id", user?.id ?? "").maybeSingle();
   const plano = (perfil?.tenants as unknown as { plano: string } | null)?.plano;
 
-  if (perfil?.role !== "dono") {
+  if (!pode(perfil, "robo", "ver")) {
     return (
       <div>
         <PageHeader icon={Zap} title="Automações" />

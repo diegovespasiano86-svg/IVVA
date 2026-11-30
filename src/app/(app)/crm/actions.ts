@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { contatoNoEscopo, type Escopo } from "@/lib/escopo-profissional";
 import { definirAtendimentoRobo } from "../clientes/actions";
+import { pode } from "@/lib/permissoes";
 
 async function contexto() {
   const supabase = await createClient();
@@ -14,7 +15,7 @@ async function contexto() {
 
   const { data: perfil } = await supabase
     .from("users")
-    .select("tenant_id, role, nome, professional_id")
+    .select("tenant_id, role, permissoes, nome, professional_id")
     .eq("id", user.id)
     .maybeSingle();
   if (!perfil) return null;
@@ -26,7 +27,7 @@ type Contexto = NonNullable<Awaited<ReturnType<typeof contexto>>>;
 
 // Profissional só mexe nos contatos da própria base (os que cadastrou ou já atendeu).
 async function podeMexerNoContato(ctx: Contexto, contactId: string): Promise<boolean> {
-  if (ctx.role === "dono") return true;
+  if (pode(ctx, "equipe")) return true;
   const escopo: Escopo = {
     role: "profissional",
     tenantId: ctx.tenant_id,
@@ -235,7 +236,7 @@ export async function criarEstagio(formData: FormData) {
   if (!label) return;
 
   const ctx = await contexto();
-  if (!ctx || ctx.role !== "dono") return;
+  if (!ctx || !pode(ctx, "clientes")) return;
 
   const { data: existentes } = await ctx.supabase
     .from("funnel_stages")
@@ -271,7 +272,7 @@ export async function renomearEstagio(formData: FormData) {
   if (!stageId || !label) return;
 
   const ctx = await contexto();
-  if (!ctx || ctx.role !== "dono") return;
+  if (!ctx || !pode(ctx, "clientes")) return;
 
   await ctx.supabase
     .from("funnel_stages")
@@ -287,7 +288,7 @@ export async function excluirEstagio(formData: FormData) {
   if (!stageId) return;
 
   const ctx = await contexto();
-  if (!ctx || ctx.role !== "dono") return;
+  if (!ctx || !pode(ctx, "clientes")) return;
 
   const { data: todos } = await ctx.supabase
     .from("funnel_stages")
@@ -326,7 +327,7 @@ export async function confirmarContatoHistorico(formData: FormData) {
   if (!historicoId) return;
 
   const ctx = await contexto();
-  if (!ctx || ctx.role !== "dono") return;
+  if (!ctx || !pode(ctx, "clientes")) return;
 
   const { data: item } = await ctx.supabase
     .from("whatsapp_historico_contatos")
@@ -372,7 +373,7 @@ export async function ignorarContatoHistorico(formData: FormData) {
   if (!historicoId) return;
 
   const ctx = await contexto();
-  if (!ctx || ctx.role !== "dono") return;
+  if (!ctx || !pode(ctx, "clientes")) return;
 
   await ctx.supabase
     .from("whatsapp_historico_contatos")
@@ -416,7 +417,7 @@ export async function moverEstagioOrdem(formData: FormData) {
   if (!stageId || !["up", "down"].includes(direcao)) return;
 
   const ctx = await contexto();
-  if (!ctx || ctx.role !== "dono") return;
+  if (!ctx || !pode(ctx, "clientes")) return;
 
   const { data: todos } = await ctx.supabase
     .from("funnel_stages")

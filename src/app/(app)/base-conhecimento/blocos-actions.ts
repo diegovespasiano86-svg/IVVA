@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getSegmento } from "@/lib/segmentos";
 import { MAX_TEXTO_ORGANIZAR } from "@/lib/organizador-plano";
 import { CATEGORIA_IDS, blocosDoSegmento, classificar, type CategoriaId } from "@/lib/blocos-conhecimento";
+import { pode } from "@/lib/permissoes";
 
 type Sb = Awaited<ReturnType<typeof createClient>>;
 
@@ -14,9 +15,9 @@ async function tenantDaSessao(supabase: Sb): Promise<string | null> {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return null;
-  const { data: perfil } = await supabase.from("users").select("tenant_id, role").eq("id", user.id).maybeSingle();
+  const { data: perfil } = await supabase.from("users").select("tenant_id, role, permissoes").eq("id", user.id).maybeSingle();
   // A base de conhecimento define o que o robô diz aos clientes: só o dono altera.
-  return perfil?.role === "dono" ? (perfil.tenant_id ?? null) : null;
+  return pode(perfil, "robo") ? (perfil?.tenant_id ?? null) : null;
 }
 
 function categoriaValida(v: FormDataEntryValue | null): CategoriaId | null {

@@ -3,18 +3,19 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { normalizarDataNascimento, normalizarTelefone } from "@/lib/clientes";
+import { pode } from "@/lib/permissoes";
 
 type Sb = Awaited<ReturnType<typeof createClient>>;
 
-async function contexto(): Promise<{ supabase: Sb; userId: string; tenantId: string; role: string } | null> {
+async function contexto(): Promise<{ supabase: Sb; userId: string; tenantId: string; role: string; permissoes: unknown } | null> {
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return null;
-  const { data: perfil } = await supabase.from("users").select("tenant_id, role").eq("id", user.id).maybeSingle();
+  const { data: perfil } = await supabase.from("users").select("tenant_id, role, permissoes").eq("id", user.id).maybeSingle();
   if (!perfil) return null;
-  return { supabase, userId: user.id, tenantId: perfil.tenant_id, role: perfil.role };
+  return { supabase, userId: user.id, tenantId: perfil.tenant_id, role: perfil.role, permissoes: perfil.permissoes };
 }
 
 export async function adicionarNotaCliente(formData: FormData) {
@@ -58,7 +59,7 @@ export async function importarContatos(linhas: LinhaImportacao[], autorizado: bo
   const vazio = { inseridos: 0, jaExistiam: 0, invalidos: 0, duplicadosNoArquivo: 0 };
   const ctx = await contexto();
   if (!ctx) return { ok: false, erro: "Sessão expirada. Entre de novo.", ...vazio };
-  if (ctx.role !== "dono") return { ok: false, erro: "Só o dono do negócio pode importar clientes.", ...vazio };
+  if (!pode(ctx, "importar")) return { ok: false, erro: "Peça ao administrador a permissão de importar dados.", ...vazio };
   if (!Array.isArray(linhas) || linhas.length === 0) return { ok: false, erro: "Nenhuma linha para importar.", ...vazio };
   if (linhas.length > MAX_LINHAS) return { ok: false, erro: `Importe até ${MAX_LINHAS} clientes por vez.`, ...vazio };
 

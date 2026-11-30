@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { temRecurso } from "@/lib/planos";
+import { pode } from "@/lib/permissoes";
 
 export type EstadoCatalogo = { erro: string | null; ok?: boolean; id?: string };
 
@@ -17,12 +18,12 @@ async function contexto() {
   if (!user) return null;
   const { data: perfil } = await supabase
     .from("users")
-    .select("tenant_id, role, tenants(plano)")
+    .select("tenant_id, role, permissoes, tenants(plano)")
     .eq("id", user.id)
     .maybeSingle();
   if (!perfil) return null;
   const plano = (perfil.tenants as unknown as { plano: string } | null)?.plano;
-  return { supabase, tenantId: perfil.tenant_id as string, ehDono: perfil.role === "dono", estoqueLiberado: temRecurso(plano, "estoque") };
+  return { supabase, tenantId: perfil.tenant_id as string, ehDono: pode(perfil, "produtos"), podeEstoque: pode(perfil, "estoque"), estoqueLiberado: temRecurso(plano, "estoque") };
 }
 
 const texto = (v: FormDataEntryValue | null, max: number) => String(v ?? "").trim().slice(0, max) || null;
@@ -143,6 +144,7 @@ export async function movimentarEstoque(_prev: EstadoCatalogo, formData: FormDat
   const ctx = await contexto();
   if (!ctx) return { erro: "Sessão expirada, faça login de novo." };
   if (!ctx.estoqueLiberado) return { erro: "O controle de estoque faz parte do plano Profissional." };
+  if (!ctx.podeEstoque) return { erro: "Peça ao administrador a permissão de mexer no estoque." };
   const id = String(formData.get("id") ?? "");
   const tipo = String(formData.get("tipo") ?? "ajuste");
   const qtd = Math.floor(numero(formData.get("quantidade")));
@@ -165,7 +167,7 @@ export async function movimentarEstoque(_prev: EstadoCatalogo, formData: FormDat
 /** Atalho + / − da lista (ajuste de 1 unidade). */
 export async function ajusteRapido(formData: FormData) {
   const ctx = await contexto();
-  if (!ctx?.estoqueLiberado) return;
+  if (!ctx?.estoqueLiberado || !ctx.podeEstoque) return;
   const id = String(formData.get("id") ?? "");
   const delta = Number(formData.get("delta") ?? 0);
   if (!id || !delta) return;

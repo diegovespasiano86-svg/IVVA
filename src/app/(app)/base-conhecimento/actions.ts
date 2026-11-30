@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { extrairEntradasConhecimento } from "@/lib/extracao-conhecimento";
 import { transcreverAudio } from "@/lib/transcricao";
+import { pode } from "@/lib/permissoes";
 
 // Limite do envio de formulário (ver next.config.ts), com folga.
 const TAMANHO_MAX = 4 * 1024 * 1024 - 50_000;
@@ -18,10 +19,10 @@ async function obterTenantId(supabase: SupabaseServerClient): Promise<string | n
 
   const { data: perfil } = await supabase
     .from("users")
-    .select("tenant_id")
+    .select("tenant_id, role, permissoes")
     .eq("id", user.id)
     .maybeSingle();
-  return perfil?.tenant_id ?? null;
+  return pode(perfil, "robo") ? (perfil?.tenant_id ?? null) : null;
 }
 
 export async function criarEntrada(formData: FormData) {

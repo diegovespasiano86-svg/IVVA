@@ -9,6 +9,7 @@ import { MOTIVO_IGNORADO, STATUS_CAMPANHA, STATUS_DESTINATARIO, type StatusCampa
 import { formatarTelefone } from "@/lib/clientes";
 import CampanhaEditor, { type CampanhaEdicao } from "./campanha-editor";
 import CampanhaAcompanhamento from "./campanha-acompanhamento";
+import { pode } from "@/lib/permissoes";
 
 export default async function CampanhaPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -16,9 +17,9 @@ export default async function CampanhaPage({ params }: { params: Promise<{ id: s
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  const { data: perfil } = await supabase.from("users").select("role, tenants(nome)").eq("id", user?.id ?? "").maybeSingle();
+  const { data: perfil } = await supabase.from("users").select("role, permissoes, tenants(nome)").eq("id", user?.id ?? "").maybeSingle();
 
-  if (perfil?.role !== "dono") {
+  if (!perfil || !pode(perfil, "campanhas", "ver")) {
     return (
       <div>
         <PageHeader icon={Megaphone} title="Campanha" />
@@ -47,7 +48,7 @@ export default async function CampanhaPage({ params }: { params: Promise<{ id: s
     const [{ data: listas }, { data: etiquetas }, { data: wa }] = await Promise.all([
       supabase.from("contact_lists").select("id, nome").order("nome"),
       supabase.from("labels").select("id, nome").order("nome"),
-      supabase.from("whatsapp_accounts").select("status").maybeSingle(),
+      supabase.rpc("whatsapp_resumo"),
     ]);
     const edicao: CampanhaEdicao = {
       id: c.id,

@@ -23,13 +23,13 @@ export async function criarAgendamento(formData: FormData) {
 
   const { data: perfil } = await supabase
     .from("users")
-    .select("tenant_id, role, nome, professional_id")
+    .select("tenant_id, role, permissoes, nome, professional_id")
     .eq("id", user.id)
     .maybeSingle();
   if (!perfil) return;
 
   // Profissional agenda só para si e só para contatos da própria base.
-  if (perfil.role === "profissional") {
+  if (perfil.role === "profissional" && !pode(perfil, "equipe")) {
     if (!perfil.professional_id || professionalId !== perfil.professional_id) return;
     const escopo: Escopo = {
       role: "profissional",
@@ -65,6 +65,7 @@ export async function criarAgendamento(formData: FormData) {
 
 import { bloqueioNovoProfissional } from "@/lib/limite-profissionais";
 import { avisarProximoListaEspera } from "@/lib/lista-espera";
+import { pode } from "@/lib/permissoes";
 
 export type EuAtendoState = { erro: string | null };
 
@@ -77,7 +78,7 @@ export async function euTambemAtendo(_prev: EuAtendoState): Promise<EuAtendoStat
 
   const { data: perfil } = await supabase
     .from("users")
-    .select("tenant_id, role, nome, professional_id")
+    .select("tenant_id, role, permissoes, nome, professional_id")
     .eq("id", user.id)
     .maybeSingle();
   if (!perfil || perfil.role !== "dono") return { erro: "Só o administrador pode fazer isso." };
@@ -121,6 +122,8 @@ export async function atualizarAgendamento(
     .maybeSingle();
   if (!ag) return { erro: "Não encontramos esse agendamento." };
   if (ag.status === "cancelado") return { erro: "Esse horário já foi cancelado." };
+  const { data: quem } = await supabase.from("users").select("role, permissoes, professional_id").eq("id", user.id).maybeSingle();
+  if (!pode(quem, "equipe") && ag.professional_id !== quem?.professional_id) return { erro: "Esse horário é de outra pessoa da equipe." };
 
   if (acao === "concluir") {
     const { error } = await supabase.from("appointments").update({ status: "concluido" }).eq("id", id);
@@ -175,7 +178,7 @@ export async function salvarHorarioAgenda(formData: FormData) {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return;
-  const { data: perfil } = await supabase.from("users").select("tenant_id, role").eq("id", user.id).maybeSingle();
+  const { data: perfil } = await supabase.from("users").select("tenant_id, role, permissoes").eq("id", user.id).maybeSingle();
   if (!perfil || perfil.role !== "dono") return;
 
   const abertas = Object.values(semana);

@@ -16,6 +16,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { rotuloDoMenu, type Termos } from "@/lib/termos";
+import { pode, regraDaRota } from "@/lib/permissoes";
 
 export type Role = "dono" | "profissional";
 
@@ -176,12 +177,12 @@ const GRUPO_ADMIN: NavGroup = {
 };
 
 /** Grupos com só os itens que o perfil pode ver (grupos vazios somem). */
-export function navGroupsForRole(role: Role, termos?: Termos, admin = false): NavGroup[] {
+export function navGroupsForRole(role: Role, termos?: Termos, admin = false, permissoes?: unknown): NavGroup[] {
   const base = admin && role === "dono" ? [...NAV_GROUPS, GRUPO_ADMIN] : NAV_GROUPS;
   return base.map((g) => ({
     ...g,
     label: termos ? rotuloDoMenu(g.label, termos) : g.label,
-    items: g.items.filter((i) => i.roles.includes(role)).map((i) => ({ ...i, label: termos ? rotuloDoMenu(i.label, termos) : i.label })),
+    items: g.items.filter((i) => (role === "dono" ? i.roles.includes(role) : rotaPermitida(role, i.href, permissoes))).map((i) => ({ ...i, label: termos ? rotuloDoMenu(i.label, termos) : i.label })),
   })).filter((g) => g.items.length > 0);
 }
 
@@ -191,8 +192,10 @@ export function navGroupsForRole(role: Role, termos?: Termos, admin = false): Na
  * casa com o caminho (ex.: /conversas libera, /relatorios é só do dono). Caminho que
  * não casa com nenhum item e não é /dashboard fica restrito ao dono (inclui /admin).
  */
-export function rotaPermitida(role: Role, pathname: string): boolean {
+export function rotaPermitida(role: Role, pathname: string, permissoes?: unknown): boolean {
   if (role === "dono") return true;
+  const regra = regraDaRota(pathname);
+  if (regra) return pode({ role, permissoes }, regra.area, regra.minimo);
   if (pathname === "/ajuda" || pathname === "/perguntas-frequentes" || pathname === "/politicas") return true; // ajuda, FAQ e contrato: todo perfil
   let melhor: NavLeaf | null = null;
   for (const grupo of NAV_GROUPS) {

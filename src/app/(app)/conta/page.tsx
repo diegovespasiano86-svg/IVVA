@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { Settings } from "lucide-react";
 import PageHeader from "@/components/page-header";
+import PermissoesEquipe from "./permissoes-equipe";
 import InviteForm from "./invite-form";
 import TermosForm from "./termos-form";
 import { termosDoSegmento, limparTermosPersonalizados } from "@/lib/termos";
@@ -136,7 +137,7 @@ export default async function ContaPage({
         .from("whatsapp_accounts")
         .select("display_phone_number, phone_number_id, status, connected_at")
         .maybeSingle(),
-      supabase.from("users").select("nome, email, role").order("nome"),
+      supabase.from("users").select("id, nome, email, role, permissoes").order("nome"),
       supabase
         .from("help_requests")
         .select("id, assunto, status, created_at")
@@ -146,7 +147,7 @@ export default async function ContaPage({
       // pra profissional a consulta sempre volta vazia.
       supabase
         .from("invites")
-        .select("id, nome, email, status, created_at, role")
+        .select("id, nome, email, status, created_at, role, permissoes")
         .eq("status", "pendente")
         .order("created_at", { ascending: false }),
     ]);
@@ -353,13 +354,13 @@ export default async function ContaPage({
         </div>
 
         <div className="flex flex-col gap-4">
-          <div className="card px-5 py-4">
+          <div id="equipe" className="card scroll-mt-24 px-5 py-4">
             <p className="mb-3 text-[14px] font-bold">Equipe</p>
             <div className="flex flex-col gap-2">
               {(equipe ?? []).map((u) => (
                 <div
                   key={u.email}
-                  className="flex items-center justify-between rounded-[10px] border border-border px-3.5 py-2.5"
+                  className="flex flex-wrap items-center justify-between rounded-[10px] border border-border px-3.5 py-2.5"
                 >
                   <div>
                     <p className="text-[13px] font-semibold">{u.nome}</p>
@@ -368,6 +369,7 @@ export default async function ContaPage({
                   <span className="rounded-full bg-surface-soft px-2.5 py-0.5 text-[11px] font-bold text-ink-soft">
                     {u.role === "dono" ? "Administrador" : "Usuário"}
                   </span>
+                  {isDono && u.role !== "dono" && <PermissoesEquipe alvo="usuario" id={u.id} nome={u.nome} permissoes={u.permissoes} />}
                 </div>
               ))}
             </div>
@@ -398,7 +400,7 @@ export default async function ContaPage({
                       {convites.map((c) => (
                         <div
                           key={c.id}
-                          className="flex items-center justify-between rounded-[10px] border border-border px-3.5 py-2.5"
+                          className="flex flex-wrap items-center justify-between rounded-[10px] border border-border px-3.5 py-2.5"
                         >
                           <div>
                             <p className="text-[13px] font-semibold">{c.nome}</p>
@@ -415,6 +417,7 @@ export default async function ContaPage({
                               Revogar
                             </button>
                           </form>
+                          {c.role !== "dono" && <PermissoesEquipe alvo="convite" id={c.id} nome={c.nome} permissoes={c.permissoes} />}
                         </div>
                       ))}
                     </div>

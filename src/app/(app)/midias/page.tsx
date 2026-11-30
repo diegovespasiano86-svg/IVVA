@@ -6,6 +6,7 @@ import ProdutoForm from "@/components/produto-form";
 import { temRecurso } from "@/lib/planos";
 import { carregarTermos } from "@/lib/termos-servidor";
 import PainelMidias, { type Arquivo, type Item } from "./painel";
+import { pode } from "@/lib/permissoes";
 
 export default async function MidiasPage(props: { searchParams: Promise<{ item?: string }> }) {
   const { item } = await props.searchParams;
@@ -13,8 +14,8 @@ export default async function MidiasPage(props: { searchParams: Promise<{ item?:
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  const { data: perfil } = await supabase.from("users").select("role, tenant_id, tenants(plano)").eq("id", user?.id ?? "").maybeSingle();
-  if (perfil?.role !== "dono") redirect("/dashboard");
+  const { data: perfil } = await supabase.from("users").select("role, permissoes, tenant_id, tenants(plano)").eq("id", user?.id ?? "").maybeSingle();
+  if (!perfil || !pode(perfil, "robo", "ver")) redirect("/dashboard");
 
   const [{ data: produtos }, { data: midias, error }, { data: config }] = await Promise.all([
     supabase.from("products").select("id, nome, categoria, preco").neq("tipo", "insumo").eq("ativo", true).order("nome"),

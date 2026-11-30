@@ -61,6 +61,9 @@ export default function ProfissionaisCard({
           Cada pessoa entra por convite de e-mail: você informa o nome e o e-mail, escolhe o tipo de acesso e ela
           cria a própria senha. O robô só marca horário de quem estiver na agenda.
         </p>
+        <a href="/conta#equipe" className="mt-1 inline-block text-[12.5px] font-bold text-purple underline-offset-2 hover:underline">
+          Definir o que cada pessoa pode fazer
+        </a>
       </div>
 
       {vazio && (

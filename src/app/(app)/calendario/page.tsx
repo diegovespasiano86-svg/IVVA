@@ -23,16 +23,19 @@ export default async function CalendarioPage() {
 
   const escopo = await obterEscopo(supabase);
   const souDono = escopo?.role !== "profissional";
+  const veEquipe = souDono || Boolean(escopo?.veEquipe);
+  const mexeEquipe = souDono || Boolean(escopo?.mexeEquipe);
+  const meuId = escopo?.professionalId ?? "00000000-0000-0000-0000-000000000000";
 
   // Profissional agenda só para si e só para a própria base de contatos.
   let consultaContatos = supabase.from("contacts").select("id, nome").order("nome");
-  if (!souDono) {
+  if (!mexeEquipe) {
     consultaContatos = escopo?.professionalId
       ? consultaContatos.or(await filtroContatosDoProfissional(supabase, escopo.professionalId))
       : consultaContatos.eq("id", "00000000-0000-0000-0000-000000000000");
   }
   let consultaProfissionais = supabase.from("professionals").select("id, nome, cor, comissao_pct").order("nome");
-  if (!souDono) {
+  if (!veEquipe) {
     consultaProfissionais = consultaProfissionais.eq("id", escopo?.professionalId ?? "00000000-0000-0000-0000-000000000000");
   }
 
@@ -47,6 +50,7 @@ export default async function CalendarioPage() {
           "id, data_hora, duracao_minutos, servico, status, contacts(id, nome, telefone), professionals(id, nome, cor)",
         )
         .neq("status", "cancelado")
+        .or(veEquipe ? "id.not.is.null" : `professional_id.eq.${meuId}`)
         .gte("data_hora", inicio.toISOString())
         .lte("data_hora", fim.toISOString())
         .order("data_hora", { ascending: true }),
@@ -188,7 +192,7 @@ export default async function CalendarioPage() {
               className="select w-[130px]"
             >
               <option value="">Selecione…</option>
-              {(profissionais ?? []).map((p) => (
+              {(profissionais ?? []).filter((p) => mexeEquipe || p.id === meuId).map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.nome}
                 </option>
@@ -239,7 +243,7 @@ export default async function CalendarioPage() {
         </div>
       </details>
 
-      <CalendarView eventos={[...eventos, ...doGoogle]} profissionais={profissionais ?? []} termos={{ profissional: termos.profissional, servico: termos.servico }} />
+      <CalendarView soDe={mexeEquipe ? null : meuId} eventos={[...eventos, ...doGoogle]} profissionais={profissionais ?? []} termos={{ profissional: termos.profissional, servico: termos.servico }} />
     </div>
   );
 }

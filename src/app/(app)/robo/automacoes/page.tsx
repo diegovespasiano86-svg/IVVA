@@ -2,15 +2,16 @@ import AbasRobo from "@/components/abas-robo";
 import { createClient } from "@/lib/supabase/server";
 import { temRecurso } from "@/lib/planos";
 import BotSettingsForm from "../bot-settings-form";
+import { pode } from "@/lib/permissoes";
 
 export default async function AutomacoesDoRoboPage() {
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  const { data: perfil } = await supabase.from("users").select("role, tenants(plano)").eq("id", user?.id ?? "").maybeSingle();
+  const { data: perfil } = await supabase.from("users").select("role, permissoes, tenants(plano)").eq("id", user?.id ?? "").maybeSingle();
 
-  if (perfil?.role !== "dono") {
+  if (!perfil || !pode(perfil, "robo", "ver")) {
     return <div className="card px-6 py-14 text-center text-[13px] text-ink-faint">Só o dono do negócio configura o robô.</div>;
   }
 

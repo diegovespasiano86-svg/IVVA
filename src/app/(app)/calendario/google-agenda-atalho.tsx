@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { CalendarSync, Check } from "lucide-react";
+import { desconectarGoogleAgenda } from "../integracoes/google-actions";
 import GoogleImportar from "@/components/google-importar";
 import { createClient } from "@/lib/supabase/server";
 import { googleConfigurado } from "@/lib/google-agenda";
@@ -14,7 +15,7 @@ export default async function GoogleAgendaAtalho() {
     ? await supabase.from("google_agenda_conexoes").select("email, ativo, importar").eq("user_id", user.id).maybeSingle()
     : { data: null };
   const conectado = Boolean(conexao?.ativo);
-  const { data: perfil } = user ? await supabase.from("users").select("professional_id").eq("id", user.id).maybeSingle() : { data: null };
+  const { data: perfil } = user ? await supabase.from("users").select("professional_id, role, permissoes").eq("id", user.id).maybeSingle() : { data: null };
   const disponivel = googleConfigurado();
 
   return (
@@ -34,7 +35,13 @@ export default async function GoogleAgendaAtalho() {
             : "Conecte uma vez e cada agendamento (do robô ou da equipe) cai sozinho na agenda do seu celular."}
         </p>
       </div>
-      {conectado ? (
+      {conectado && perfil?.role !== "dono" ? (
+        <form action={desconectarGoogleAgenda}>
+          <button type="submit" className="btn btn-ghost btn-md">
+            Desconectar
+          </button>
+        </form>
+      ) : conectado ? (
         <Link href="/integracoes" className="btn btn-secondary btn-md">
           Gerenciar
         </Link>

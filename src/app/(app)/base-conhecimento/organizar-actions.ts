@@ -6,6 +6,7 @@ import { organizarInformacoes } from "@/lib/organizador";
 import { chaveTexto, ehExemploGenerico, MAX_TEXTO_ORGANIZAR, normalizarPlano, totalDoPlano, type Plano } from "@/lib/organizador-plano";
 import { bloqueioNovoProfissional } from "@/lib/limite-profissionais";
 import { importarItens } from "../catalogo/importar-actions";
+import { pode } from "@/lib/permissoes";
 
 // Limite do envio de formulário (ver next.config.ts) com folga para o restante do formulário.
 const TAMANHO_MAX = 4 * 1024 * 1024 - 50_000;
@@ -18,8 +19,8 @@ async function dono(supabase: Sb): Promise<string | null> {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return null;
-  const { data: perfil } = await supabase.from("users").select("tenant_id, role").eq("id", user.id).maybeSingle();
-  return perfil?.role === "dono" ? (perfil.tenant_id ?? null) : null;
+  const { data: perfil } = await supabase.from("users").select("tenant_id, role, permissoes").eq("id", user.id).maybeSingle();
+  return pode(perfil, "robo") ? (perfil?.tenant_id ?? null) : null;
 }
 
 export type LeituraState = { plano: Plano | null; erro: string | null; aviso: string | null; arquivoId: string | null };

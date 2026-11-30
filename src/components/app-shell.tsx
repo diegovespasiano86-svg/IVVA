@@ -60,6 +60,7 @@ function groupActive(pathname: string, g: NavGroup) {
 
 export default function AppShell({
   role,
+  permissoes,
   negocio,
   nome,
   alertHrefs,
@@ -70,6 +71,8 @@ export default function AppShell({
   children,
 }: {
   role: Role;
+  /** o que o administrador liberou para quem tem acesso Usuário */
+  permissoes?: unknown;
   /** administrador da plataforma ivva: mostra o grupo "Administração ivva" */
   admin?: boolean;
   negocio: string;
@@ -87,7 +90,7 @@ export default function AppShell({
   const pathname = usePathname();
   const [suporteAberto, setSuporteAberto] = useState(false);
   const router = useRouter();
-  const groups = useMemo(() => navGroupsForRole(role, termos, admin), [role, termos, admin]);
+  const groups = useMemo(() => navGroupsForRole(role, termos, admin, permissoes), [role, termos, admin, permissoes]);
 
   const [hovered, setHovered] = useState(false);
   const pinned = useSyncExternalStore(subscribePin, readPin, () => false);

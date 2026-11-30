@@ -5,14 +5,15 @@ import PageHeader from "@/components/page-header";
 import { createClient } from "@/lib/supabase/server";
 import { temRecurso } from "@/lib/planos";
 import ImportarItens from "./importar-itens";
+import { pode } from "@/lib/permissoes";
 
 export default async function ImportarCatalogoPage() {
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  const { data: perfil } = await supabase.from("users").select("role, tenants(plano)").eq("id", user?.id ?? "").maybeSingle();
-  if (perfil?.role !== "dono") redirect("/catalogo");
+  const { data: perfil } = await supabase.from("users").select("role, permissoes, tenants(plano)").eq("id", user?.id ?? "").maybeSingle();
+  if (!pode(perfil, "importar")) redirect("/catalogo");
   const estoqueLiberado = temRecurso((perfil?.tenants as unknown as { plano: string } | null)?.plano, "estoque");
 
   return (

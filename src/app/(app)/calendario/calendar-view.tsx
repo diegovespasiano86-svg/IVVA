@@ -97,10 +97,13 @@ export type EventoAgenda = {
 
 export default function CalendarView({
   eventos: todos,
+  soDe,
   profissionais,
   termos,
 }: {
   eventos: EventoAgenda[];
+  /** quando preenchido, a pessoa só altera os horários deste profissional */
+  soDe?: string | null;
   profissionais: { id: string; nome: string; cor: string }[];
   termos: { profissional: string; servico: string };
 }) {
@@ -318,7 +321,11 @@ export default function CalendarView({
               </p>
             )}
 
-            {!selecionado.google && !retorno?.ok && passo === "menu" && (
+            {!selecionado.google && soDe && selecionado.profissionalId !== soDe && (
+              <p className="mt-3 rounded-[10px] bg-surface-soft px-3 py-2 text-[12.5px] text-ink-soft">Horário de outra pessoa da equipe: você pode apenas ver.</p>
+            )}
+
+            {!selecionado.google && (!soDe || selecionado.profissionalId === soDe) && !retorno?.ok && passo === "menu" && (
               <div className="mt-4 grid grid-cols-2 gap-2">
                 {selecionado.status !== "concluido" && (
                   <>

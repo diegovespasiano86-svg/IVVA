@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { IDIOMAS, SEGMENTOS_CAMPANHA, modeloPorId, normalizarNomeModelo } from "@/lib/campanhas";
 import { processarLotes } from "@/lib/campanhas-envio";
 import { consultarModeloWhatsApp, criarModeloWhatsApp, type CategoriaModelo, type SituacaoModelo } from "@/lib/whatsapp";
+import { pode } from "@/lib/permissoes";
 
 // Toda ação aqui exige DONO. A regra é aplicada em duas camadas: aqui (mensagem amigável)
 // e no banco (RLS + funções), que recusa qualquer outra coisa mesmo se esta camada falhar.
@@ -18,8 +19,8 @@ async function donoDaSessao(): Promise<{ supabase: Sb; tenantId: string } | { er
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return { erro: "Sessão expirada. Entre de novo." };
-  const { data: perfil } = await supabase.from("users").select("role, tenant_id").eq("id", user.id).maybeSingle();
-  if (perfil?.role !== "dono" || !perfil.tenant_id) return { erro: "Só o dono do negócio pode gerenciar campanhas." };
+  const { data: perfil } = await supabase.from("users").select("role, permissoes, tenant_id").eq("id", user.id).maybeSingle();
+  if (!perfil?.tenant_id || !pode(perfil, "campanhas")) return { erro: "Só o dono do negócio pode gerenciar campanhas." };
   return { supabase, tenantId: perfil.tenant_id };
 }
 
@@ -191,10 +192,11 @@ export async function processarAgora(): Promise<Retorno<{ enviados: number; falh
 async function contaWhatsApp(supabase: Sb): Promise<{ wabaId: string; token: string } | { erro: string }> {
   const secret = process.env.WHATSAPP_WEBHOOK_INTERNAL_SECRET;
   if (!secret) return { erro: "Configuração do servidor incompleta. Fale com a gente." };
-  const [{ data: conta }, { data: contas }] = await Promise.all([
-    supabase.from("whatsapp_accounts").select("business_account_id, status").maybeSingle(),
+  const [{ data: resumo }, { data: contas }] = await Promise.all([
+    supabase.rpc("whatsapp_resumo"),
     supabase.rpc("whatsapp_conta_atual_srv", { p_secret: secret }),
   ]);
+  const conta = resumo as { status: string; business_account_id: string | null } | null;
   const token = (contas as { access_token?: string }[] | null)?.[0]?.access_token;
   if (!conta || conta.status !== "ativo" || !token) return { erro: "Conecte o WhatsApp em Canais antes de criar o modelo." };
   if (!conta.business_account_id) return { erro: "Não achei a conta do WhatsApp Business deste número. Reconecte em Canais." };

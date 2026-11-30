@@ -1,3 +1,4 @@
+import TravaLeitura from "@/components/trava-leitura";
 import AvisoAtendimento from "@/components/aviso-atendimento";
 import ProximoPasso from "@/components/proximo-passo";
 import { PLANO_LABEL, type PlanoId } from "@/lib/planos";
@@ -34,7 +35,7 @@ export default async function AppLayout({
 
   const { data: perfil } = await supabase
     .from("users")
-    .select("nome, role, tenant_id, is_platform_admin, tenants(nome, segmento, termos, plano)")
+    .select("nome, role, permissoes, tenant_id, is_platform_admin, tenants(nome, segmento, termos, plano)")
     .eq("id", user.id)
     .maybeSingle();
 
@@ -197,6 +198,7 @@ export default async function AppLayout({
   return (
     <AppShell
       role={role}
+      permissoes={perfil.permissoes}
       admin={Boolean((perfil as { is_platform_admin?: boolean | null }).is_platform_admin)}
       negocio={tenantNome}
       nome={perfil.nome}
@@ -258,7 +260,7 @@ export default async function AppLayout({
             por segurança de qualidade do número. O atendimento a clientes continua normal.
           </Alert>
         )}
-        {children}
+        <TravaLeitura role={role} permissoes={perfil.permissoes}>{children}</TravaLeitura>
         {role === "dono" && !diagnostico && <ProximoPasso termos={termos} />}
         {diagnostico && (
           <DiagnosticoObrigatorio

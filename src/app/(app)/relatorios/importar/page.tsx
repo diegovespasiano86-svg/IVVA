@@ -4,14 +4,15 @@ import { ArrowLeft, Upload } from "lucide-react";
 import PageHeader from "@/components/page-header";
 import { createClient } from "@/lib/supabase/server";
 import ImportarVendas from "./importar-vendas";
+import { pode } from "@/lib/permissoes";
 
 export default async function ImportarVendasPage() {
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  const { data: perfil } = await supabase.from("users").select("role").eq("id", user?.id ?? "").maybeSingle();
-  if (perfil?.role !== "dono") redirect("/relatorios");
+  const { data: perfil } = await supabase.from("users").select("role, permissoes").eq("id", user?.id ?? "").maybeSingle();
+  if (!pode(perfil, "importar")) redirect("/relatorios");
 
   return (
     <div>

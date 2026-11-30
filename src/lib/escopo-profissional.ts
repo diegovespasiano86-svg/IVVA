@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { pode } from "@/lib/permissoes";
 
 // Base própria do profissional: os contatos que ele cadastrou (contacts.professional_id) mais os
 // que ele já atendeu na agenda. O dono enxerga todos. Este filtro vale para as telas e ações do
@@ -11,6 +12,10 @@ export type Escopo = {
   nome: string;
   /** cadastro de profissional ligado a este usuário (null se ainda não foi ligado) */
   professionalId: string | null;
+  /** vê a agenda e os contatos de toda a equipe */
+  veEquipe?: boolean;
+  /** também altera o que é dos outros */
+  mexeEquipe?: boolean;
 };
 
 export async function obterEscopo(supabase: SupabaseClient): Promise<Escopo | null> {
@@ -21,7 +26,7 @@ export async function obterEscopo(supabase: SupabaseClient): Promise<Escopo | nu
 
   const { data: perfil } = await supabase
     .from("users")
-    .select("tenant_id, role, nome, professional_id")
+    .select("tenant_id, role, permissoes, nome, professional_id")
     .eq("id", user.id)
     .maybeSingle();
   if (!perfil) return null;
@@ -32,6 +37,8 @@ export async function obterEscopo(supabase: SupabaseClient): Promise<Escopo | nu
     userId: user.id,
     nome: perfil.nome,
     professionalId: perfil.professional_id ?? null,
+    veEquipe: pode(perfil, "equipe", "ver"),
+    mexeEquipe: pode(perfil, "equipe"),
   };
 }
 
@@ -65,7 +72,7 @@ export async function contatoNoEscopo(
   escopo: Escopo,
   contactId: string,
 ): Promise<boolean> {
-  if (escopo.role === "dono") return true;
+  if (escopo.role === "dono" || escopo.mexeEquipe) return true;
   if (!escopo.professionalId) return false;
 
   const { data: contato } = await supabase

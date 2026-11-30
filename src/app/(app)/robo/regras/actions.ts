@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { EVENTOS_FUNIL } from "@/lib/funil-eventos";
 import type { Mais } from "./mais";
 import { FATOR, type UnidadeRetorno } from "@/lib/regra-retorno";
+import { pode } from "@/lib/permissoes";
 
 export async function salvarRegras(_prev: string | undefined, formData: FormData) {
   const supabase = await createClient();
@@ -12,8 +13,8 @@ export async function salvarRegras(_prev: string | undefined, formData: FormData
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return "Sessão expirada, faça login de novo.";
-  const { data: perfil } = await supabase.from("users").select("tenant_id, role").eq("id", user.id).maybeSingle();
-  if (!perfil || perfil.role !== "dono") return "Só o dono do negócio pode mudar as regras.";
+  const { data: perfil } = await supabase.from("users").select("tenant_id, role, permissoes").eq("id", user.id).maybeSingle();
+  if (!perfil || !pode(perfil, "robo")) return "Só o dono do negócio pode mudar as regras.";
 
   const fator = FATOR[String(formData.get("volta_unidade")) as UnidadeRetorno] ?? 1;
   const n = Math.round(Number(formData.get("volta_n")) || 30);

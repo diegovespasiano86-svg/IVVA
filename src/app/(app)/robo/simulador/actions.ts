@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { gerarRespostaWhatsApp, type ContextoConversa } from "@/lib/ai";
 import { buscarFontesDaResposta } from "@/lib/fontes-resposta";
 import type { MidiaParaEnviar } from "@/lib/midias";
+import { pode } from "@/lib/permissoes";
 
 export type MensagemSimulada = { remetente: "contato" | "bot"; conteudo: string; midia?: { tipo: "foto" | "video"; url: string; legenda: string } };
 export type RespostaSimulada = { resposta?: string; erro?: string; pediuHumano?: boolean; fontes?: string[]; opcoesHorario?: string[]; midias?: MidiaParaEnviar[] };
@@ -47,10 +48,10 @@ export async function simularResposta(historico: MensagemSimulada[]): Promise<Re
 
   const { data: perfil } = await supabase
     .from("users")
-    .select("role, tenant_id, tenants(nome, identidade_assistente, horario_abertura, horario_fechamento)")
+    .select("role, permissoes, tenant_id, tenants(nome, identidade_assistente, horario_abertura, horario_fechamento)")
     .eq("id", user.id)
     .maybeSingle();
-  if (!perfil || perfil.role !== "dono") return { erro: "Só o dono do negócio pode usar o simulador." };
+  if (!perfil || !pode(perfil, "robo")) return { erro: "Só o dono do negócio pode usar o simulador." };
 
   const tenant = perfil.tenants as unknown as {
     nome: string;

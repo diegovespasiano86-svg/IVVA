@@ -21,6 +21,7 @@ export async function desconectarGoogleAgenda() {
   // Os eventos já criados continuam na agenda do Google; só para de sincronizar.
   await u.supabase.from("google_agenda_conexoes").delete().eq("user_id", u.userId);
   revalidatePath("/integracoes");
+  revalidatePath("/calendario");
 }
 
 export async function alternarConvidarCliente(formData: FormData) {
