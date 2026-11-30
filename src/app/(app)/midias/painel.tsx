@@ -1,14 +1,16 @@
 "use client";
 
-import { ImagePlus, Video } from "lucide-react";
+import { Building2, CircleHelp, ImagePlus, Package, Video } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
+import { Dica } from "@/components/dica";
 import { createClient } from "@/lib/supabase/client";
 import { BUCKET_MIDIAS, LIMITES, MAX_ENVIO_POR_RESPOSTA, MAX_TOTAL_MB, MAX_VIDEO_MB, REGRAS_PADRAO, SITUACOES, type Regras, type Situacao, type TipoMidia } from "@/lib/midias";
 import { prepararArquivo } from "@/lib/midias-arquivo";
 
 export type Item = { id: string; nome: string; categoria: string | null; preco: number };
+type Area = "empresa" | "produtos" | "videos" | "geral";
 export type Arquivo = { id: string; tipo: TipoMidia; path: string; legenda: string; tamanho: number; itemId: string | null; url: string };
 
 const MB = 1048576;
@@ -31,46 +33,83 @@ const PRONTAS: { rotulo: string; regras: Regras }[] = [
 ];
 const iguais = (a: Regras, b: Regras) => a.perguntar_video === b.perguntar_video && SITUACOES.every(({ id }) => a[id].foto === b[id].foto && a[id].video === b[id].video);
 
-function mensagemDoBanco(msg: string): string {
-  if (msg.includes("midia_limite_item")) return "esse espaço já está ocupado. Apague o arquivo atual para trocar.";
-  if (msg.includes("midia_limite_quantidade")) return `você chegou ao limite de ${LIMITES.total.foto} fotos ou ${LIMITES.total.video} vídeos.`;
-  if (msg.includes("midia_limite_total")) return `o espaço de ${MAX_TOTAL_MB} MB está cheio.`;
-  if (msg.includes("midia_formato_ou_tamanho")) return "formato ou tamanho não aceito.";
+/** Por que não cabe mais ali, e o que fazer. */
+function semVaga(itemId: string | null, tipo: TipoMidia): string {
+  if (tipo === "video") return `o limite é de ${LIMITES.total.video} vídeos no total e ${LIMITES.item.video} por produto. Apague um vídeo para colocar outro.`;
+  if (itemId) return `este produto já tem ${LIMITES.item.foto} fotos. Apague uma para colocar outra.`;
+  return `a área "Sua empresa" aceita ${LIMITES.empresa.foto} fotos (fachada, equipe e produção). Foto de produto vai em "Produtos e serviços", no próprio produto.`;
+}
+
+function mensagemDoBanco(msg: string, itemId: string | null, tipo: TipoMidia): string {
+  if (msg.includes("midia_limite_item")) return semVaga(itemId, tipo);
+  if (msg.includes("midia_limite_quantidade")) return `você chegou ao limite de ${LIMITES.total[tipo]} ${tipo === "foto" ? "fotos" : "vídeos"} no total. Apague um arquivo para colocar outro.`;
+  if (msg.includes("midia_limite_total")) return `o espaço de ${MAX_TOTAL_MB} MB está cheio. Apague arquivos que não usa mais.`;
+  if (msg.includes("midia_formato_ou_tamanho")) return "formato ou tamanho não aceito. Use foto JPG, PNG ou WEBP, ou vídeo MP4.";
   return "não consegui salvar agora. Tente de novo.";
 }
 
 /** Envia um ou mais arquivos para um destino (empresa = itemId vazio). Devolve as mensagens do que falhou. */
-async function enviarArquivos(tenantId: string, itemId: string | null, tipo: TipoMidia, lista: File[], vagas: number): Promise<string[]> {
+async function enviarArquivos(tenantId: string, itemId: string | null, tipo: TipoMidia, lista: File[], vagas: number, vagasNoTotal: number): Promise<string[]> {
   const sb = createClient();
   const falhas: string[] = [];
-  let livres = vagas;
+  let livres = Math.max(0, Math.min(vagas, vagasNoTotal));
+  const sobraram: string[] = [];
   for (const f of lista) {
+    if (livres <= 0) {
+      sobraram.push(f.name);
+      continue;
+    }
     try {
       const pronto = await prepararArquivo(f);
       if (pronto.tipo !== tipo) throw new Error(tipo === "foto" ? "aqui entram só fotos. Envie o vídeo na área de vídeos." : "aqui entram só vídeos MP4.");
-      if (livres <= 0) throw new Error("não há mais espaço aqui. Apague um arquivo para trocar.");
       const path = `${tenantId}/${crypto.randomUUID()}.${pronto.extensao}`;
       const subida = await sb.storage.from(BUCKET_MIDIAS).upload(path, pronto.blob, { contentType: pronto.mime, cacheControl: "31536000" });
       if (subida.error) throw new Error("não consegui enviar o arquivo. Confira a internet e tente de novo.");
       const registro = await sb.from("midias").insert({ tenant_id: tenantId, product_id: itemId, tipo: pronto.tipo, path });
       if (registro.error) {
         await sb.storage.from(BUCKET_MIDIAS).remove([path]);
-        throw new Error(mensagemDoBanco(registro.error.message));
+        throw new Error(mensagemDoBanco(registro.error.message, itemId, tipo));
       }
       livres--;
     } catch (e) {
       falhas.push(`${f.name}: ${e instanceof Error ? e.message : "falhou."}`);
     }
   }
+  // Um aviso só para tudo o que não coube, em vez de repetir por arquivo.
+  if (sobraram.length > 0) {
+    const motivo = vagasNoTotal < vagas ? mensagemDoBanco("midia_limite_quantidade", itemId, tipo) : semVaga(itemId, tipo);
+    falhas.push(`${sobraram.length === 1 ? `"${sobraram[0]}" não foi enviado` : `${sobraram.length} arquivos não foram enviados`}: ${motivo}`);
+  }
   return falhas;
 }
 
+/** Balão de ajuda: aparece ao passar o mouse, focar ou tocar no "?". */
+function Ajuda({ texto, alinhar = "inicio" }: { texto: string; alinhar?: "inicio" | "centro" }) {
+  return (
+    <Dica texto={texto} lado="baixo" alinhar={alinhar} className="align-middle">
+      <button type="button" aria-label={texto} className="inline-flex h-6 w-6 items-center justify-center rounded-full text-ink-faint hover:bg-purple/10 hover:text-purple">
+        <CircleHelp size={15} aria-hidden="true" />
+      </button>
+    </Dica>
+  );
+}
+
+function Erros({ lista }: { lista: string[] }) {
+  if (lista.length === 0) return null;
+  return (
+    <ul role="alert" className="mb-3 flex flex-col gap-1 rounded-[12px] border border-coral/40 bg-coral/10 px-3 py-2.5 text-[12.5px] font-semibold text-coral">
+      {lista.map((e) => <li key={e}>{e}</li>)}
+    </ul>
+  );
+}
+
 /** Espaço vazio: clique ou arraste. */
-function Vazio({ rotulo, tipo, enviando, aoEscolher, varios = false }: { rotulo: string; tipo: TipoMidia; enviando: boolean; aoEscolher: (f: File[]) => void; varios?: boolean }) {
+function Vazio({ rotulo, tipo, enviando, aoEscolher, varios = false, dica, alinhar = "centro" }: { rotulo: string; tipo: TipoMidia; enviando: boolean; aoEscolher: (f: File[]) => void; varios?: boolean; dica: string; alinhar?: "inicio" | "centro" | "fim" }) {
   const input = useRef<HTMLInputElement>(null);
   const [sobre, setSobre] = useState(false);
   return (
     <>
+      <Dica texto={dica} alinhar={alinhar} className="w-full">
       <button
         type="button"
         disabled={enviando}
@@ -96,6 +135,7 @@ function Vazio({ rotulo, tipo, enviando, aoEscolher, varios = false }: { rotulo:
           </>
         )}
       </button>
+      </Dica>
       <input
         ref={input}
         type="file"
@@ -133,7 +173,7 @@ function Chave({ ligada, rotulo, aoMudar }: { ligada: boolean; rotulo: string; a
 export default function PainelMidias({ tenantId, itens, arquivos, itemInicial, regrasIniciais }: { tenantId: string; itens: Item[]; arquivos: Arquivo[]; itemInicial: string | null; regrasIniciais: Regras }) {
   const router = useRouter();
   const [enviando, setEnviando] = useState<string | null>(null);
-  const [erros, setErros] = useState<string[]>([]);
+  const [erros, setErros] = useState<{ area: Area; lista: string[] }>({ area: "geral", lista: [] });
   const [confirmar, setConfirmar] = useState<string | null>(null);
   const [busca, setBusca] = useState("");
   const [mostrar, setMostrar] = useState(11);
@@ -149,12 +189,16 @@ export default function PainelMidias({ tenantId, itens, arquivos, itemInicial, r
   const usado = arquivos.reduce((s, a) => s + a.tamanho, 0) / MB;
   const nomeDe = (id: string | null) => (id ? (itens.find((i) => i.id === id)?.nome ?? "Item arquivado") : "Empresa");
 
+  const erroEm = (area: Area, lista: string[]) => setErros({ area, lista });
+  const errosDe = (area: Area) => (erros.area === area ? erros.lista : []);
+
   async function enviar(chave: string, itemId: string | null, tipo: TipoMidia, lista: File[], vagas: number) {
     if (enviando) return;
+    const area: Area = tipo === "video" ? "videos" : itemId ? "produtos" : "empresa";
     setEnviando(chave);
-    setErros([]);
+    erroEm(area, []);
     const livresNoTotal = LIMITES.total[tipo] - (tipo === "foto" ? fotos.length : videos.length);
-    setErros(await enviarArquivos(tenantId, itemId, tipo, lista, Math.min(vagas, livresNoTotal)));
+    erroEm(area, await enviarArquivos(tenantId, itemId, tipo, lista, vagas, livresNoTotal));
     setEnviando(null);
     router.refresh();
   }
@@ -164,7 +208,7 @@ export default function PainelMidias({ tenantId, itens, arquivos, itemInicial, r
     const sb = createClient();
     const arquivo = await sb.storage.from(BUCKET_MIDIAS).remove([a.path]);
     const linha = arquivo.error ? arquivo : await sb.from("midias").delete().eq("id", a.id);
-    if (linha.error) setErros(["Não consegui apagar agora. Tente de novo."]);
+    if (linha.error) erroEm("geral", ["Não consegui apagar agora. Tente de novo."]);
     router.refresh();
   }
 
@@ -172,7 +216,7 @@ export default function PainelMidias({ tenantId, itens, arquivos, itemInicial, r
     const texto = legenda.trim();
     if (texto === a.legenda) return;
     const r = await createClient().from("midias").update({ legenda: texto || null }).eq("id", a.id);
-    if (r.error) setErros(["Não consegui salvar a legenda. Tente de novo."]);
+    if (r.error) erroEm("geral", ["Não consegui salvar a legenda. Tente de novo."]);
     else router.refresh();
   }
 
@@ -216,15 +260,15 @@ export default function PainelMidias({ tenantId, itens, arquivos, itemInicial, r
   }
 
   const norm = (t: string) => t.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
-  const fotoDo = (id: string) => fotos.find((a) => a.itemId === id);
-  const ordem = (i: Item) => (i.id === itemInicial ? 0 : fotoDo(i.id) ? 1 : 2);
+  const fotosDo = (id: string) => fotos.filter((a) => a.itemId === id);
+  const ordem = (i: Item) => (i.id === itemInicial ? 0 : fotosDo(i.id).length > 0 ? 1 : 2);
   const filtrados = itens.filter((i) => norm(`${i.nome} ${i.categoria ?? ""}`).includes(norm(busca))).sort((a, b) => ordem(a) - ordem(b));
   // Produtos que ainda podem receber vídeo.
   const opcoesVideo = itens.filter((i) => !videos.some((v) => v.itemId === i.id));
   const destinoVideo = opcoesVideo.some((i) => i.id === sobreVideo) ? sobreVideo : "";
 
   // Prévia: usa um produto que já tem foto (ou o primeiro) e os arquivos de verdade quando existem.
-  const exemplo = itens.find((i) => fotoDo(i.id)) ?? itens[0];
+  const exemplo = itens.find((i) => fotosDo(i.id).length > 0) ?? itens[0];
   const nomeEx = exemplo?.nome ?? "Produto exemplo";
   const precoEx = exemplo && exemplo.preco > 0 ? dinheiro.format(exemplo.preco) : "";
   const conversa: Record<Situacao, [string, string]> = {
@@ -244,71 +288,124 @@ export default function PainelMidias({ tenantId, itens, arquivos, itemInicial, r
       <div className="flex min-w-0 flex-col gap-4">
         <section className="card px-4 py-4">
           <Medidor rotulo="Seu espaço" usado={usado} limite={MAX_TOTAL_MB} texto={`${decimal(usado)} de ${MAX_TOTAL_MB} MB`} />
-          <div className="mt-3 grid gap-3 sm:grid-cols-2">
-            <Medidor rotulo="Fotos" usado={fotos.length} limite={LIMITES.total.foto} texto={`${fotos.length} de ${LIMITES.total.foto}`} />
+          <div className="mt-3 grid gap-3 sm:grid-cols-3">
+            <Medidor rotulo="Fotos no total" usado={fotos.length} limite={LIMITES.total.foto} texto={`${fotos.length} de ${LIMITES.total.foto}`} />
+            <Medidor rotulo="Fotos da empresa" usado={daEmpresa.length} limite={LIMITES.empresa.foto} texto={`${daEmpresa.length} de ${LIMITES.empresa.foto}`} />
             <Medidor rotulo="Vídeos" usado={videos.length} limite={LIMITES.total.video} texto={`${videos.length} de ${LIMITES.total.video}`} />
           </div>
         </section>
 
-        {erros.length > 0 && (
-          <ul role="alert" className="card flex flex-col gap-1 px-4 py-3 text-[12.5px] font-semibold text-coral">
-            {erros.map((e) => <li key={e}>{e}</li>)}
-          </ul>
-        )}
+        <Erros lista={errosDe("geral")} />
 
-        <section className="card px-4 py-4">
-          <h2 className="text-[14.5px] font-extrabold">Sua empresa</h2>
-          <p className="mb-3 text-[12px] text-ink-soft">Até {LIMITES.empresa.foto} fotos: fachada, produção, equipe.</p>
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(128px,1fr))] gap-3">
-            {daEmpresa.map((a) => cartao(a, a.legenda || "Empresa", true))}
-            {daEmpresa.length < LIMITES.empresa.foto && (
-              <Vazio rotulo="Foto da empresa" tipo="foto" varios enviando={enviando === "empresa"} aoEscolher={(f) => void enviar("empresa", null, "foto", f, LIMITES.empresa.foto - daEmpresa.length)} />
-            )}
+        <nav aria-label="Onde colocar cada foto" className="card px-4 py-4">
+          <h2 className="mb-2.5 text-[14.5px] font-extrabold">Onde colocar cada foto?</h2>
+          <div className="grid gap-2.5 sm:grid-cols-2">
+            {[
+              { href: "#produtos", icone: Package, titulo: "É foto de um produto ou serviço", destino: "Produtos e serviços", texto: "O robô manda quando o cliente pergunta sobre aquele item." },
+              { href: "#empresa", icone: Building2, titulo: "É foto do seu negócio", destino: "Sua empresa", texto: "Fachada, equipe, produção. Para quem quer conhecer vocês." },
+            ].map((o) => (
+              <a key={o.href} href={o.href} className="card-lift flex gap-3 rounded-[12px] border border-border p-3 hover:border-purple">
+                <o.icone size={22} aria-hidden="true" className="mt-0.5 shrink-0 text-purple" />
+                <span className="text-[12.5px] text-ink-soft">
+                  <span className="block text-[13.5px] font-bold text-ink">{o.titulo}</span>
+                  Vai em <strong className="text-purple">{o.destino}</strong>. {o.texto}
+                </span>
+              </a>
+            ))}
           </div>
-        </section>
+        </nav>
 
-        <section className="card px-4 py-4">
+        <section id="produtos" className="card scroll-mt-4 px-4 py-4">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="text-[14.5px] font-extrabold">Produtos e serviços</h2>
-              <p className="text-[12px] text-ink-soft">1 foto cada. Clique no espaço ou arraste a foto.</p>
+              <h2 className="text-[14.5px] font-extrabold">
+                Produtos e serviços <Ajuda alinhar="centro" texto="A foto fica presa ao item. Assim o robô manda a foto certa, com o nome dele." />
+              </h2>
+              <p className="text-[12px] text-ink-soft">Até {LIMITES.item.foto} fotos em cada item. Clique no espaço ou arraste a foto.</p>
             </div>
             {itens.length > 0 && <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar pelo nome…" aria-label="Buscar item" className="input !w-full sm:!w-[230px]" />}
           </div>
+          <Erros lista={errosDe("produtos")} />
           {itens.length === 0 ? (
-            <p className="rounded-[12px] bg-surface-soft px-4 py-5 text-center text-[13px] text-ink-soft">
-              Cadastre os produtos no <Link href="/catalogo" className="font-bold text-purple underline-offset-2 hover:underline">Catálogo</Link> para colocar fotos em cada um.
-            </p>
+            <div className="rounded-[12px] border border-dashed border-purple/50 bg-purple/5 px-4 py-5 text-center">
+              <p className="text-[13.5px] font-bold">Primeiro cadastre o produto, depois coloque a foto nele.</p>
+              <ol className="mx-auto mb-3 mt-1.5 w-fit text-left text-[12.5px] text-ink-soft">
+                <li>1. Cadastre o produto no Catálogo.</li>
+                <li>2. Volte para esta tela.</li>
+                <li>3. Coloque a foto no espaço dele.</li>
+              </ol>
+              <Link href="/catalogo" className="btn btn-primary btn-sm inline-flex">Cadastrar produto</Link>
+            </div>
           ) : filtrados.length === 0 ? (
             <p className="rounded-[12px] bg-surface-soft px-4 py-5 text-center text-[13px] text-ink-faint">Nenhum item com esse nome.</p>
           ) : (
-            <div className="grid grid-cols-[repeat(auto-fill,minmax(128px,1fr))] gap-3">
+            <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,330px),1fr))] gap-3">
               {filtrados.slice(0, mostrar).map((i) => {
-                const foto = fotoDo(i.id);
-                return foto ? (
-                  cartao(foto, i.nome, false)
-                ) : (
-                  <div key={i.id} className={`min-w-0 ${i.id === itemInicial ? "rounded-[12px] ring-2 ring-purple/50" : ""}`}>
-                    <Vazio rotulo="Foto" tipo="foto" enviando={enviando === i.id} aoEscolher={(f) => void enviar(i.id, i.id, "foto", f, 1)} />
-                    <p className="mt-1 truncate text-[12px] font-bold" title={i.nome}>{i.nome}</p>
-                  </div>
+                const suas = fotosDo(i.id);
+                const vagas = LIMITES.item.foto - suas.length;
+                return (
+                  <li key={i.id} className={`min-w-0 rounded-[12px] border border-border p-2.5 ${i.id === itemInicial ? "ring-2 ring-purple/50" : ""}`}>
+                    <p className="mb-2 flex items-baseline justify-between gap-2 text-[12.5px]">
+                      <span className="truncate font-bold" title={i.nome}>{i.nome}</span>
+                      <span className="shrink-0 tabular-nums text-ink-faint">{suas.length} de {LIMITES.item.foto}</span>
+                    </p>
+                    <div className="grid grid-cols-3 gap-2">
+                      {suas.map((a, n) => cartao(a, `Foto ${n + 1}`, false))}
+                      {vagas > 0 && (
+                        <div className="min-w-0">
+                          <Vazio rotulo="Foto" tipo="foto" varios alinhar={suas.length === 0 ? "inicio" : suas.length === 1 ? "centro" : "fim"} dica={`Colocar foto de ${i.nome}`} enviando={enviando === i.id} aoEscolher={(f) => void enviar(i.id, i.id, "foto", f, vagas)} />
+                        </div>
+                      )}
+                    </div>
+                  </li>
                 );
               })}
-            </div>
+            </ul>
           )}
           {filtrados.length > mostrar && (
-            <button type="button" onClick={() => setMostrar((n) => n + 24)} className="btn btn-secondary btn-sm mx-auto mt-3 flex">Mostrar mais ({filtrados.length - mostrar})</button>
+            <button type="button" onClick={() => setMostrar((n) => n + 20)} className="btn btn-secondary btn-sm mx-auto mt-3 flex">Mostrar mais ({filtrados.length - mostrar})</button>
+          )}
+          {itens.length > 0 && (
+            <p className="mt-3 text-[12px] text-ink-soft">
+              Não achou o produto? <Link href="/catalogo" className="font-bold text-purple underline-offset-2 hover:underline">Cadastre no Catálogo</Link>.
+            </p>
+          )}
+        </section>
+
+        <section id="empresa" className="card scroll-mt-4 px-4 py-4">
+          <h2 className="text-[14.5px] font-extrabold">
+            Sua empresa <Ajuda texto="Fotos para apresentar o negócio. Aqui o robô não escolhe um produto específico." />
+          </h2>
+          <p className="mb-3 text-[12px] text-ink-soft">
+            Até {LIMITES.empresa.foto} fotos de fachada, equipe e produção. <strong className="text-ink">Foto de produto não vai aqui:</strong>{" "}
+            <a href="#produtos" className="font-bold text-purple underline-offset-2 hover:underline">coloque no produto</a>.
+          </p>
+          <Erros lista={errosDe("empresa")} />
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(128px,1fr))] gap-3">
+            {daEmpresa.map((a) => cartao(a, a.legenda || "Empresa", true))}
+            {daEmpresa.length < LIMITES.empresa.foto && (
+              <Vazio rotulo="Foto da empresa" tipo="foto" varios dica="Fachada, equipe ou produção. Produto não vai aqui." enviando={enviando === "empresa"} aoEscolher={(f) => void enviar("empresa", null, "foto", f, LIMITES.empresa.foto - daEmpresa.length)} />
+            )}
+          </div>
+          {daEmpresa.length >= LIMITES.empresa.foto && (
+            <p role="status" className="mt-3 rounded-[12px] bg-surface-soft px-3 py-2.5 text-[12.5px] font-semibold">
+              Esta área está completa ({LIMITES.empresa.foto} de {LIMITES.empresa.foto}). Para trocar, apague uma foto. Se for foto de produto,{" "}
+              <a href="#produtos" className="font-bold text-purple underline-offset-2 hover:underline">coloque no produto</a>.
+            </p>
           )}
         </section>
 
         <section className="card px-4 py-4">
-          <h2 className="text-[14.5px] font-extrabold">Vídeos</h2>
+          <h2 className="text-[14.5px] font-extrabold">
+            Vídeos <Ajuda texto="Antes de enviar, escolha abaixo do espaço se o vídeo é da empresa ou de um produto." />
+          </h2>
           <p className="mb-3 text-[12px] text-ink-soft">Até {LIMITES.total.video}, em MP4 com no máximo {MAX_VIDEO_MB} MB. Podem ser da empresa ou de um produto.</p>
+          <Erros lista={errosDe("videos")} />
           <div className="grid grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-3">
             {videos.map((a) => cartao(a, nomeDe(a.itemId), !a.itemId))}
             {videos.length < LIMITES.total.video && (
               <div className="min-w-0">
-                <Vazio rotulo="Vídeo" tipo="video" enviando={enviando === "video"} aoEscolher={(f) => void enviar("video", destinoVideo || null, "video", f, 1)} />
+                <Vazio rotulo="Vídeo" dica="MP4 de até 16 MB" tipo="video" enviando={enviando === "video"} aoEscolher={(f) => void enviar("video", destinoVideo || null, "video", f, 1)} />
                 <select value={destinoVideo} onChange={(e) => setSobreVideo(e.target.value)} aria-label="Sobre o que é o vídeo" className="select mt-1 !h-8 w-full !text-[12px]">
                   <option value="">Sobre a empresa</option>
                   {opcoesVideo.map((i) => <option key={i.id} value={i.id}>{i.nome}</option>)}

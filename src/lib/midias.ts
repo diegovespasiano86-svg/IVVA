@@ -11,7 +11,7 @@ export const LIMITES = {
   /** apresentação da empresa */
   empresa: { foto: 6, video: 3 },
   /** cada produto ou serviço */
-  item: { foto: 1, video: 1 },
+  item: { foto: 3, video: 1 },
 } as const;
 /** Máximo de arquivos que o robô manda numa mesma resposta. */
 export const MAX_ENVIO_POR_RESPOSTA = 2;
