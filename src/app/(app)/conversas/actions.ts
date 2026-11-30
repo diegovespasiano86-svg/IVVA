@@ -221,10 +221,39 @@ export async function restaurarBot(formData: FormData) {
   if (!conversationId) return;
 
   const supabase = await createClient();
-  await supabase
+  const { data: conversa } = await supabase
     .from("conversations")
     .update({ status: "bot", handoff_motivo: null, handoff_em: null })
-    .eq("id", conversationId);
+    .eq("id", conversationId)
+    .neq("status", "encerrada")
+    .select("contact_id")
+    .maybeSingle();
+  // Passar ao robô também tira "só humano", silêncio e estrela do cliente; senão o robô seguiria mudo.
+  if (conversa) {
+    await supabase
+      .from("contacts")
+      .update({ robo_modo: "atende", robo_silenciado_ate: null, favorito: false })
+      .eq("id", conversa.contact_id)
+      .or("robo_modo.neq.atende,robo_silenciado_ate.not.is.null,favorito.is.true");
+  }
+
+  revalidatePath("/conversas");
+  revalidatePath(`/conversas/${conversationId}`);
+  revalidatePath("/sac");
+}
+
+// A pessoa assume a conversa pela chave "Você | Robô".
+export async function assumirConversa(formData: FormData) {
+  const conversationId = String(formData.get("conversation_id") ?? "");
+  if (!conversationId) return;
+
+  const supabase = await createClient();
+  const agora = new Date().toISOString();
+  await supabase
+    .from("conversations")
+    .update({ status: "humano", handoff_motivo: "Assumida pelo atendente", handoff_em: agora, humano_ultima_em: agora })
+    .eq("id", conversationId)
+    .eq("status", "bot");
 
   revalidatePath("/conversas");
   revalidatePath(`/conversas/${conversationId}`);

@@ -101,8 +101,6 @@ export async function atualizarBotSettings(
     pos_venda_ativo: formData.get("pos_venda_ativo") === "on",
     pos_venda_delay: posVendaDelay,
     pos_venda_mensagem: String(formData.get("pos_venda_mensagem") ?? "").trim() || null,
-    pedir_instagram_primeiro_contato: formData.get("pedir_instagram_primeiro_contato") === "on",
-    pedir_email_primeiro_contato: formData.get("pedir_email_primeiro_contato") === "on",
     reengajamento_ativo: reengajamentoLiberado && formData.get("reengajamento_ativo") === "on",
     reengajamento_dias_inatividade: Number(formData.get("reengajamento_dias_inatividade") ?? 60) || 60,
     link_avaliacao_google: String(formData.get("link_avaliacao_google") ?? "").trim() || null,
@@ -116,7 +114,6 @@ export async function atualizarBotSettings(
     recuperar_conversa_ativo: formData.get("recuperar_conversa_ativo") === "on",
     recuperar_conversa_primeiro_toque_min:
       Number(formData.get("recuperar_conversa_primeiro_toque_min") ?? 45) || 45,
-    usa_empresa: formData.get("usa_empresa") === "on",
     indicacao_recompensa_ativo: formData.get("indicacao_recompensa_ativo") === "on",
     indicacao_recompensa_texto:
       String(formData.get("indicacao_recompensa_texto") ?? "").trim() || null,

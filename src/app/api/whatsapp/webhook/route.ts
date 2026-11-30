@@ -538,6 +538,7 @@ type ResultadoInbound = {
   tenant_id: string;
   tenant_nome: string;
   identidade_assistente: ContextoConversa["identidadeAssistente"];
+  contact_email?: string | null;
   horario_abertura: string | null;
   horario_fechamento: string | null;
   conversation_id: string;
@@ -920,7 +921,11 @@ async function processarMensagem(params: {
 
   // Conversa já está com um humano — a IA não responde, o dono/equipe
   // responde manualmente pelo /conversas.
-  if (resultado.conversation_status !== "bot") return;
+  // Exceção: a regra do dono devolve ao robô depois de um tempo sem resposta da equipe.
+  if (resultado.conversation_status !== "bot") {
+    const { data: voltou } = await supabase.rpc("robo_regra_retorno", { p_secret: internalSecret, p_conversation_id: resultado.conversation_id });
+    if (voltou !== true) return;
+  }
 
   const creds = { phoneNumberId: resultado.whatsapp_phone_number_id, token: resultado.whatsapp_access_token };
 
@@ -1006,6 +1011,8 @@ async function processarMensagem(params: {
   const { data: horarioTexto } = await supabase.rpc("ia_horario_texto", { p_secret: internalSecret, p_tenant_id: resultado.tenant_id });
   const { data: usaEmpresa } = await supabase.rpc("ia_usa_empresa", { p_secret: internalSecret, p_tenant_id: resultado.tenant_id });
 
+  const { data: cadastro } = await supabase.rpc("ia_regras_cadastro", { p_secret: internalSecret, p_tenant_id: resultado.tenant_id, p_contact_id: resultado.contact_id });
+
   const ctx: ContextoConversa = {
     tenantId: resultado.tenant_id,
     tenantNome: resultado.tenant_nome,
@@ -1016,6 +1023,10 @@ async function processarMensagem(params: {
     contactIsNovo: resultado.contact_is_novo,
     contactComoConheceu: resultado.contact_como_conheceu ?? null,
     usaEmpresa: usaEmpresa === true,
+    coletarNome: cadastro?.nome ?? true,
+    coletarOrigem: cadastro?.origem ?? true,
+    pedirEmail: Boolean(cadastro?.email) && !resultado.contact_email,
+    pedirInstagram: Boolean(cadastro?.instagram) && !cadastro?.tem_instagram,
     historico: resultado.historico,
     profissionais: resultado.profissionais ?? [],
     horarioAbertura: resultado.horario_abertura,

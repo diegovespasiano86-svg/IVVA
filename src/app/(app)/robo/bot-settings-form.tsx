@@ -8,8 +8,6 @@ type BotSettings = {
   pos_venda_ativo: boolean;
   pos_venda_delay: string;
   pos_venda_mensagem: string | null;
-  pedir_instagram_primeiro_contato: boolean;
-  pedir_email_primeiro_contato: boolean;
   reengajamento_ativo: boolean;
   reengajamento_dias_inatividade: number;
   link_avaliacao_google: string | null;
@@ -29,7 +27,6 @@ type BotSettings = {
   responder_audio_ativo: boolean;
   audio_minimo?: number;
   audio_contagem?: string;
-  usa_empresa?: boolean;
 } | null;
 
 export default function BotSettingsForm({
@@ -132,20 +129,6 @@ export default function BotSettingsForm({
           </div>
           </FeatureLock>
 
-          <div className="border-t border-teal/20 pt-4">
-            <label className="mb-2 flex items-center gap-2 text-[12.5px] font-semibold">
-              <input className="toggle"
-                type="checkbox"
-                name="usa_empresa"
-                defaultChecked={s?.usa_empresa ?? false}
-              />
-              Atendo empresas (B2B)
-            </label>
-            <p className="text-[11.5px] text-ink-faint">
-              Ligue se parte dos seus clientes são empresas. O robô passa a perguntar a empresa da pessoa, e o CRM mostra o campo
-              Empresa em itálico abaixo do nome. Se você atende só pessoas físicas, deixe desligado: nada disso aparece.
-            </p>
-          </div>
 
           <div className="border-t border-teal/20 pt-4">
             <label className="mb-2 flex items-center gap-2 text-[12.5px] font-semibold">
@@ -287,25 +270,11 @@ export default function BotSettingsForm({
       </section>
 
       <section className="border-t border-border pt-4">
-        <p className="mb-2.5 text-[13px] font-bold">Primeiro contato</p>
-        <div className="flex flex-col gap-2">
-          <label className="flex items-center gap-2 text-[12.5px] font-semibold">
-            <input className="toggle"
-              type="checkbox"
-              name="pedir_email_primeiro_contato"
-              defaultChecked={s?.pedir_email_primeiro_contato ?? true}
-            />
-            Perguntar e-mail
-          </label>
-          <label className="flex items-center gap-2 text-[12.5px] font-semibold">
-            <input className="toggle"
-              type="checkbox"
-              name="pedir_instagram_primeiro_contato"
-              defaultChecked={s?.pedir_instagram_primeiro_contato ?? true}
-            />
-            Perguntar Instagram
-          </label>
-        </div>
+        <p className="mb-1 text-[13px] font-bold">Dados do cliente</p>
+        <p className="text-[12.5px] text-ink-soft">
+          O que o robô pergunta (nome, empresa, e-mail, Instagram) agora fica em{" "}
+          <a href="/robo/regras" className="font-semibold text-purple">Regras do robô</a>.
+        </p>
       </section>
 
       <section className="border-t border-border pt-4">

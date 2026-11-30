@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import Chat, { type Mensagem } from "../chat";
 import type { Anexo } from "@/lib/anexos";
+import { fraseRetorno } from "@/lib/regra-retorno";
+import { estadoRobo } from "@/lib/robo-atendimento";
 import { encerrarConversa } from "../../actions";
 import { atribuirConversa } from "../../../clientes/segmentacao-actions";
 import AtendimentoRobo from "../../../clientes/atendimento-robo";
@@ -27,7 +29,7 @@ export default async function ConversaDetalhePage({
 
   const { data: conversa } = await supabase
     .from("conversations")
-    .select("id, tenant_id, status, created_at, handoff_motivo, assigned_user_id, contact_id, contacts(nome, telefone, robo_modo, robo_silenciado_ate)")
+    .select("id, tenant_id, status, created_at, handoff_motivo, assigned_user_id, contact_id, contacts(nome, telefone, robo_modo, robo_silenciado_ate, favorito)")
     .eq("id", id)
     .maybeSingle();
 
@@ -63,8 +65,10 @@ export default async function ConversaDetalhePage({
     telefone: string;
     robo_modo: string | null;
     robo_silenciado_ate: string | null;
+    favorito: boolean | null;
   } | null;
 
+  const { data: regra } = await supabase.rpc("robo_regra_retorno_ver");
   const agora = new Date();
   const hoje = dataBr(agora);
   const ontem = dataBr(new Date(agora.getTime() - 86400000));
@@ -173,6 +177,8 @@ export default async function ConversaDetalhePage({
       rascunho={rascunho ? { id: rascunho.id, texto: rascunho.conteudo, fontes: Array.isArray(rascunho.fontes) ? (rascunho.fontes as string[]) : [] } : null}
       janelaFechada={janelaFechada}
       negocioId={conversa.tenant_id}
+      regraRetorno={fraseRetorno(regra?.modo, regra?.minutos ?? 30)}
+      soHumano={Boolean(contato?.favorito) || estadoRobo(contato?.robo_modo, contato?.robo_silenciado_ate).tipo !== "atende"}
       painel={painel}
     />
   );

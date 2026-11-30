@@ -60,6 +60,11 @@ export type ContextoConversa = {
   contactComoConheceu?: string | null;
   /** O negócio atende empresas (B2B): então vale perguntar e registrar a empresa da pessoa. */
   usaEmpresa?: boolean;
+  /** O que o dono escolheu perguntar (aba Regras do robô). Nome e origem valem se não informado. */
+  coletarNome?: boolean;
+  coletarOrigem?: boolean;
+  pedirEmail?: boolean;
+  pedirInstagram?: boolean;
   historico: HistoricoItem[];
   profissionais: Profissional[];
   horarioAbertura: string | null;
@@ -131,19 +136,25 @@ function montarSystemPrompt(ctx: ContextoConversa) {
       ? `Esta é a sua PRIMEIRA resposta nesta conversa. Ela precisa, com palavras suas e naturais: (1) cumprimentar com gentileza, de acordo com o horário; (2) se apresentar pelo seu nome, ${nomeAssistente}, dizendo que é de ${ctx.tenantNome}; ` +
         (primeiroNome
           ? `(3) chamar a pessoa pelo primeiro nome, ${primeiroNome} (é o nome do perfil dela no WhatsApp — se soar como apelido ou nome de empresa, confirme com leveza como ela prefere ser chamada); `
-          : `(3) perguntar o nome da pessoa, porque você ainda não sabe; `) +
+          : ctx.coletarNome === false ? "" : `(3) perguntar o nome da pessoa, porque você ainda não sabe; `) +
         `(4) responder ou encaminhar o que ela pediu. Tudo isso numa mensagem curta, sem parecer roteiro.`
       : `Você já se apresentou nesta conversa: não se apresente de novo.`,
     primeiroNome
       ? `Trate a pessoa pelo primeiro nome (${primeiroNome}) ao longo da conversa, com naturalidade, sem repetir em toda frase.`
       : `Assim que a pessoa disser o nome, passe a chamá-la por ele e registre com atualizar_contato.`,
     `Sempre que confirmar ou descobrir o nome, o e-mail, se é a primeira vez ou como conheceu ${ctx.tenantNome}, chame atualizar_contato na hora. Esses dados vão para o cadastro do cliente e para o funil de vendas.`,
-    !nomeConhecido || faltaSobrenome
+    ctx.coletarNome !== false && (!nomeConhecido || faltaSobrenome)
       ? `CADASTRO: ${nomeConhecido ? `você só tem o primeiro nome (${primeiroNome})` : "você ainda não sabe o nome"}. Peça o NOME E SOBRENOME para deixar o cadastro completo, de forma leve e uma única vez (ex.: "Pra deixar seu cadastro certinho, qual é o seu nome e sobrenome?"). Se a pessoa não quiser dizer, siga a conversa sem insistir. Quando responder, chame atualizar_contato com o nome completo.`
       : "",
-    ctx.contactComoConheceu?.trim()
+    ctx.coletarOrigem === false || ctx.contactComoConheceu?.trim()
       ? ""
       : `ORIGEM: você ainda não sabe como a pessoa chegou até ${ctx.tenantNome}. Depois de resolver o primeiro pedido dela (nunca antes, e sem parecer formulário), pergunte uma única vez como ficou sabendo, por exemplo: "E me conta, como você conheceu a gente? Foi indicação, Instagram, site...?". Se for indicação, pergunte quem indicou. Registre com atualizar_contato (como_conheceu e, se houver, indicado_por).`,
+    ctx.pedirEmail
+      ? `E-MAIL: pergunte o e-mail uma única vez, em um momento natural e depois de ajudar no primeiro pedido. Não insista. Registre com atualizar_contato (campo email).`
+      : "",
+    ctx.pedirInstagram
+      ? `INSTAGRAM: pergunte o Instagram uma única vez, em um momento natural e depois de ajudar no primeiro pedido. Não insista. Registre com atualizar_contato (campo instagram).`
+      : "",
     ctx.usaEmpresa
       ? `EMPRESA: este negócio também atende empresas. Quando a conversa indicar que a pessoa fala por uma empresa (ou você perceber que pode ser o caso), pergunte uma única vez o nome da empresa, de forma natural, e registre com atualizar_contato (campo empresa). Se for cliente pessoa física, não pergunte.`
       : "",
@@ -155,8 +166,8 @@ function montarSystemPrompt(ctx: ContextoConversa) {
   const linhasQualificacao = ctx.contactIsNovo
     ? `Esse é o primeiro contato de ${ctx.contactNome || "essa pessoa"} com ${ctx.tenantNome}. ` +
       `Em algum momento natural da conversa — sem parecer formulário, sem despejar tudo de uma vez — ` +
-      `descubra: o nome da pessoa (se ainda não souber), se ela já é cliente antes ou é a primeira vez, ` +
-      `e como ela chegou até vocês (indicação, Instagram, passou na rua, etc.). ` +
+      `descubra: ${ctx.coletarNome === false ? "" : "o nome da pessoa (se ainda não souber), "}se ela já é cliente antes ou é a primeira vez` +
+      `${ctx.coletarOrigem === false ? "" : ", e como ela chegou até vocês (indicação, Instagram, passou na rua, etc.)"}. ` +
       `Assim que souber algo disso, chame a ferramenta atualizar_contato pra registrar — não é pra perguntar tudo de uma vez.`
     : `Essa pessoa já teve contato antes. Use o histórico abaixo pra continuar a conversa com naturalidade, sem se reapresentar como se fosse a primeira vez.`;
 
@@ -247,6 +258,7 @@ const TOOLS = [
       properties: {
         nome: { type: "string", description: "Nome da pessoa, se ficou sabendo" },
         email: { type: "string", description: "E-mail, se a pessoa passou" },
+        instagram: { type: "string", description: "Instagram da pessoa, se ela informou" },
         tipo_relacionamento: {
           type: "string",
           enum: ["primeiro_contato", "sem_contato", "cliente"],
@@ -516,6 +528,9 @@ async function executarFerramenta(
       p_como_conheceu: input.como_conheceu ?? null,
       p_indicado_por: input.indicado_por ?? null,
     });
+    if (typeof input.instagram === "string" && input.instagram.trim()) {
+      await supabase.rpc("ia_definir_instagram", { p_secret: secret, p_contact_id: ctx.contactId, p_tenant_id: ctx.tenantId, p_instagram: input.instagram });
+    }
     if (ctx.usaEmpresa && typeof input.empresa === "string" && input.empresa.trim()) {
       await supabase.rpc("ia_definir_empresa", {
         p_secret: secret,

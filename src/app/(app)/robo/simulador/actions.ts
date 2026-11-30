@@ -62,7 +62,7 @@ export async function simularResposta(historico: MensagemSimulada[]): Promise<Re
 
   const [{ data: profissionais }, { data: cfg }] = await Promise.all([
     supabase.from("professionals").select("id, nome"),
-    supabase.from("bot_settings").select("indicacao_recompensa_ativo, indicacao_recompensa_texto, usa_empresa").maybeSingle(),
+    supabase.from("bot_settings").select("indicacao_recompensa_ativo, indicacao_recompensa_texto, usa_empresa, coletar_nome, coletar_origem, pedir_email_primeiro_contato, pedir_instagram_primeiro_contato").maybeSingle(),
   ]);
 
   const secret = process.env.WHATSAPP_WEBHOOK_INTERNAL_SECRET;
@@ -87,6 +87,10 @@ export async function simularResposta(historico: MensagemSimulada[]): Promise<Re
     horarioFechamento: tenant.horario_fechamento,
     horarioTexto: typeof horarioTexto === "string" ? horarioTexto : null,
     usaEmpresa: cfg?.usa_empresa ?? false,
+    coletarNome: cfg?.coletar_nome ?? true,
+    coletarOrigem: cfg?.coletar_origem ?? true,
+    pedirEmail: cfg?.pedir_email_primeiro_contato ?? false,
+    pedirInstagram: cfg?.pedir_instagram_primeiro_contato ?? false,
     indicacaoRecompensaAtiva: cfg?.indicacao_recompensa_ativo ?? false,
     indicacaoRecompensaTexto: cfg?.indicacao_recompensa_texto ?? null,
     simulacao: true,

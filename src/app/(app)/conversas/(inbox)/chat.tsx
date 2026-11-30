@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
 import { ArrowLeft, Bot, Check, CheckCircle2, ChevronDown, ChevronUp, Clock3, Copy, Download, EllipsisVertical, FileText, Image as ImageIcon, Info, Mic, Pin, Search, Smile, Video, X } from "lucide-react";
 import { encerrarConversa, enviarAnexo, responderConversa, restaurarBot } from "../actions";
+import ChaveAtendimento from "./chave-atendimento";
 import { BUCKET_ANEXOS, ROTULO_ANEXO, tamanhoLegivel, type TipoAnexo } from "@/lib/anexos";
 import { createClient } from "@/lib/supabase/client";
 import { AVISO_LGPD, NOME_RECEBIDO, lerRecebida, type TipoRecebido } from "@/lib/midia-recebida";
@@ -72,6 +73,8 @@ export default function Chat({
   rascunho,
   janelaFechada,
   negocioId,
+  regraRetorno,
+  soHumano,
   painel,
 }: {
   id: string;
@@ -82,6 +85,8 @@ export default function Chat({
   rascunho: { id: string; texto: string; fontes: string[] } | null;
   janelaFechada: boolean;
   negocioId: string;
+  regraRetorno: string;
+  soHumano: boolean;
   /** conteúdo de "Dados do contato" */
   painel: React.ReactNode;
 }) {
@@ -274,15 +279,7 @@ export default function Chat({
               <span className="block truncate text-[13px] leading-[18px] text-[var(--wa-fraco)]">{subtitulo}</span>
             </span>
           </button>
-          {status === "humano" && (
-            <form action={restaurarBot}>
-              <input type="hidden" name="conversation_id" value={id} />
-              <button type="submit" className="wa-chip !text-[13px] font-semibold !text-[var(--wa-acao)]" title="Devolve a conversa ao robô">
-                <Bot size={15} className="mr-1 inline" />
-                Devolver<span className="hidden sm:inline"> ao robô</span>
-              </button>
-            </form>
-          )}
+          {status !== "encerrada" && <ChaveAtendimento id={id} status={status} soHumano={soHumano} />}
           <button type="button" className="wa-icone" aria-label="Pesquisar na conversa" title="Pesquisar na conversa" aria-expanded={buscando} onClick={() => (buscando ? fecharBusca() : setBuscando(true))}>
             <Search size={20} />
           </button>
@@ -300,6 +297,13 @@ export default function Chat({
             </Link>
           </Menu>
         </header>
+
+        {status === "humano" && (
+          <p className="wa-topo !min-h-0 shrink-0 border-b border-[var(--wa-linha)] px-4 py-1.5 text-center text-[12.5px] text-[var(--wa-fraco)]">
+            Você está atendendo. {soHumano ? "Este cliente está marcado como só seu." : regraRetorno}{" "}
+            <Link href="/robo/regras" className="font-semibold text-[var(--wa-acao)]">Mudar regra</Link>
+          </p>
+        )}
 
         {buscando && (
           <div className="wa-topo flex shrink-0 items-center gap-1 border-b border-[var(--wa-linha)] px-3 !min-h-0 py-1.5">
