@@ -7,7 +7,9 @@ import { temRecurso } from "@/lib/planos";
 import { custoDaFicha, rotuloTipo } from "@/lib/catalogo";
 import { carregarTermos } from "@/lib/termos-servidor";
 import type { Termos } from "@/lib/termos";
-import { NovoItem, LinhaItem, CopiarLista, type ItemCatalogo, type InsumoOpcao } from "./catalogo-client";
+import ProdutoForm from "@/components/produto-form";
+import { urlDaMidia } from "@/lib/midias";
+import { LinhaItem, CopiarLista, type ItemCatalogo, type InsumoOpcao } from "./catalogo-client";
 
 const IDS_FILTRO = ["todos", "servico", "venda", "insumo"] as const;
 
@@ -26,7 +28,7 @@ export default async function CatalogoPage(props: { searchParams: Promise<{ tipo
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  const { data: perfil } = await supabase.from("users").select("role, tenants(plano)").eq("id", user?.id ?? "").maybeSingle();
+  const { data: perfil } = await supabase.from("users").select("role, tenant_id, tenants(plano)").eq("id", user?.id ?? "").maybeSingle();
   const ehDono = perfil?.role === "dono";
   const estoqueLiberado = temRecurso((perfil?.tenants as unknown as { plano: string } | null)?.plano, "estoque");
 
@@ -43,7 +45,7 @@ export default async function CatalogoPage(props: { searchParams: Promise<{ tipo
 
   const desde60 = new Date(new Date().getTime() - 60 * 24 * 3600 * 1000).toISOString();
   const [{ data: bruto }, { data: movs }, { data: consumos }, { data: movs60 }] = await Promise.all([
-    supabase.from("products").select("id, tipo, nome, categoria, preco, custo, controla_estoque, estoque_atual, estoque_minimo, duracao_minutos, ativo").order("nome"),
+    supabase.from("products").select("id, tipo, nome, categoria, preco, custo, controla_estoque, estoque_atual, estoque_minimo, duracao_minutos, ativo, descricao, promocao").order("nome"),
     verMovimentos
       ? supabase.from("stock_movements").select("id, tipo, quantidade, saldo_apos, motivo, created_at, products(nome)").order("created_at", { ascending: false }).limit(100)
       : Promise.resolve({ data: [] as never[] }),
@@ -57,7 +59,13 @@ export default async function CatalogoPage(props: { searchParams: Promise<{ tipo
   for (const c of (consumos ?? []) as { servico_id: string; insumo_id: string; quantidade: number }[]) {
     fichas.set(c.servico_id, [...(fichas.get(c.servico_id) ?? []), { insumo_id: c.insumo_id, quantidade: c.quantidade }]);
   }
-  const itens = ((bruto ?? []) as unknown as ItemCatalogo[]).map((i) => ({ ...i, preco: Number(i.preco), custo: Number(i.custo), ficha: fichas.get(i.id) ?? [] }));
+  const { data: midias } = await supabase.from("midias").select("id, path, product_id").eq("tipo", "foto").not("product_id", "is", null).order("created_at");
+  const fotos = new Map<string, { id: string; path: string; url: string }[]>();
+  for (const m of (midias ?? []) as { id: string; path: string; product_id: string }[]) {
+    fotos.set(m.product_id, [...(fotos.get(m.product_id) ?? []), { id: m.id, path: m.path, url: urlDaMidia(process.env.NEXT_PUBLIC_SUPABASE_URL!, m.path) }]);
+  }
+  const tenantId = (perfil?.tenant_id as string | undefined) ?? "";
+  const itens = ((bruto ?? []) as unknown as ItemCatalogo[]).map((i) => ({ ...i, preco: Number(i.preco), custo: Number(i.custo), ficha: fichas.get(i.id) ?? [], fotos: fotos.get(i.id) ?? [] }));
   const insumos: InsumoOpcao[] = itens
     .filter((i) => i.ativo && i.controla_estoque && (i.tipo === "insumo" || i.tipo === "venda"))
     .map((i) => ({ id: i.id, nome: i.nome, custo: i.custo }));
@@ -136,7 +144,7 @@ export default async function CatalogoPage(props: { searchParams: Promise<{ tipo
               </Link>
             </div>
           )}
-          {ehDono && <NovoItem estoqueLiberado={estoqueLiberado} termos={termos} />}
+          {ehDono && <ProdutoForm tenantId={tenantId} estoqueLiberado={estoqueLiberado} termos={termos} />}
 
           <div className="mb-3 flex flex-wrap gap-2">
             {FILTROS.map((f) => (
@@ -157,7 +165,7 @@ export default async function CatalogoPage(props: { searchParams: Promise<{ tipo
           ) : (
             <ul className="card overflow-hidden">
               {visiveis.map((i, idx) => (
-                <LinhaItem key={i.id} item={i} ehDono={ehDono} estoqueLiberado={estoqueLiberado} insumos={insumos} termos={termos} indice={idx} />
+                <LinhaItem key={i.id} item={i} tenantId={tenantId} ehDono={ehDono} estoqueLiberado={estoqueLiberado} insumos={insumos} termos={termos} indice={idx} />
               ))}
             </ul>
           )}

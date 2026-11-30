@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { temRecurso } from "@/lib/planos";
 
-export type EstadoCatalogo = { erro: string | null; ok?: boolean };
+export type EstadoCatalogo = { erro: string | null; ok?: boolean; id?: string };
 
 const TIPOS = ["servico", "venda", "insumo"] as const;
 const MOTIVOS_MOVIMENTO = ["entrada", "ajuste", "perda", "uso"] as const;
@@ -24,6 +24,8 @@ async function contexto() {
   const plano = (perfil.tenants as unknown as { plano: string } | null)?.plano;
   return { supabase, tenantId: perfil.tenant_id as string, ehDono: perfil.role === "dono", estoqueLiberado: temRecurso(plano, "estoque") };
 }
+
+const texto = (v: FormDataEntryValue | null, max: number) => String(v ?? "").trim().slice(0, max) || null;
 
 const numero = (v: FormDataEntryValue | null, padrao = 0) => {
   const n = Number(String(v ?? "").replace(",", "."));
@@ -63,6 +65,8 @@ export async function criarItem(_prev: EstadoCatalogo, formData: FormData): Prom
       tipo,
       nome,
       categoria: String(formData.get("categoria") ?? "").trim() || null,
+      descricao: texto(formData.get("descricao"), 500),
+      promocao: texto(formData.get("promocao"), 200),
       preco,
       custo,
       controla_estoque: controla,
@@ -80,7 +84,8 @@ export async function criarItem(_prev: EstadoCatalogo, formData: FormData): Prom
 
   revalidatePath("/catalogo");
   revalidatePath("/checkout");
-  return { erro: null, ok: true };
+  revalidatePath("/midias");
+  return { erro: null, ok: true, id: criado.id as string };
 }
 
 /** Atualiza os dados de um item (não mexe no saldo: isso é movimentação). */
@@ -104,6 +109,8 @@ export async function editarItem(_prev: EstadoCatalogo, formData: FormData): Pro
     .update({
       nome,
       categoria: String(formData.get("categoria") ?? "").trim() || null,
+      descricao: texto(formData.get("descricao"), 500),
+      promocao: texto(formData.get("promocao"), 200),
       preco,
       custo,
       estoque_minimo: Math.max(0, Math.floor(numero(formData.get("estoque_minimo")))),
@@ -114,6 +121,7 @@ export async function editarItem(_prev: EstadoCatalogo, formData: FormData): Pro
   if (error) return { erro: "Não consegui salvar agora. Tente de novo." };
   revalidatePath("/catalogo");
   revalidatePath("/checkout");
+  revalidatePath("/midias");
   return { erro: null, ok: true };
 }
 
@@ -125,6 +133,7 @@ export async function alternarAtivo(formData: FormData) {
   const ativo = formData.get("ativo") === "true";
   if (!id) return;
   await ctx.supabase.from("products").update({ ativo }).eq("id", id);
+  revalidatePath("/midias");
   revalidatePath("/catalogo");
   revalidatePath("/checkout");
 }

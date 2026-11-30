@@ -6,8 +6,8 @@ import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { Dica } from "@/components/dica";
 import { createClient } from "@/lib/supabase/client";
-import { BUCKET_MIDIAS, LIMITES, MAX_ENVIO_POR_RESPOSTA, MAX_TOTAL_MB, MAX_VIDEO_MB, REGRAS_PADRAO, SITUACOES, type Regras, type Situacao, type TipoMidia } from "@/lib/midias";
-import { prepararArquivo } from "@/lib/midias-arquivo";
+import { LIMITES, MAX_ENVIO_POR_RESPOSTA, MAX_TOTAL_MB, MAX_VIDEO_MB, REGRAS_PADRAO, SITUACOES, type Regras, type Situacao, type TipoMidia } from "@/lib/midias";
+import { apagarArquivo, enviarArquivos } from "@/lib/midias-envio";
 
 export type Item = { id: string; nome: string; categoria: string | null; preco: number };
 type Area = "empresa" | "produtos" | "videos" | "geral";
@@ -32,56 +32,6 @@ const PRONTAS: { rotulo: string; regras: Regras }[] = [
   { rotulo: "Não enviar", regras: soPedidos(false) },
 ];
 const iguais = (a: Regras, b: Regras) => a.perguntar_video === b.perguntar_video && SITUACOES.every(({ id }) => a[id].foto === b[id].foto && a[id].video === b[id].video);
-
-/** Por que não cabe mais ali, e o que fazer. */
-function semVaga(itemId: string | null, tipo: TipoMidia): string {
-  if (tipo === "video") return `o limite é de ${LIMITES.total.video} vídeos no total e ${LIMITES.item.video} por produto. Apague um vídeo para colocar outro.`;
-  if (itemId) return `este produto já tem ${LIMITES.item.foto} fotos. Apague uma para colocar outra.`;
-  return `a área "Sua empresa" aceita ${LIMITES.empresa.foto} fotos (fachada, equipe e produção). Foto de produto vai em "Produtos e serviços", no próprio produto.`;
-}
-
-function mensagemDoBanco(msg: string, itemId: string | null, tipo: TipoMidia): string {
-  if (msg.includes("midia_limite_item")) return semVaga(itemId, tipo);
-  if (msg.includes("midia_limite_quantidade")) return `você chegou ao limite de ${LIMITES.total[tipo]} ${tipo === "foto" ? "fotos" : "vídeos"} no total. Apague um arquivo para colocar outro.`;
-  if (msg.includes("midia_limite_total")) return `o espaço de ${MAX_TOTAL_MB} MB está cheio. Apague arquivos que não usa mais.`;
-  if (msg.includes("midia_formato_ou_tamanho")) return "formato ou tamanho não aceito. Use foto JPG, PNG ou WEBP, ou vídeo MP4.";
-  return "não consegui salvar agora. Tente de novo.";
-}
-
-/** Envia um ou mais arquivos para um destino (empresa = itemId vazio). Devolve as mensagens do que falhou. */
-async function enviarArquivos(tenantId: string, itemId: string | null, tipo: TipoMidia, lista: File[], vagas: number, vagasNoTotal: number): Promise<string[]> {
-  const sb = createClient();
-  const falhas: string[] = [];
-  let livres = Math.max(0, Math.min(vagas, vagasNoTotal));
-  const sobraram: string[] = [];
-  for (const f of lista) {
-    if (livres <= 0) {
-      sobraram.push(f.name);
-      continue;
-    }
-    try {
-      const pronto = await prepararArquivo(f);
-      if (pronto.tipo !== tipo) throw new Error(tipo === "foto" ? "aqui entram só fotos. Envie o vídeo na área de vídeos." : "aqui entram só vídeos MP4.");
-      const path = `${tenantId}/${crypto.randomUUID()}.${pronto.extensao}`;
-      const subida = await sb.storage.from(BUCKET_MIDIAS).upload(path, pronto.blob, { contentType: pronto.mime, cacheControl: "31536000" });
-      if (subida.error) throw new Error("não consegui enviar o arquivo. Confira a internet e tente de novo.");
-      const registro = await sb.from("midias").insert({ tenant_id: tenantId, product_id: itemId, tipo: pronto.tipo, path });
-      if (registro.error) {
-        await sb.storage.from(BUCKET_MIDIAS).remove([path]);
-        throw new Error(mensagemDoBanco(registro.error.message, itemId, tipo));
-      }
-      livres--;
-    } catch (e) {
-      falhas.push(`${f.name}: ${e instanceof Error ? e.message : "falhou."}`);
-    }
-  }
-  // Um aviso só para tudo o que não coube, em vez de repetir por arquivo.
-  if (sobraram.length > 0) {
-    const motivo = vagasNoTotal < vagas ? mensagemDoBanco("midia_limite_quantidade", itemId, tipo) : semVaga(itemId, tipo);
-    falhas.push(`${sobraram.length === 1 ? `"${sobraram[0]}" não foi enviado` : `${sobraram.length} arquivos não foram enviados`}: ${motivo}`);
-  }
-  return falhas;
-}
 
 /** Balão de ajuda: aparece ao passar o mouse, focar ou tocar no "?". */
 function Ajuda({ texto, alinhar = "inicio" }: { texto: string; alinhar?: "inicio" | "centro" }) {
@@ -170,7 +120,8 @@ function Chave({ ligada, rotulo, aoMudar }: { ligada: boolean; rotulo: string; a
   return <input type="checkbox" role="switch" className="toggle align-middle" checked={ligada} onChange={aoMudar} aria-label={rotulo} />;
 }
 
-export default function PainelMidias({ tenantId, itens, arquivos, itemInicial, regrasIniciais }: { tenantId: string; itens: Item[]; arquivos: Arquivo[]; itemInicial: string | null; regrasIniciais: Regras }) {
+export default function PainelMidias({ tenantId, itens, arquivos, itemInicial, regrasIniciais, novoProduto }: { tenantId: string; itens: Item[]; arquivos: Arquivo[]; itemInicial: string | null; regrasIniciais: Regras; novoProduto?: React.ReactNode }) {
+  const [cadastrando, setCadastrando] = useState(false);
   const router = useRouter();
   const [enviando, setEnviando] = useState<string | null>(null);
   const [erros, setErros] = useState<{ area: Area; lista: string[] }>({ area: "geral", lista: [] });
@@ -205,10 +156,7 @@ export default function PainelMidias({ tenantId, itens, arquivos, itemInicial, r
 
   async function apagar(a: Arquivo) {
     setConfirmar(null);
-    const sb = createClient();
-    const arquivo = await sb.storage.from(BUCKET_MIDIAS).remove([a.path]);
-    const linha = arquivo.error ? arquivo : await sb.from("midias").delete().eq("id", a.id);
-    if (linha.error) erroEm("geral", ["Não consegui apagar agora. Tente de novo."]);
+    if (!(await apagarArquivo(a))) erroEm("geral", ["Não consegui apagar agora. Tente de novo."]);
     router.refresh();
   }
 
@@ -323,19 +271,19 @@ export default function PainelMidias({ tenantId, itens, arquivos, itemInicial, r
               </h2>
               <p className="text-[12px] text-ink-soft">Até {LIMITES.item.foto} fotos em cada item. Clique no espaço ou arraste a foto.</p>
             </div>
-            {itens.length > 0 && <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar pelo nome…" aria-label="Buscar item" className="input !w-full sm:!w-[230px]" />}
+            <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+              {itens.length > 0 && <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar pelo nome…" aria-label="Buscar item" className="input !w-full sm:!w-[210px]" />}
+              {itens.length > 0 && (
+                <button type="button" aria-expanded={cadastrando} onClick={() => setCadastrando((v) => !v)} className="btn btn-primary btn-sm">
+                  {cadastrando ? "Fechar cadastro" : "+ Novo produto"}
+                </button>
+              )}
+            </div>
           </div>
           <Erros lista={errosDe("produtos")} />
+          {(cadastrando || itens.length === 0) && <div className="mb-3">{novoProduto}</div>}
           {itens.length === 0 ? (
-            <div className="rounded-[12px] border border-dashed border-purple/50 bg-purple/5 px-4 py-5 text-center">
-              <p className="text-[13.5px] font-bold">Primeiro cadastre o produto, depois coloque a foto nele.</p>
-              <ol className="mx-auto mb-3 mt-1.5 w-fit text-left text-[12.5px] text-ink-soft">
-                <li>1. Cadastre o produto no Catálogo.</li>
-                <li>2. Volte para esta tela.</li>
-                <li>3. Coloque a foto no espaço dele.</li>
-              </ol>
-              <Link href="/catalogo" className="btn btn-primary btn-sm inline-flex">Cadastrar produto</Link>
-            </div>
+            <p className="text-center text-[12.5px] text-ink-soft">O que você cadastrar aqui aparece também no <Link href="/catalogo" className="font-bold text-purple underline-offset-2 hover:underline">Catálogo</Link>.</p>
           ) : filtrados.length === 0 ? (
             <p className="rounded-[12px] bg-surface-soft px-4 py-5 text-center text-[13px] text-ink-faint">Nenhum item com esse nome.</p>
           ) : (
@@ -367,7 +315,7 @@ export default function PainelMidias({ tenantId, itens, arquivos, itemInicial, r
           )}
           {itens.length > 0 && (
             <p className="mt-3 text-[12px] text-ink-soft">
-              Não achou o produto? <Link href="/catalogo" className="font-bold text-purple underline-offset-2 hover:underline">Cadastre no Catálogo</Link>.
+              Para mudar preço, descrição ou promoção, abra o <Link href="/catalogo" className="font-bold text-purple underline-offset-2 hover:underline">Catálogo</Link>. É o mesmo cadastro.
             </p>
           )}
         </section>
