@@ -57,7 +57,7 @@ export async function POST(req: Request) {
   const corpo = (await req.json().catch(() => null)) as { texto?: string } | null;
   const falar = textoParaFalar(corpo?.texto ?? "");
   if (!falar) return NextResponse.json({ erro: "Nada para ler." }, { status: 400 });
-  const fala = await gerarFala(falar, "feminina", "mp3");
+  const fala = await gerarFala(falar, "nova", "mp3");
   if (!fala) return NextResponse.json({ erro: "A voz da Ivva não está disponível agora." }, { status: 503 });
   return new Response(Buffer.from(fala.base64, "base64"), { headers: { "content-type": fala.mimeType, "cache-control": "no-store" } });
 }

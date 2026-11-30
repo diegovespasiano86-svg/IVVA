@@ -2,9 +2,11 @@
 // houver OPENAI_API_KEY configurada; sem isso, degrada graciosamente
 // (devolve null e quem chamou cai pra responder em texto), mesmo padrão
 // de src/lib/transcricao.ts.
+import type { VozId } from "@/lib/vozes";
+
 export async function gerarFala(
   texto: string,
-  voz: "masculina" | "feminina" = "feminina",
+  voz: VozId = "nova",
   /** "opus" para o WhatsApp (bolha de voz); "mp3" para tocar em qualquer navegador (botão Ouvir da Ivva). */
   formato: "opus" | "mp3" = "opus",
 ): Promise<{ base64: string; mimeType: string } | null> {
@@ -19,7 +21,7 @@ export async function gerarFala(
     },
     body: JSON.stringify({
       model: "gpt-4o-mini-tts",
-      voice: voz === "masculina" ? "onyx" : "nova",
+      voice: voz,
       input: texto,
       response_format: formato,
     }),

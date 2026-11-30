@@ -4,6 +4,8 @@ import { startTransition, useActionState, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CHAVE_TEXTO_COLADO, TEXTO_PARA_ORGANIZAR } from "../base-conhecimento/evento-organizar";
 import { atualizarIdentidadeAssistente } from "./actions";
+import EscolhaVoz from "./escolha-voz";
+import { vozDoNegocio } from "@/lib/vozes";
 
 type Identidade = {
   nome_assistente?: string;
@@ -11,12 +13,8 @@ type Identidade = {
   regras?: string[];
   horario_atendimento?: string;
   voz?: string;
+  voz_timbre?: string;
 } | null;
-
-const VOZES = [
-  { key: "feminina", label: "Feminina" },
-  { key: "masculina", label: "Masculina" },
-];
 
 const PRESETS_TOM = [
   {
@@ -175,28 +173,7 @@ export default function AssistantForm({ identidade, antecedenciaHoras = 0 }: { i
 
       <div>
         <label className="!mb-1">Voz do assistente (nas respostas em áudio)</label>
-        <div className="flex gap-2">
-          {VOZES.map((v) => (
-            <label
-              key={v.key}
-              className="flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-[10px] border border-border px-3 py-2.5 text-[12.5px] font-semibold has-[:checked]:border-purple has-[:checked]:bg-purple/5 has-[:checked]:text-purple"
-            >
-              <input
-                type="radio"
-                name="voz"
-                value={v.key}
-                defaultChecked={(identidade?.voz ?? "feminina") === v.key}
-                className="accent-[var(--purple)]"
-              />
-              {v.label}
-            </label>
-          ))}
-        </div>
-        <p className="mt-1.5 text-[11px] text-ink-faint">
-          Voz usada quando a ivva responde em áudio (opção “Resposta por áudio”,
-          nos planos Profissional e Completo). Sem essa opção ligada, ela
-          responde sempre por texto.
-        </p>
+        <EscolhaVoz inicial={vozDoNegocio(identidade)} />
       </div>
 
       <div>

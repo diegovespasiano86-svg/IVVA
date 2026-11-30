@@ -21,6 +21,8 @@ import { verifyPin } from "@/lib/pin";
 import { ehConfirmacaoEncerramento, textoEncerradaPeloCliente } from "@/lib/robo-humano";
 import { transcreverAudio } from "@/lib/transcricao";
 import { gerarFala } from "@/lib/fala";
+import { vozDoNegocio } from "@/lib/vozes";
+import { precisaIrEmTexto } from "@/lib/resposta-em-texto";
 import { parseHistoricoPayload, parseContatoSyncPayload } from "@/lib/whatsapp-historico";
 
 // Verificação inicial do webhook — a Meta chama essa rota com um GET pra
@@ -577,10 +579,10 @@ async function enviarRespostaEregistrar(params: {
   // Tenta responder em áudio quando o gatilho mandou (streak de voz +
   // toggle + plano) — qualquer falha (TTS indisponível, upload, envio)
   // cai graciosamente pra texto, nunca deixa o cliente sem resposta.
-  if (viaAudio) {
+  if (viaAudio && !precisaIrEmTexto(resposta, Boolean(opcoesHorario?.length))) {
     try {
-      const voz = resultado.identidade_assistente?.voz === "masculina" ? "masculina" : "feminina";
-      const fala = await gerarFala(resposta, voz);
+      // os asteriscos do negrito não são para ler em voz alta
+      const fala = await gerarFala(resposta.replace(/\*/g, ""), vozDoNegocio(resultado.identidade_assistente));
       if (fala) {
         envio = await sendWhatsAppAudio(creds, waId, fala.base64, fala.mimeType);
         enviouPorAudio = true;

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { hashPin } from "@/lib/pin";
 import { temRecurso } from "@/lib/planos";
+import { acharVoz } from "@/lib/vozes";
 
 export async function atualizarIdentidadeAssistente(
   _prevState: string | undefined,
@@ -14,8 +15,7 @@ export async function atualizarIdentidadeAssistente(
   const horarioAtendimento = String(formData.get("horario_atendimento") ?? "").trim();
   const antecedenciaBruta = Number(String(formData.get("antecedencia_minima_horas") ?? "0").replace(",", "."));
   const antecedenciaHoras = Number.isFinite(antecedenciaBruta) ? Math.min(720, Math.max(0, Math.round(antecedenciaBruta))) : 0;
-  const vozInformada = String(formData.get("voz") ?? "").trim();
-  const voz = vozInformada === "masculina" ? "masculina" : "feminina";
+  const timbre = acharVoz(formData.get("voz_timbre")) ?? acharVoz("nova")!;
   const regrasTexto = String(formData.get("regras") ?? "");
   const regras = regrasTexto
     .split("\n")
@@ -47,7 +47,8 @@ export async function atualizarIdentidadeAssistente(
         nome_assistente: nomeAssistente || undefined,
         tom: tom || undefined,
         horario_atendimento: horarioAtendimento || undefined,
-        voz,
+        voz: timbre.genero,
+        voz_timbre: timbre.id,
         regras,
       },
     })
@@ -122,6 +123,8 @@ export async function atualizarBotSettings(
     // Trava no servidor também — mesmo que alguém force o campo no HTML,
     // só grava true se o plano realmente incluir o recurso.
     responder_audio_ativo: audioLiberado && formData.get("responder_audio_ativo") === "on",
+    audio_minimo: [1, 2, 3].includes(Number(formData.get("audio_minimo"))) ? Number(formData.get("audio_minimo")) : 2,
+    audio_contagem: formData.get("audio_contagem") === "somadas" ? "somadas" : "seguidas",
     updated_at: new Date().toISOString(),
   };
 

@@ -22,6 +22,7 @@ type IdentidadeAssistente = {
   regras?: string[];
   horario_atendimento?: string;
   voz?: string;
+  voz_timbre?: string;
 };
 
 type HistoricoItem = { remetente: "contato" | "bot" | "humano"; conteudo: string; created_at?: string };

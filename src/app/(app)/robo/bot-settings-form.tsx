@@ -27,6 +27,8 @@ type BotSettings = {
   indicacao_recompensa_ativo: boolean;
   indicacao_recompensa_texto: string | null;
   responder_audio_ativo: boolean;
+  audio_minimo?: number;
+  audio_contagem?: string;
   usa_empresa?: boolean;
 } | null;
 
@@ -185,21 +187,45 @@ export default function BotSettingsForm({
           variante="list"
           className="px-4 py-4"
         >
-          <p className="mb-2 text-[13px] font-bold">Resposta por áudio</p>
-          <label className="mb-2 flex items-center gap-2 text-[12.5px] font-semibold">
-            <input className="toggle"
-              type="checkbox"
-              name="responder_audio_ativo"
-              defaultChecked={s?.responder_audio_ativo ?? false}
-            />
-            Deixar a ivva responder em áudio quando fizer sentido
-          </label>
+          <fieldset className="group/audio">
+            <legend className="mb-1 text-[13px] font-bold">Resposta por áudio</legend>
+            <p className="mb-2.5 text-[12px] text-ink-soft">Quando o cliente mandar áudio, como o robô responde?</p>
+            <label className="mb-2 flex items-center gap-2 text-[12.5px] font-semibold">
+              <input type="radio" name="responder_audio_ativo" value="" defaultChecked={!s?.responder_audio_ativo} className="accent-[var(--purple)]" />
+              Sempre por texto
+            </label>
+            <label className="mb-2 flex items-center gap-2 text-[12.5px] font-semibold">
+              <input id="audio-por-voz" type="radio" name="responder_audio_ativo" value="on" defaultChecked={s?.responder_audio_ativo ?? false} className="accent-[var(--purple)]" />
+              Por áudio, depois de algumas mensagens de voz do cliente
+            </label>
+            <div className="mb-2 ml-6 hidden flex-col gap-3 rounded-[10px] bg-surface-soft px-3.5 py-3 group-has-[#audio-por-voz:checked]/audio:flex">
+              <div>
+                <p className="mb-1.5 text-[12px] font-semibold">A partir de quantos áudios?</p>
+                <div className="flex gap-2">
+                  {[1, 2, 3].map((n) => (
+                    <label key={n} className="flex cursor-pointer items-center gap-1.5 rounded-[10px] border border-border bg-surface px-3 py-1.5 text-[12.5px] font-semibold has-[:checked]:border-purple has-[:checked]:text-purple">
+                      <input type="radio" name="audio_minimo" value={n} defaultChecked={(s?.audio_minimo ?? 2) === n} className="accent-[var(--purple)]" />
+                      {n}
+                    </label>
+                  ))}
+                </div>
+              </div>
+              <div>
+                <p className="mb-1.5 text-[12px] font-semibold">Como contar?</p>
+                <label className="mb-1.5 flex items-start gap-2 text-[12.5px]">
+                  <input type="radio" name="audio_contagem" value="seguidas" defaultChecked={s?.audio_contagem !== "somadas"} className="mt-0.5 accent-[var(--purple)]" />
+                  <span><b>Seguidos:</b> uma mensagem escrita no meio zera a contagem.</span>
+                </label>
+                <label className="flex items-start gap-2 text-[12.5px]">
+                  <input type="radio" name="audio_contagem" value="somadas" defaultChecked={s?.audio_contagem === "somadas"} className="mt-0.5 accent-[var(--purple)]" />
+                  <span><b>Somados na mesma conversa:</b> vale mesmo com mensagens escritas no meio.</span>
+                </label>
+              </div>
+            </div>
+          </fieldset>
           <p className="text-[11.5px] text-ink-faint">
-            Quando o cliente manda 2 ou mais mensagens de voz seguidas, a
-            ivva entende que ele prefere áudio e responde também em áudio —
-            usando a voz configurada em Personalidade do atendimento. Se em
-            algum momento não der pra gerar o áudio, ela responde em texto
-            normalmente, sem deixar o cliente sem resposta.
+            Cliente escreveu, o robô escreve. Respostas com link, Pix, lista de horários ou muito longas vão sempre por texto.
+            A voz é a escolhida na Personalidade do atendimento.
           </p>
         </FeatureLock>
       </section>

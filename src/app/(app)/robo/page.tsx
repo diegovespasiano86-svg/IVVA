@@ -24,6 +24,7 @@ export default async function RoboPage() {
       regras?: string[];
       horario_atendimento?: string;
       voz?: string;
+      voz_timbre?: string;
     } | null;
     plano: string;
     antecedencia_minima_horas?: number | null;
