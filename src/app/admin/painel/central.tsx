@@ -4,13 +4,15 @@ import Link from "next/link";
 import { useState, useTransition } from "react";
 import { linkWhatsapp } from "@/lib/link-whatsapp";
 import { definirTipoConta } from "./actions";
+import AbaCache from "./aba-cache";
+import type { DadosCache } from "./cache-analise";
 import {
   DOLAR, ORIGEM, SINAIS, TETO, acoes, custoReais, diasDesde, limite, msgsEntre, pagando, parteDoRobo, preco, saude, somaCusto, teto,
   type Consumo, type Empresa, type Painel, type Tipo,
 } from "./dados";
 import { Anel, Barras, Box, Kpis, Linhas, cor } from "./graficos";
 
-const ABAS = [["dir", "Diretoria"], ["uso", "Uso e saúde"], ["emp", "Raio-X da empresa"], ["fin", "Financeiro"], ["cres", "Crescimento"]] as const;
+const ABAS = [["dir", "Diretoria"], ["uso", "Uso e saúde"], ["emp", "Raio-X da empresa"], ["fin", "Financeiro"], ["cache", "Custo e cache"], ["cres", "Crescimento"]] as const;
 type Aba = (typeof ABAS)[number][0];
 const TIPOS: Record<Tipo, string> = { cliente: "Cliente", interna: "Interna", teste: "Teste", conferir: "A conferir" };
 const PLANOS: Record<string, string> = { essencial: "Essencial", profissional: "Profissional", completo: "Completo" };
@@ -40,7 +42,7 @@ function Contato({ nome, telefone, email, texto }: { nome: string | null; telefo
   );
 }
 
-export default function Central({ p }: { p: Painel }) {
+export default function Central({ p, cache }: { p: Painel; cache: DadosCache[] }) {
   const agora = p.gerado_em;
   const clientes = p.empresas.filter((e) => e.tipo === "cliente");
   const [aba, setAba] = useState<Aba>("dir");
@@ -66,6 +68,7 @@ export default function Central({ p }: { p: Painel }) {
             {aba === "uso" && <Uso p={p} clientes={clientes} nome={nome} />}
             {aba === "emp" && <RaioX p={p} e={emp} trocar={setEscolhida} />}
             {aba === "fin" && <Financeiro p={p} clientes={clientes} nome={nome} />}
+            {aba === "cache" && <AbaCache p={p} dados={cache} clientes={clientes} nome={nome} />}
             {aba === "cres" && <Crescimento p={p} clientes={clientes} nome={nome} agora={agora} />}
           </>
         )}

@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import AutoRefresh from "@/components/auto-refresh";
 import Central from "./central";
 import type { Painel } from "./dados";
+import type { DadosCache } from "./cache-analise";
 import "./painel.css";
 
 export const metadata = { title: "Central de Controle ivva" };
@@ -16,7 +17,8 @@ export default async function PainelAdmin() {
   const { data: perfil } = await supabase.from("users").select("is_platform_admin").eq("id", user?.id ?? "").maybeSingle();
   if (!perfil?.is_platform_admin) redirect("/dashboard");
 
-  const { data, error } = await supabase.rpc("admin_painel");
+  const [{ data, error }, { data: cache, error: erroCache }] = await Promise.all([supabase.rpc("admin_painel"), supabase.rpc("admin_cache_analise")]);
+  if (erroCache) console.error("[admin-painel] cache", erroCache.message);
   if (error || !data) {
     console.error("[admin-painel]", error?.message);
     return <div className="cc"><p className="nota">Não consegui carregar o painel agora. Atualize a página em instantes.</p></div>;
@@ -25,7 +27,7 @@ export default async function PainelAdmin() {
     <>
       <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&display=swap" />
       <AutoRefresh segundos={60} />
-      <Central p={data as Painel} />
+      <Central p={data as Painel} cache={(cache ?? []) as DadosCache[]} />
     </>
   );
 }

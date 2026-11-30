@@ -9,6 +9,7 @@ import { linkAdicionarAgenda } from "@/lib/google-agenda";
 import { calendarioProximosDias, lerDataHora, retornoEmBrasilia } from "@/lib/horario-brasilia";
 import { SITUACOES, algumEnvioLigado, descreverMidias, descreverRegras, escolherMidias, lerRegras, type MidiaDoNegocio, type MidiaParaEnviar, type Regras } from "@/lib/midias";
 import { registrarConsumo } from "@/lib/consumo-ia";
+import { lerModoCache, montarSistema, usaCache, type SistemaIA } from "@/lib/cache-ia";
 
 const ANTHROPIC_API = "https://api.anthropic.com/v1/messages";
 const ANTHROPIC_VERSION = "2023-06-01";
@@ -188,10 +189,13 @@ function montarSystemPrompt(ctx: ContextoConversa) {
     ? ctx.profissionais.map((p) => `- ${p.nome}`).join("\n")
     : null;
 
-  const linhasAgenda = [
+  const linhaAgora = [
     `Agora é ${agora} (horário de Brasília).`,
     `Calendário dos próximos dias (use SEMPRE esta tabela para saber a data de "sábado", "amanhã", "semana que vem"; não calcule de cabeça):
 ${calendarioProximosDias()}`,
+  ].join("\n\n");
+
+  const linhasAgenda = [
     `Todos os horários que as ferramentas recebem e devolvem são de Brasília. Ao falar com o cliente, repita exatamente o dia e a hora do campo "quando", sem somar nem subtrair horas.`,
     // Horário só entra no prompt se o próprio negócio cadastrou. O padrão técnico do banco (09h–19h) nunca é dito ao cliente final.
     ctx.horarioTexto ? `Funcionamento (agenda deste negócio): ${ctx.horarioTexto}.` : "",
@@ -225,13 +229,14 @@ ${calendarioProximosDias()}`,
         : ""),
   ].join("\n\n");
 
-  return [
+  const partes = [
     `Você é ${nomeAssistente}, quem atende o WhatsApp de ${ctx.tenantNome} — um negócio de serviços.`,
     `Tom de voz: ${tom}.`,
     `Nunca use uma saudação decorada ou genérica — responda como uma pessoa real do time responderia, adaptando ao que foi dito.`,
     linhasAbertura,
     linhasQualificacao,
     linhaHistoricoAntigo,
+    linhaAgora,
     linhasAgenda,
     linhasVenda,
     horario ? `Horário de atendimento humano: ${horario}.` : "",
@@ -243,9 +248,9 @@ ${calendarioProximosDias()}`,
     `Se a mensagem do cliente for literalmente "[Cliente mandou um áudio, mas não consegui converter pra texto ainda]", isso significa que a transcrição de voz não está disponível agora — peça educadamente pra ele escrever a mensagem, sem fingir que ouviu algo.`,
     `Se vier uma imagem anexada, ela é real (uma foto que o cliente mandou) — descreva o que vê com naturalidade e responda ao que ele quis dizer com a foto (referência de corte, foto de um problema, etc.), sem inventar detalhes que não dá pra ver.`,
     `Responda sempre em português do Brasil, em mensagens curtas como quem digita no WhatsApp de verdade — não em blocos longos de texto.`,
-  ]
-    .filter(Boolean)
-    .join("\n\n");
+  ];
+  // Trechos que mudam a cada conversa (importa só quando o cache do negócio está ligado: eles vão por último).
+  return { partes, variaveis: new Set([linhasAbertura, linhasQualificacao, linhaHistoricoAntigo, linhaAgora]) };
 }
 
 const TOOLS = [
@@ -477,7 +482,7 @@ function ferramentasDoPlano(plano: string | null | undefined, temMidia = false, 
   );
 }
 
-async function chamarClaude(system: string, messages: ClaudeMessage[], plano: string | null | undefined, temMidia: boolean, temFunil: boolean) {
+async function chamarClaude(system: SistemaIA, messages: ClaudeMessage[], plano: string | null | undefined, temMidia: boolean, temFunil: boolean) {
   const res = await fetch(ANTHROPIC_API, {
     method: "POST",
     headers: headers(),
@@ -909,16 +914,16 @@ export async function gerarRespostaWhatsApp(
   const { data: chamada } = await (await import("@supabase/supabase-js"))
     .createClient(supabaseUrl, anonKey)
     .rpc("ia_regras_chamada", { p_secret: secret, p_tenant_id: ctx.tenantId });
-  const system = [
-    montarSystemPrompt(ctx),
+  const { partes, variaveis } = montarSystemPrompt(ctx);
+  const modoCache = await lerModoCache(ctx.tenantId, secret, supabaseUrl, anonKey);
+  const extras = [
     funil ? linhasFunil((funil as { venda_modo: string }).venda_modo) : "",
     chamada ? linhasChamada(chamada as RegrasChamada) : "",
     midias.length > 0
       ? `FOTOS E VÍDEOS: envie com a ferramenta enviar_midia, seguindo as regras do dono abaixo. Para a empresa use o alvo "empresa". Linhas do histórico que começam com 📎 são registros automáticos do sistema sobre o que já foi enviado: nunca escreva essas linhas você mesmo; para enviar, use a ferramenta.\nRegras do dono:\n${descreverRegras(regras)}\nFotos e vídeos disponíveis:\n${descreverMidias(midias)}`
       : "",
-  ]
-    .filter(Boolean)
-    .join("\n\n");
+  ];
+  const system = montarSistema(partes, variaveis, extras, usaCache(modoCache, ctx.simulacao));
   // Cliente falou com o robô: sai da primeira etapa do funil (só anda para frente).
   await avancarFunil(ctx, "contato", secret, supabaseUrl, anonKey);
 
