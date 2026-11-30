@@ -168,7 +168,7 @@ const GRUPO_ADMIN: NavGroup = {
   icon: ShieldCheck,
   bottom: true,
   items: [
-    { href: "/admin/painel", label: "Gestão (Central de controle)", roles: DONO },
+    { href: "/admin/painel", label: "Gestão", roles: DONO },
     { href: "/admin/clientes", label: "Clientes (implantação)", roles: DONO },
     { href: "/admin", label: "Visão geral", roles: DONO },
     { href: "/admin/estudio", label: "Pedidos do Estúdio", roles: DONO },
