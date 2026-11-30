@@ -91,6 +91,8 @@ export type EventoAgenda = {
   profissionalId: string | null;
   servico: string | null;
   status: string;
+  /** compromisso trazido do Google: só leitura */
+  google?: boolean;
 };
 
 export default function CalendarView({
@@ -247,6 +249,8 @@ export default function CalendarView({
                     backgroundColor: ev.cor,
                     borderColor: ev.cor,
                     opacity: ev.status === "concluido" ? 0.55 : 1,
+                    // compromisso do Google: listrado, para não confundir com atendimento
+                    ...(ev.google ? { backgroundImage: "repeating-linear-gradient(45deg, rgba(255,255,255,.22) 0 6px, transparent 6px 12px)" } : {}),
                   },
                 };
               }}
@@ -308,7 +312,13 @@ export default function CalendarView({
               </p>
             )}
 
-            {!retorno?.ok && passo === "menu" && (
+            {selecionado.google && (
+              <p className="mt-3 rounded-[10px] bg-surface-soft px-3 py-2 text-[12.5px] text-ink-soft">
+                Veio do Google Agenda. Para mudar ou apagar, faça pelo Google; a ivva atualiza em até 5 minutos.
+              </p>
+            )}
+
+            {!selecionado.google && !retorno?.ok && passo === "menu" && (
               <div className="mt-4 grid grid-cols-2 gap-2">
                 {selecionado.status !== "concluido" && (
                   <>

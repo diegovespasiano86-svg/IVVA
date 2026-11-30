@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { sincronizarGoogleAgenda } from "@/lib/google-agenda";
+import { importarOcupados, sincronizarGoogleAgenda } from "@/lib/google-agenda";
 
 async function usuario() {
   const supabase = await createClient();
@@ -31,11 +31,23 @@ export async function alternarConvidarCliente(formData: FormData) {
   revalidatePath("/integracoes");
 }
 
+export async function escolherImportacaoGoogle(formData: FormData) {
+  const u = await usuario();
+  const importar = String(formData.get("importar") ?? "");
+  if (!u || !["bloquear", "mostrar", "nao"].includes(importar)) return;
+  await u.supabase.from("google_agenda_conexoes").update({ importar }).eq("user_id", u.userId);
+  if (importar !== "nao") await importarOcupados(u.tenantId);
+  revalidatePath("/integracoes");
+  revalidatePath("/calendario");
+}
+
 export async function sincronizarAgoraGoogle() {
   const u = await usuario();
   if (!u) return;
   const r = await sincronizarGoogleAgenda(u.tenantId);
+  await importarOcupados(u.tenantId);
   revalidatePath("/integracoes");
+  revalidatePath("/calendario");
   // O botão antes não respondia nada: agora volta com o resultado (enviados, nada novo ou erro).
   const enviados = r.criados + r.atualizados + r.apagados;
   redirect(`/integracoes?sync=${r.falhas > 0 ? "erro" : enviados > 0 ? `ok${enviados}` : "nada"}`);

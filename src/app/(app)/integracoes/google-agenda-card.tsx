@@ -1,3 +1,4 @@
+import GoogleImportar from "@/components/google-importar";
 import { createClient } from "@/lib/supabase/server";
 import { googleConfigurado } from "@/lib/google-agenda";
 import { alternarConvidarCliente, desconectarGoogleAgenda, sincronizarAgoraGoogle } from "./google-actions";
@@ -18,8 +19,9 @@ export default async function GoogleAgendaCard({ aviso }: { aviso?: string }) {
     data: { user },
   } = await supabase.auth.getUser();
   const { data: conexao } = user
-    ? await supabase.from("google_agenda_conexoes").select("email, convidar_cliente, ativo, erro").eq("user_id", user.id).maybeSingle()
+    ? await supabase.from("google_agenda_conexoes").select("email, convidar_cliente, ativo, erro, importar").eq("user_id", user.id).maybeSingle()
     : { data: null };
+  const { data: perfil } = user ? await supabase.from("users").select("professional_id").eq("id", user.id).maybeSingle() : { data: null };
   const disponivel = googleConfigurado();
   const enviados = aviso?.startsWith("ok") && aviso.length > 2 ? Number(aviso.slice(2)) : 0;
   const msg = enviados
@@ -49,6 +51,7 @@ export default async function GoogleAgendaCard({ aviso }: { aviso?: string }) {
             Conta ligada: <b>{conexao.email ?? "Google"}</b>
           </p>
           {conexao.erro && <p className="rounded-[10px] bg-coral/10 px-3 py-2 text-[12.5px] font-semibold text-coral">{conexao.erro}</p>}
+          <GoogleImportar escolha={conexao.importar} naAgenda={Boolean(perfil?.professional_id)} />
           <form action={alternarConvidarCliente} className="flex items-start gap-2 text-[12.5px]">
             <input type="hidden" name="ligar" value={conexao.convidar_cliente ? "0" : "1"} />
             <button type="submit" className="btn btn-secondary btn-sm shrink-0">

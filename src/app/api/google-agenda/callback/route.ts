@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { cifrar, emailDoGoogle, lerState, sincronizarGoogleAgenda, trocarCodigo } from "@/lib/google-agenda";
+import { cifrar, emailDoGoogle, importarOcupados, lerState, sincronizarGoogleAgenda, trocarCodigo } from "@/lib/google-agenda";
 
 // Volta do Google: guarda o acesso (criptografado) e já manda os próximos agendamentos para a agenda.
 export async function GET(req: Request) {
@@ -36,6 +36,7 @@ export async function GET(req: Request) {
     });
     if (error) throw error;
     await sincronizarGoogleAgenda(perfil.tenant_id);
+    await importarOcupados(perfil.tenant_id);
     return volta("ok");
   } catch (e) {
     console.error("[google-agenda] callback", e);

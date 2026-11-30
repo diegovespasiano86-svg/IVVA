@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { CalendarSync, Check } from "lucide-react";
+import GoogleImportar from "@/components/google-importar";
 import { createClient } from "@/lib/supabase/server";
 import { googleConfigurado } from "@/lib/google-agenda";
 
@@ -10,9 +11,10 @@ export default async function GoogleAgendaAtalho() {
     data: { user },
   } = await supabase.auth.getUser();
   const { data: conexao } = user
-    ? await supabase.from("google_agenda_conexoes").select("email, ativo").eq("user_id", user.id).maybeSingle()
+    ? await supabase.from("google_agenda_conexoes").select("email, ativo, importar").eq("user_id", user.id).maybeSingle()
     : { data: null };
   const conectado = Boolean(conexao?.ativo);
+  const { data: perfil } = user ? await supabase.from("users").select("professional_id").eq("id", user.id).maybeSingle() : { data: null };
   const disponivel = googleConfigurado();
 
   return (
@@ -42,6 +44,11 @@ export default async function GoogleAgendaAtalho() {
         </a>
       ) : (
         <span className="text-[12.5px] font-semibold text-ink-faint">Em breve nesta conta.</span>
+      )}
+      {conexao?.ativo && (
+        <div className="w-full border-t border-border pt-3">
+          <GoogleImportar escolha={conexao.importar} naAgenda={Boolean(perfil?.professional_id)} />
+        </div>
       )}
     </div>
   );

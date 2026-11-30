@@ -79,6 +79,29 @@ export default async function CalendarioPage() {
     papel: c.role === "dono" ? "dono" : "profissional",
   }));
 
+  // O que já estava marcado no Google (só para quem escolheu bloquear ou mostrar).
+  const { data: ocupados } = await supabase.rpc("google_agenda_ocupados_visiveis");
+  const doGoogle: EventoAgenda[] = (
+    (ocupados ?? []) as { id: number; professional_id: string | null; inicio: string; fim: string; titulo: string; bloqueia: boolean }[]
+  ).map((o) => {
+    const prof = (profissionais ?? []).find((p) => p.id === o.professional_id);
+    return {
+      id: `google-${o.id}`,
+      title: `${o.bloqueia ? "Bloqueado" : "Google"} · ${o.titulo}${prof && (profissionais ?? []).length > 1 ? ` (${prof.nome})` : ""}`,
+      start: new Date(o.inicio),
+      end: new Date(o.fim),
+      cor: prof?.cor ?? "#8a8a99",
+      contato: o.titulo,
+      contatoId: null,
+      telefone: null,
+      profissional: prof?.nome ?? "—",
+      profissionalId: o.professional_id,
+      servico: null,
+      status: o.bloqueia ? "bloqueado" : "no Google",
+      google: true,
+    };
+  });
+
   const eventos: EventoAgenda[] = (agendamentos ?? []).map((ag) => {
     const contato = ag.contacts as unknown as { id: string; nome: string; telefone: string | null } | null;
     const prof = ag.professionals as unknown as { id: string; nome: string; cor: string } | null;
@@ -216,7 +239,7 @@ export default async function CalendarioPage() {
         </div>
       </details>
 
-      <CalendarView eventos={eventos} profissionais={profissionais ?? []} termos={{ profissional: termos.profissional, servico: termos.servico }} />
+      <CalendarView eventos={[...eventos, ...doGoogle]} profissionais={profissionais ?? []} termos={{ profissional: termos.profissional, servico: termos.servico }} />
     </div>
   );
 }

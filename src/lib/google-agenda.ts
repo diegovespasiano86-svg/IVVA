@@ -217,3 +217,84 @@ export async function sincronizarGoogleAgenda(
   }
   return total;
 }
+
+type EventoGoogle = {
+  id: string;
+  status?: string;
+  summary?: string;
+  description?: string;
+  transparency?: string;
+  eventType?: string;
+  start?: { dateTime?: string; date?: string };
+  end?: { dateTime?: string; date?: string };
+  attendees?: { self?: boolean; responseStatus?: string }[];
+};
+
+/** Evento que ocupa a pessoa: fora os cancelados, "disponível", recusados, aniversários e os criados pela ivva. */
+function ocupa(e: EventoGoogle) {
+  return (
+    e.status !== "cancelled" &&
+    e.transparency !== "transparent" &&
+    e.eventType !== "workingLocation" &&
+    e.eventType !== "birthday" &&
+    !e.description?.includes("Agendado pela ivva") &&
+    !e.attendees?.some((a) => a.self && a.responseStatus === "declined")
+  );
+}
+
+// Dia inteiro vem sem hora: vale da meia-noite à meia-noite no horário de Brasília.
+const instante = (d?: { dateTime?: string; date?: string }) => d?.dateTime ?? (d?.date ? `${d.date}T00:00:00-03:00` : null);
+
+/**
+ * Traz do Google os compromissos de ontem até 60 dias, para quem escolheu bloquear ou mostrar.
+ * Nunca lança erro. Para sozinho no prazo; quem ficou de fora vai primeiro na próxima rodada.
+ */
+export async function importarOcupados(tenantId: string | null, prazoMs = 15_000) {
+  const total = { conexoes: 0, compromissos: 0, falhas: 0 };
+  const secret = process.env.WHATSAPP_WEBHOOK_INTERNAL_SECRET;
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!googleConfigurado() || !secret || !url || !anon) return total;
+  const sb = createClient(url, anon);
+  const comeco = Date.now();
+  const { data, error } = await sb.rpc("google_agenda_para_importar", { p_secret: secret, p_tenant_id: tenantId });
+  if (error) console.error("[google-agenda] falha ao listar para importar", error.message);
+
+  for (const c of (data ?? []) as { id: string; refresh_token_enc: string }[]) {
+    if (Date.now() - comeco > prazoMs) break;
+    try {
+      const acesso = await tokenDeAcesso(decifrar(c.refresh_token_enc));
+      const de = new Date(Date.now() - 24 * 3600_000);
+      const ate = new Date(Date.now() + 60 * 24 * 3600_000);
+      const itens: { id: string; inicio: string; fim: string; titulo: string }[] = [];
+      let pagina = "";
+      for (let i = 0; i < 4; i++) {
+        const q = new URLSearchParams({ timeMin: de.toISOString(), timeMax: ate.toISOString(), singleEvents: "true", orderBy: "startTime", maxResults: "250" });
+        if (pagina) q.set("pageToken", pagina);
+        const r = await fetch(`${API}?${q}`, { headers: { authorization: `Bearer ${acesso}` }, cache: "no-store", signal: AbortSignal.timeout(8000) });
+        const j = (await r.json()) as { items?: EventoGoogle[]; nextPageToken?: string; error?: { message?: string } };
+        if (!r.ok) throw new Error(j.error?.message ?? `HTTP ${r.status}`);
+        for (const e of j.items ?? []) {
+          const inicio = instante(e.start);
+          const fim = instante(e.end);
+          if (ocupa(e) && inicio && fim) itens.push({ id: e.id, inicio, fim, titulo: e.summary ?? "Compromisso" });
+        }
+        if (!j.nextPageToken) break;
+        pagina = j.nextPageToken;
+      }
+      const { error: erroSalvar } = await sb.rpc("google_agenda_ocupados_salvar", { p_secret: secret, p_conexao_id: c.id, p_itens: itens });
+      if (erroSalvar) throw new Error(erroSalvar.message);
+      total.conexoes++;
+      total.compromissos += itens.length;
+    } catch (e) {
+      const err = e as Error & { revogado?: boolean };
+      total.falhas++;
+      console.error("[google-agenda] falha ao importar", c.id, err.message);
+      // Falha passageira não vira aviso na tela; acesso removido desliga a conexão.
+      if (err.revogado) {
+        await sb.rpc("google_agenda_erro", { p_secret: secret, p_conexao_id: c.id, p_erro: "O acesso foi removido no Google. Conecte de novo.", p_desativar: true });
+      }
+    }
+  }
+  return total;
+}
