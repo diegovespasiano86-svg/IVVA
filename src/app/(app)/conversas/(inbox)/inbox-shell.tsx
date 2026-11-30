@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Activity, ArrowLeft, BarChart3, Bot, Check, ChevronDown, Clock, EllipsisVertical, MessagesSquare, Pin, Search, UserRound, X } from "lucide-react";
 import { lerRecebida } from "@/lib/midia-recebida";
 import Menu from "./menu";
+import { assumirConversa, restaurarBot } from "../actions";
 import { alternar, useMarcas } from "./marcas";
 
 export type InboxItem = {
@@ -22,6 +23,8 @@ export type InboxItem = {
   atribuidoNome: string | null;
   /** mensagens do cliente depois da última resposta */
   semResposta: number;
+  /** estrela, "só humano" ou silêncio: passar ao robô tira a marca */
+  soHumano: boolean;
 };
 
 type Filtro = "todas" | "naolidas" | "humano" | "minhas" | "bot" | "encerrada";
@@ -218,7 +221,7 @@ export default function InboxShell({
                       </span>
                       {i.fixada && <Pin size={15} className="shrink-0 rotate-45" aria-label="Conversa fixada" />}
                       {i.naoLida && <span className="wa-contador" aria-label="Não lida">{i.pendentes || ""}</span>}
-                      <span className="w-0 shrink-0 transition-[width] group-hover:w-6 group-focus-within:w-6" />
+                      <span className={`w-0 shrink-0 transition-[width] ${i.status === "humano" && !i.soHumano ? "group-hover:w-14 group-focus-within:w-14" : "group-hover:w-6 group-focus-within:w-6"}`} />
                     </span>
                     {(i.status === "humano" || i.sac || i.atribuidoNome || j) && i.status !== "encerrada" && (
                       <span className="mt-0.5 flex gap-1 overflow-hidden">
@@ -230,7 +233,15 @@ export default function InboxShell({
                     )}
                   </span>
                 </Link>
-                <div className="absolute bottom-3 right-2 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100">
+                <div className="absolute bottom-3 right-2 flex items-center gap-1 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100">
+                  {i.status === "humano" && !i.soHumano && (
+                    <form action={restaurarBot}>
+                      <input type="hidden" name="conversation_id" value={i.id} />
+                      <button type="submit" title="Passar para o robô" aria-label={`Passar ${i.nome} para o robô`} className="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--wa-acao)] text-white">
+                        <Bot size={16} />
+                      </button>
+                    </form>
+                  )}
                   <Menu rotulo={`Opções de ${i.nome}`} botao={<ChevronDown size={19} />} className="flex h-6 w-6 items-center justify-center text-[var(--wa-fraco)]">
                     <button type="button" onClick={() => mudar((m) => ({ ...m, fixadas: alternar(m.fixadas, i.id) }))}>
                       <Pin size={17} /> {i.fixada ? "Desafixar conversa" : "Fixar conversa"}
@@ -247,6 +258,15 @@ export default function InboxShell({
                     >
                       <Check size={17} /> {i.naoLida ? "Marcar como lida" : "Marcar como não lida"}
                     </button>
+                    {i.status !== "encerrada" && (
+                      <form action={i.status === "humano" ? restaurarBot : assumirConversa}>
+                        <input type="hidden" name="conversation_id" value={i.id} />
+                        <button type="submit">
+                          {i.status === "humano" ? <Bot size={17} /> : <UserRound size={17} />}
+                          {i.status === "bot" ? "Eu atendo" : i.soHumano ? "Passar ao robô (tira o só você)" : "Passar para o robô"}
+                        </button>
+                      </form>
+                    )}
                   </Menu>
                 </div>
               </li>

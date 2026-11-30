@@ -2,6 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import AutoRefresh from "@/components/auto-refresh";
 import InboxShell, { type InboxItem } from "./inbox-shell";
 import "./whats.css";
+import { estadoRobo } from "@/lib/robo-atendimento";
 
 const JANELA_MS = 24 * 60 * 60 * 1000;
 
@@ -10,7 +11,7 @@ export default async function InboxLayout({ children }: { children: React.ReactN
 
   const { data: conversas } = await supabase
     .from("conversations")
-    .select("id, status, created_at, updated_at, handoff_motivo, assigned_user_id, contacts(nome, telefone)")
+    .select("id, status, created_at, updated_at, handoff_motivo, assigned_user_id, contacts(nome, telefone, favorito, robo_modo, robo_silenciado_ate)")
     .order("updated_at", { ascending: false })
     .limit(100);
 
@@ -53,7 +54,7 @@ export default async function InboxLayout({ children }: { children: React.ReactN
   }
 
   const items: InboxItem[] = (conversas ?? []).map((c) => {
-    const contato = c.contacts as unknown as { nome: string; telefone: string } | null;
+    const contato = c.contacts as unknown as { nome: string; telefone: string; favorito: boolean | null; robo_modo: string | null; robo_silenciado_ate: string | null } | null;
     const u = ultima.get(c.id);
     const doCliente = ultimaDoCliente.get(c.id);
     return {
@@ -68,6 +69,7 @@ export default async function InboxLayout({ children }: { children: React.ReactN
       atribuidoA: c.assigned_user_id ?? null,
       atribuidoNome: c.assigned_user_id ? nomePorId.get(c.assigned_user_id)?.split(" ")[0] ?? null : null,
       semResposta: semResposta.get(c.id) ?? 0,
+      soHumano: Boolean(contato?.favorito) || estadoRobo(contato?.robo_modo, contato?.robo_silenciado_ate).tipo !== "atende",
       janelaAte: doCliente ? new Date(new Date(doCliente).getTime() + JANELA_MS).toISOString() : null,
     };
   });
