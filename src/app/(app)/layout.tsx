@@ -189,7 +189,7 @@ export default async function AppLayout({
   const diasSemCartao = testeSemCartao ? Math.max(0, Math.ceil((Date.parse(testeSemCartao.fim) - Date.now()) / 86400000)) : 0;
 
   const alertHrefs = [
-    ...(chamadosAbertos > 0 ? ["/conta"] : []),
+    ...(chamadosAbertos > 0 ? ["/assinatura"] : []),
     ...(aguardandoHumano > 0 ? ["/conversas"] : []),
     ...(sugestoesPendentes > 0 ? ["/base-conhecimento"] : []),
     ...(tarefasCrm.hoje + tarefasCrm.atrasadas > 0 ? ["/crm"] : []),

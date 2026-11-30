@@ -134,7 +134,7 @@ export async function conectarWhatsApp(
     await solicitarSincronizacaoCoexistencia(phoneNumberId, accessToken);
   }
 
-  revalidatePath("/conta");
+  revalidatePath("/assinatura");
   revalidatePath("/canais");
   revalidatePath("/", "layout");
   return undefined;
@@ -263,7 +263,7 @@ export async function conectarWhatsAppEmbedded(params: {
     await solicitarSincronizacaoCoexistencia(phoneNumberId, accessToken);
   }
 
-  revalidatePath("/conta");
+  revalidatePath("/assinatura");
   revalidatePath("/canais");
   revalidatePath("/", "layout");
   return { erro: null };
@@ -293,7 +293,7 @@ export async function pedirAjudaWhatsApp(formData: FormData) {
     mensagem: mensagem || null,
   });
 
-  revalidatePath("/conta");
+  revalidatePath("/assinatura");
   revalidatePath("/canais");
   revalidatePath("/", "layout");
 }
@@ -393,7 +393,7 @@ export async function desconectarWhatsApp() {
     .eq("tenant_id", perfil.tenant_id);
   if (error) throw new Error("Não foi possível desconectar o WhatsApp.");
 
-  revalidatePath("/conta");
+  revalidatePath("/assinatura");
   revalidatePath("/canais");
   revalidatePath("/", "layout");
 }

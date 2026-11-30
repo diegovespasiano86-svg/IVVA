@@ -147,7 +147,6 @@ export const NAV_GROUPS: NavGroup[] = [
     icon: Settings,
     bottom: true,
     items: [{ href: "/equipe", label: "Equipe", roles: DONO },
-      { href: "/conta", label: "Plano e consumo", roles: DONO },
       { href: "/assinatura", label: "Minha assinatura", roles: DONO },
       { href: "/indique", label: "Indique e ganhe", roles: DONO }],
   },

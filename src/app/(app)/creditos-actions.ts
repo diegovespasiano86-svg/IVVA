@@ -44,8 +44,8 @@ export async function comprarCreditos(_prevState: string | undefined): Promise<s
       tenantId: perfil.tenant_id,
       conversas: PACOTE_AVULSO.conversas,
       valorCentavos: PACOTE_AVULSO.valorCentavos,
-      successUrl: `${origin}/conta?creditos=ok`,
-      cancelUrl: `${origin}/conta?creditos=cancelado`,
+      successUrl: `${origin}/assinatura?creditos=ok`,
+      cancelUrl: `${origin}/assinatura?creditos=cancelado`,
     });
   } catch (err) {
     return err instanceof Error ? err.message : "Falha ao abrir o pagamento dos créditos.";

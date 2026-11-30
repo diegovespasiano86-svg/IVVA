@@ -13,7 +13,7 @@ const GRUPOS: { titulo: string; perguntas: Pergunta[] }[] = [
         q: "Como vejo meu plano, minhas faturas ou troco o cartão?",
         a: (
           <>
-            Em <Link href="/assinatura">Minha assinatura</Link> (menu do seu nome, em Conta e assinatura). Lá ficam o plano, o valor, as faturas e o botão
+            Em <Link href="/assinatura">Minha assinatura</Link> (menu do seu nome ou Configurações). Lá ficam o plano, o valor, as faturas e o botão
             para trocar o cartão ou o plano.
           </>
         ),

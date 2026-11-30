@@ -334,10 +334,10 @@ export default function AppShell({
                   </div>
                   {role === "dono" && (
                     <Link
-                      href="/conta"
+                      href="/assinatura"
                       className="mt-1 block rounded-lg px-3 py-2 text-[13px] font-semibold text-ink-soft hover:bg-surface-soft hover:text-ink"
                     >
-                      Plano e consumo
+                      Minha assinatura
                     </Link>
                   )}
                   <button

@@ -325,7 +325,7 @@ export const GUIAS: Guia[] = [
     passos: [
       "Em Equipe, convide a pessoa e escolha o que ela pode fazer.",
       "Em Meu robô → Jeito de atender, no fim da tela, troque os nomes (cliente, paciente, aluno…).",
-      "Em Plano e consumo, acompanhe as conversas do mês e compre extras se precisar.",
+      "Em Minha assinatura, acompanhe as conversas do mês e compre extras se precisar.",
     ],
     soDono: true,
   },

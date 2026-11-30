@@ -77,6 +77,18 @@ export async function updateSession(request: NextRequest) {
       .eq("id", user.id)
       .maybeSingle();
 
+    // Assinatura em atraso/cancelada (avisado pelo webhook da Stripe) trava o resto do sistema,
+    // mas nunca Minha assinatura — é lá que o dono corrige o pagamento. Vem antes da checagem de
+    // perfil para o usuário comum de um negócio bloqueado não ficar em um vai e volta sem fim.
+    const naAssinatura = pathname.startsWith("/assinatura") || pathname === "/conta";
+    if ((perfil?.tenants as unknown as { acesso_bloqueado: boolean } | null)?.acesso_bloqueado) {
+      if (naAssinatura) return response;
+      const url = request.nextUrl.clone();
+      url.pathname = "/assinatura";
+      url.search = "?bloqueado=1";
+      return NextResponse.redirect(url);
+    }
+
     // Profissional é usuário comum: só entra nas telas liberadas a ele (ver rotaPermitida em
     // nav.ts). O menu já esconde o resto, e aqui quem digita o endereço também é barrado.
     // Cobre as telas e as ações delas, que chegam pelo mesmo endereço.
@@ -85,19 +97,6 @@ export async function updateSession(request: NextRequest) {
       const url = request.nextUrl.clone();
       url.pathname = "/dashboard";
       url.search = "";
-      return NextResponse.redirect(url);
-    }
-
-    // Assinatura em atraso/cancelada (avisado pelo webhook da Stripe) trava
-    // o resto do sistema, mas nunca /conta — é lá que o dono corrige o
-    // pagamento (botão "Gerenciar assinatura").
-    const bloqueado =
-      !pathname.startsWith("/conta") &&
-      (perfil?.tenants as unknown as { acesso_bloqueado: boolean } | null)?.acesso_bloqueado;
-    if (bloqueado) {
-      const url = request.nextUrl.clone();
-      url.pathname = "/conta";
-      url.searchParams.set("bloqueado", "1");
       return NextResponse.redirect(url);
     }
   }
