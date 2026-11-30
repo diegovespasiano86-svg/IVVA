@@ -179,51 +179,6 @@ export async function GET(request: NextRequest) {
     }
   }
 
-  // Recuperação de conversa esfriada: 1º/2º toque de quem recebeu uma
-  // proposta de horário e nunca confirmou, e fecha (outreach_task) quem
-  // não respondeu aos dois toques.
-  const { data: recuperacaoData, error: recuperacaoError } = await supabase.rpc(
-    "ia_recuperar_conversas_esfriadas",
-    { p_secret: secret },
-  );
-  if (recuperacaoError) {
-    console.error("[cron pos-venda] erro ao recuperar conversas esfriadas", recuperacaoError);
-  }
-  const recuperacao = (recuperacaoData ?? { esfriadas: 0, avisar: [] }) as {
-    esfriadas: number;
-    avisar: {
-      contact_telefone: string;
-      texto: string;
-      phone_number_id: string;
-      access_token: string;
-    }[];
-  };
-
-  let recuperacaoTocada = 0;
-  let recuperacaoPausada = 0;
-  for (const item of recuperacao.avisar) {
-    if (
-      !(await podeEnviarAutomatico(supabase, secret, {
-        phoneNumberId: item.phone_number_id,
-        telefone: item.contact_telefone,
-      }))
-    ) {
-      recuperacaoPausada++;
-      continue;
-    }
-
-    try {
-      await sendWhatsAppText(
-        { phoneNumberId: item.phone_number_id, token: item.access_token },
-        item.contact_telefone,
-        item.texto,
-      );
-      recuperacaoTocada++;
-    } catch (err) {
-      console.error("[cron pos-venda] falha ao mandar toque de recuperação", err);
-    }
-  }
-
   // Resumo de conversas por IA: roda por último, pra não atrasar os
   // envios de WhatsApp acima se a API do Claude estiver lenta.
   const resumos = await processarResumosPendentes(supabase, secret);
@@ -360,9 +315,6 @@ export async function GET(request: NextRequest) {
     listaEsperaExpirados: listaEspera.expirados,
     listaEsperaAvisados,
     listaEsperaPausados,
-    recuperacaoEsfriadas: recuperacao.esfriadas,
-    recuperacaoTocada,
-    recuperacaoPausada,
     resumosGerados: resumos.resumidas,
     resumosFalhas: resumos.falhas,
     historicoResumido: resumosHistorico.resumidos,

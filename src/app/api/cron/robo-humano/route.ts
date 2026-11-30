@@ -2,6 +2,7 @@ import { type NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { sendWhatsAppText } from "@/lib/whatsapp";
 import { podeEnviarAutomatico } from "@/lib/automacao";
+import { enviarResgates } from "@/lib/resgate";
 import {
   decidirAcao,
   montarNota,
@@ -9,6 +10,7 @@ import {
   textoAvisoEncerramento,
   textoLembrete,
   textoPerguntarEncerrar,
+  type ConfigEncerramento,
   type LinhaPendente,
 } from "@/lib/robo-humano";
 
@@ -35,6 +37,9 @@ async function tratar(request: NextRequest) {
   if (!secret) return NextResponse.json({ ok: false, erro: "segredo interno ausente" });
 
   const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!);
+  const resgates = await enviarResgates(supabase, secret);
+  const { data: prazos } = await supabase.rpc("robo_encerramento_config", { p_secret: secret });
+
   const { data, error } = await supabase.rpc("robo_humano_pendentes", { p_secret: secret });
   if (error) {
     console.error("[cron robo-humano] erro ao listar", error);
@@ -54,7 +59,7 @@ async function tratar(request: NextRequest) {
 
   for (const l of linhas) {
     if (Date.now() - inicio > 50_000) break; // deixa o resto para a próxima rodada
-    const acao = decidirAcao(l, agora);
+    const acao = decidirAcao(l, agora, (prazos as Record<string, ConfigEncerramento> | null)?.[l.tenant_id]);
     if (!acao) continue;
 
     try {
@@ -108,7 +113,7 @@ async function tratar(request: NextRequest) {
     }
   }
 
-  return NextResponse.json({ ok: true, ...resumo });
+  return NextResponse.json({ ok: true, resgates, ...resumo });
 }
 
 export const GET = tratar;

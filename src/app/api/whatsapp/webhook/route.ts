@@ -545,6 +545,7 @@ type ResultadoInbound = {
   conversation_status: string;
   contact_id: string;
   contact_nome: string;
+  contact_telefone: string;
   contact_is_novo: boolean;
   contact_como_conheceu?: string | null;
   whatsapp_phone_number_id: string;
@@ -921,6 +922,20 @@ async function processarMensagem(params: {
 
   // Conversa já está com um humano — a IA não responde, o dono/equipe
   // responde manualmente pelo /conversas.
+  // Horário do robô definido pelo dono: fora dele, a conversa fica com a equipe (com um aviso opcional).
+  const { data: horario } = await supabase.rpc("robo_regra_horario", { p_secret: internalSecret, p_conversation_id: resultado.conversation_id });
+  if (horario?.atende === false) {
+    if (horario.aviso) {
+      try {
+        await sendWhatsAppText({ phoneNumberId: resultado.whatsapp_phone_number_id, token: resultado.whatsapp_access_token }, resultado.contact_telefone, horario.aviso);
+      } catch (err) {
+        console.error("[webhook] falha ao enviar o aviso de fora do horário", err);
+      }
+    }
+    return;
+  }
+  if (horario?.voltou) resultado.conversation_status = "bot";
+
   // Exceção: a regra do dono devolve ao robô depois de um tempo sem resposta da equipe.
   if (resultado.conversation_status !== "bot") {
     const { data: voltou } = await supabase.rpc("robo_regra_retorno", { p_secret: internalSecret, p_conversation_id: resultado.conversation_id });

@@ -20,8 +20,6 @@ type BotSettings = {
   bot_pausado: boolean;
   lista_espera_ativo: boolean;
   modo_sugerir?: boolean;
-  recuperar_conversa_ativo: boolean;
-  recuperar_conversa_primeiro_toque_min: number;
   indicacao_recompensa_ativo: boolean;
   indicacao_recompensa_texto: string | null;
   responder_audio_ativo: boolean;
@@ -71,33 +69,9 @@ export default function BotSettingsForm({
         </p>
 
         <div className="flex flex-col gap-4">
-          <div>
-            <label className="mb-2 flex items-center gap-2 text-[12.5px] font-semibold">
-              <input className="toggle"
-                type="checkbox"
-                name="recuperar_conversa_ativo"
-                defaultChecked={s?.recuperar_conversa_ativo ?? true}
-              />
-              Recuperar conversa esfriada
-            </label>
-            <p className="mb-2 text-[11.5px] text-ink-faint">
-              Cliente pergunta preço/horário e some sem confirmar — a ivva
-              manda um toque leve depois de um tempo e, se ainda assim não
-              responder, um segundo toque mais suave 24h depois. Sem
-              resposta nos dois, vira tarefa pra você em Tarefas.
-            </p>
-            <label htmlFor="recuperar_conversa_primeiro_toque_min" className="!mb-1">
-              1º toque depois de quantos minutos
-            </label>
-            <input
-              id="recuperar_conversa_primeiro_toque_min"
-              name="recuperar_conversa_primeiro_toque_min"
-              type="number"
-              min={5}
-              defaultValue={s?.recuperar_conversa_primeiro_toque_min ?? 45}
-              className="input w-32"
-            />
-          </div>
+          <p className="text-[12.5px] text-ink-soft">
+            O resgate de quem sumiu agora fica em <a href="/robo/regras" className="font-semibold text-purple">Regras do robô</a>.
+          </p>
 
           <div className="border-t border-teal/20 pt-4">
             <label className="mb-2 flex items-center gap-2 text-[12.5px] font-semibold">

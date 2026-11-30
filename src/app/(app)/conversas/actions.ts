@@ -223,7 +223,7 @@ export async function restaurarBot(formData: FormData) {
   const supabase = await createClient();
   const { data: conversa } = await supabase
     .from("conversations")
-    .update({ status: "bot", handoff_motivo: null, handoff_em: null })
+    .update({ status: "bot", handoff_motivo: null, handoff_em: null, reclamacao: false })
     .eq("id", conversationId)
     .neq("status", "encerrada")
     .select("contact_id")

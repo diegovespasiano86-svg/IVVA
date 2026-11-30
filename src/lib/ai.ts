@@ -291,6 +291,7 @@ const TOOLS = [
       type: "object",
       properties: {
         motivo: { type: "string", description: "Por que está pedindo handoff" },
+        reclamacao: { type: "boolean", description: "true quando o cliente está reclamando" },
       },
       required: ["motivo"],
     },
@@ -417,6 +418,27 @@ type ClaudeMessage = {
   role: "user" | "assistant";
   content: string | ClaudeContentBlock[];
 };
+
+type RegrasChamada = { reclama: boolean; desconto: boolean; naosabe: boolean; palavras: string | null };
+
+function linhasChamada(r: RegrasChamada) {
+  return [
+    "REGRAS DO DONO PARA CHAMAR A EQUIPE (valem acima das orientações gerais sobre isso):",
+    "- Cliente pediu para falar com uma pessoa: chame solicitar_atendimento_humano.",
+    r.reclama
+      ? "- Cliente reclamou: chame solicitar_atendimento_humano com reclamacao=true."
+      : "- Reclamação simples: acolha e resolva você. Só chame a equipe se for grave, com reclamacao=true.",
+    r.desconto
+      ? "- Cliente pediu desconto fora das promoções cadastradas: chame solicitar_atendimento_humano."
+      : "- Pedido de desconto: NÃO chame a equipe. Explique com gentileza o que está incluso e ofereça só promoções cadastradas.",
+    r.naosabe
+      ? "- Não sabe responder com segurança: chame solicitar_atendimento_humano."
+      : "- Não sabe responder: diga que não tem essa informação, sem inventar, e siga ajudando; NÃO chame a equipe só por isso.",
+    r.palavras?.trim() ? `- Se o cliente usar alguma destas palavras ou expressões, chame solicitar_atendimento_humano: ${r.palavras.trim()}.` : "",
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
 
 /** Só existe quando o dono ligou as regras de funil. */
 const FERRAMENTA_FUNIL = {
@@ -603,6 +625,7 @@ async function executarFerramenta(
   }
 
   if (nome === "solicitar_atendimento_humano") {
+    if (input.reclamacao === true) await supabase.rpc("ia_marcar_reclamacao", { p_secret: secret, p_conversation_id: ctx.conversationId });
     await supabase.rpc("ia_solicitar_handoff", {
       p_secret: secret,
       p_conversation_id: ctx.conversationId,
@@ -883,9 +906,13 @@ export async function gerarRespostaWhatsApp(
   const { data: funil } = await (await import("@supabase/supabase-js"))
     .createClient(supabaseUrl, anonKey)
     .rpc("ia_funil_config", { p_secret: secret, p_tenant_id: ctx.tenantId });
+  const { data: chamada } = await (await import("@supabase/supabase-js"))
+    .createClient(supabaseUrl, anonKey)
+    .rpc("ia_regras_chamada", { p_secret: secret, p_tenant_id: ctx.tenantId });
   const system = [
     montarSystemPrompt(ctx),
     funil ? linhasFunil((funil as { venda_modo: string }).venda_modo) : "",
+    chamada ? linhasChamada(chamada as RegrasChamada) : "",
     midias.length > 0
       ? `FOTOS E VÍDEOS: envie com a ferramenta enviar_midia, seguindo as regras do dono abaixo. Para a empresa use o alvo "empresa". Linhas do histórico que começam com 📎 são registros automáticos do sistema sobre o que já foi enviado: nunca escreva essas linhas você mesmo; para enviar, use a ferramenta.\nRegras do dono:\n${descreverRegras(regras)}\nFotos e vídeos disponíveis:\n${descreverMidias(midias)}`
       : "",

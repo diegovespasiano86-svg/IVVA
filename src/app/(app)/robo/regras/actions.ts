@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { EVENTOS_FUNIL } from "@/lib/funil-eventos";
+import type { Mais } from "./mais";
 import { FATOR, type UnidadeRetorno } from "@/lib/regra-retorno";
 
 export async function salvarRegras(_prev: string | undefined, formData: FormData) {
@@ -18,6 +19,21 @@ export async function salvarRegras(_prev: string | undefined, formData: FormData
   const n = Math.round(Number(formData.get("volta_n")) || 30);
   const marcado = (campo: string) => formData.get(campo) === "on";
 
+  let mais: Partial<Mais>;
+  try {
+    mais = JSON.parse(String(formData.get("mais")));
+  } catch {
+    return "Não consegui ler as escolhas. Atualize a página.";
+  }
+  const entre = (v: unknown, min: number, max: number, padrao: number) => Math.min(max, Math.max(min, Math.round(Number(v) || padrao)));
+  const texto = (v: unknown) => String(v ?? "").trim().slice(0, 500) || null;
+  const hora = (v: unknown, padrao: string) => (/^\d{2}:\d{2}$/.test(String(v)) ? String(v) : padrao);
+  const dias = (Array.isArray(mais.atende_dias) ? mais.atende_dias : []).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6);
+  if (mais.atende_modo !== "sempre" && dias.length === 0) return "Marque pelo menos um dia no horário do robô.";
+  const resgateDe = entre(mais.resgate_de, 0, 23, 8);
+  const resgateAte = entre(mais.resgate_ate, 1, 24, 20);
+  if (resgateAte <= resgateDe) return "No resgate, a hora final precisa ser depois da inicial.";
+
   const { error } = await supabase.from("bot_settings").upsert(
     {
       tenant_id: perfil.tenant_id,
@@ -32,6 +48,27 @@ export async function salvarRegras(_prev: string | undefined, formData: FormData
       funil_regras: marcado("funil_ativo")
         ? Object.fromEntries(EVENTOS_FUNIL.map((e) => [e.id, String(formData.get(`funil_${e.id}`) ?? "")]))
         : null,
+      atende_modo: mais.atende_modo === "fora" || mais.atende_modo === "dentro" ? mais.atende_modo : "sempre",
+      atende_de: hora(mais.atende_de, "09:00"),
+      atende_ate: hora(mais.atende_ate, "19:00"),
+      atende_dias: dias,
+      atende_aviso: texto(mais.atende_aviso),
+      chama_reclama: Boolean(mais.chama_reclama),
+      chama_desconto: Boolean(mais.chama_desconto),
+      chama_naosabe: Boolean(mais.chama_naosabe),
+      chama_palavras: texto(mais.chama_palavras),
+      nunca_voltar_reclamacao: Boolean(mais.nunca_voltar_reclamacao),
+      recuperar_conversa_ativo: Boolean(mais.resgate_ativo),
+      resgate_escopo: mais.resgate_escopo === "qualquer" ? "qualquer" : "proposta",
+      resgate_toques: mais.resgate_toques === 1 ? 1 : 2,
+      recuperar_conversa_primeiro_toque_min: entre(mais.resgate_min, 5, 1200, 45),
+      resgate_segundo_horas: entre(mais.resgate_segundo_horas, 2, 23, 20),
+      resgate_de: resgateDe,
+      resgate_ate: resgateAte,
+      resgate_texto: texto(mais.resgate_texto),
+      enc_ativo: Boolean(mais.enc_ativo),
+      enc_perguntar_min: entre(mais.enc_perguntar_min, 15, 1200, 60),
+      enc_aviso_horas: entre(mais.enc_aviso_horas, 12, 23, 21),
       updated_at: new Date().toISOString(),
     },
     { onConflict: "tenant_id" },

@@ -4,6 +4,7 @@ import { startTransition, useActionState, useState } from "react";
 import { duracao, emUnidade, FATOR, type UnidadeRetorno } from "@/lib/regra-retorno";
 import { salvarRegras } from "./actions";
 import Funil, { regrasIniciais, type Estagio, type VendaModo } from "./funil";
+import { Chama, Encerramento, Horario, maisInicial, Resgate, type Mais } from "./mais";
 
 type Salvo = {
   volta_modo?: string;
@@ -39,7 +40,14 @@ function horaDepois(minutos: number) {
   return dias === 0 ? h : `${dias === 1 ? "No dia seguinte" : `${dias} dias depois`}, ${h}`;
 }
 
-export default function RegrasForm({ salvo, estagios }: { salvo: Salvo; estagios: Estagio[] }) {
+/** Pontos de partida: só preenchem a tela, nada vale antes de salvar. */
+const MODELOS: { nome: string; volta: [string, number]; venda: VendaModo; mais: Partial<Mais> }[] = [
+  { nome: "Robô faz quase tudo", volta: ["tempo", 15], venda: "auto", mais: { atende_modo: "sempre", chama_reclama: true, chama_desconto: false, chama_naosabe: true, resgate_ativo: true, resgate_escopo: "qualquer", resgate_toques: 2, enc_ativo: true } },
+  { nome: "Dividimos (recomendado)", volta: ["tempo", 30], venda: "ok", mais: { atende_modo: "sempre", chama_reclama: true, chama_desconto: true, chama_naosabe: true, resgate_ativo: true, resgate_escopo: "proposta", resgate_toques: 2, enc_ativo: true } },
+  { nome: "Eu no comando", volta: ["manual", 30], venda: "nao", mais: { atende_modo: "fora", chama_reclama: true, chama_desconto: true, chama_naosabe: true, resgate_ativo: false, enc_ativo: false } },
+];
+
+export default function RegrasForm({ salvo, estagios, agenda }: { salvo: Salvo; estagios: Estagio[]; agenda: { de: string; ate: string; dias: number[] } }) {
   const [resultado, acao, salvando] = useActionState(salvarRegras, undefined);
   const inicial = emUnidade(salvo?.volta_minutos ?? 30);
   const [modo, setModo] = useState(salvo?.volta_modo === "tempo" ? "tempo" : "manual");
@@ -55,6 +63,18 @@ export default function RegrasForm({ salvo, estagios }: { salvo: Salvo; estagios
   const [funilAtivo, setFunilAtivo] = useState(Boolean(salvo?.funil_regras));
   const [venda, setVenda] = useState<VendaModo>((salvo?.venda_modo as VendaModo) ?? "ok");
   const [regras, setRegras] = useState(() => regrasIniciais(estagios, salvo?.funil_regras));
+  const [mais, setMais] = useState(() => maisInicial(salvo as Record<string, unknown> | null, agenda));
+  const mudar = (m: Partial<Mais>) => setMais((a) => ({ ...a, ...m }));
+  const [modelo, setModelo] = useState("");
+  function usarModelo(m: (typeof MODELOS)[number]) {
+    setModelo(m.nome);
+    setModo(m.volta[0]);
+    setN(String(m.volta[1]));
+    setUnidade("minutos");
+    setVenda(m.venda);
+    setFunilAtivo(true);
+    mudar(m.mais);
+  }
   const numero = Math.max(1, Math.round(Number(n) || 1));
   const minutos = numero * FATOR[unidade];
 
@@ -67,7 +87,14 @@ export default function RegrasForm({ salvo, estagios }: { salvo: Salvo; estagios
   ];
   const ficha = [d.pedir_email && "E-mail: maria@exemplo.com", d.pedir_instagram && "Instagram: @maria.souza", d.coletar_origem && "Como conheceu: Instagram"].filter(Boolean) as string[];
 
+  const chamados = ["pede uma pessoa", mais.chama_reclama && "reclama", mais.chama_desconto && "pede desconto", mais.chama_naosabe && "faz uma pergunta que ele não sabe"].filter(Boolean);
   const resumo = [
+    mais.atende_modo === "sempre" ? "Atende 24 horas." : `Atende ${mais.atende_modo === "fora" ? "fora" : "dentro"} do horário das ${mais.atende_de} às ${mais.atende_ate}, nos dias marcados.`,
+    `Chama você quando o cliente ${chamados.join(", ")}${mais.chama_palavras.trim() ? " ou usa suas palavras" : ""}.`,
+    mais.resgate_ativo
+      ? `Resgate: ${mais.resgate_toques} mensagem(ns), a 1ª após ${mais.resgate_min} minutos, das ${mais.resgate_de}h às ${mais.resgate_ate}h, ${mais.resgate_escopo === "proposta" ? "só com horário ou proposta pendente" : "em qualquer conversa parada"}.`
+      : "Não manda resgate.",
+    mais.enc_ativo ? "Pergunta se pode encerrar e avisa antes de encerrar." : "Não manda mensagens de encerramento.",
     modo === "tempo"
       ? `Depois que você atende, o robô volta quando o cliente escrever após ${duracao(numero, unidade)} sem resposta sua, ou quando você clicar em Robô.`
       : "Depois que você atende, o robô só volta quando você clicar em Robô na conversa.",
@@ -83,12 +110,27 @@ export default function RegrasForm({ salvo, estagios }: { salvo: Salvo; estagios
       onSubmit={(e) => {
         e.preventDefault();
         const f = new FormData(e.currentTarget);
+        f.set("mais", JSON.stringify(mais));
         startTransition(() => acao(f));
       }}
       className="flex max-w-[980px] flex-col gap-4"
     >
       <section className="card px-5 py-4">
-        <p className="text-[15px] font-bold">1. Depois que você entra na conversa, quando o robô volta?</p>
+        <p className="mb-2 text-[13px] font-bold">Comece por um modelo pronto (depois ajuste o que quiser)</p>
+        <div className="flex flex-wrap gap-2">
+          {MODELOS.map((m) => (
+            <button key={m.nome} type="button" aria-pressed={modelo === m.nome} onClick={() => usarModelo(m)} className={`btn btn-sm ${modelo === m.nome ? "btn-primary" : "btn-secondary"}`}>
+              {m.nome}
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <Horario v={mais} mudar={mudar} />
+      <Chama v={mais} mudar={mudar} />
+
+      <section className="card px-5 py-4">
+        <p className="text-[15px] font-bold">3. Depois que você entra na conversa, quando o robô volta?</p>
         <p className="mb-3 text-[12.5px] text-ink-faint">Veja ao lado um exemplo do que vai acontecer.</p>
         <div className={CAIXA}>
           <div className="flex flex-col gap-2">
@@ -113,6 +155,12 @@ export default function RegrasForm({ salvo, estagios }: { salvo: Salvo; estagios
               💬 <b>Como passar para o robô:</b> na Caixa de atendimento, abra a conversa e clique em <b>Robô</b>, no topo. Para assumir de volta, clique em <b>Você</b>.
             </div>
             <p className="text-[11.5px] text-ink-faint">Conversas paradas há quase 24 horas são encerradas, e a próxima já começa com o robô. Clientes com estrela continuam só com você.</p>
+            {modo === "tempo" && (
+              <label className={OPCAO}>
+                <input type="checkbox" checked={mais.nunca_voltar_reclamacao} onChange={(e) => mudar({ nunca_voltar_reclamacao: e.target.checked })} className="mt-1 accent-[var(--purple)]" />
+                Em reclamação, o robô nunca volta sozinho
+              </label>
+            )}
           </div>
           <div className="flex flex-col gap-1.5 rounded-[12px] bg-surface-soft p-3">
             <Fala quem="14:00 · Você" minha>Prontinho, qualquer coisa me chama.</Fala>
@@ -124,7 +172,7 @@ export default function RegrasForm({ salvo, estagios }: { salvo: Salvo; estagios
       </section>
 
       <section className="card px-5 py-4">
-        <p className="text-[15px] font-bold">2. O que o robô pergunta e guarda?</p>
+        <p className="text-[15px] font-bold">4. O que o robô pergunta e guarda?</p>
         <p className="mb-3 text-[12.5px] text-ink-faint">Essas respostas preenchem seu CRM e organizam seu funil de vendas. O telefone é salvo sozinho.</p>
         <div className={CAIXA}>
           <div className="flex flex-col gap-2">
@@ -165,6 +213,9 @@ export default function RegrasForm({ salvo, estagios }: { salvo: Salvo; estagios
       </section>
 
       <Funil estagios={estagios} ativo={funilAtivo} setAtivo={setFunilAtivo} venda={venda} setVenda={setVenda} regras={regras} setRegras={setRegras} />
+
+      <Resgate v={mais} mudar={mudar} />
+      <Encerramento v={mais} mudar={mudar} />
 
       <section className="card px-5 py-4">
         <p className="mb-2 text-[15px] font-bold">Seu robô vai agir assim</p>

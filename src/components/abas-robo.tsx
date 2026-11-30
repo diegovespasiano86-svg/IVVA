@@ -6,7 +6,7 @@ const ABAS = [
   { href: "/base-conhecimento", rotulo: "Ensinar", icone: GraduationCap, sobre: "Tudo o que o robô sabe sobre o seu negócio." },
   { href: "/midias", rotulo: "Fotos e vídeos", icone: Images, sobre: "O que o robô mostra no WhatsApp, e quando." },
   { href: "/robo", rotulo: "Jeito de atender", icone: MessageCircle, sobre: "Como ele se apresenta e conversa com seus clientes." },
-  { href: "/robo/regras", rotulo: "Regras do robô", icone: SlidersHorizontal, sobre: "Quando ele volta depois de você e o que pergunta aos clientes." },
+  { href: "/robo/regras", rotulo: "Regras do robô", icone: SlidersHorizontal, sobre: "Quando atende, chama você, pergunta, vende, resgata e encerra." },
   { href: "/robo/automacoes", rotulo: "Automações", icone: Zap, sobre: "O que ele faz sozinho: vendas, pós-atendimento e comandos." },
   { href: "/robo/simulador", rotulo: "Testar", icone: FlaskConical, sobre: "Converse como se fosse o cliente. Nada é enviado de verdade." },
 ] as const;

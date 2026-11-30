@@ -34,6 +34,9 @@ export type LinhaPendente = {
   transcript: string | null;
 };
 
+/** Escolhas do dono (aba Regras do robô). Sem elas valem os prazos padrão. */
+export type ConfigEncerramento = { ativo: boolean; perguntar: number; aviso: number };
+
 export type Acao =
   | "observar"
   | "perguntar_encerrar"
@@ -77,7 +80,7 @@ function ms(iso: string | null | undefined) {
 }
 
 /** Decide o que fazer com UMA conversa agora. Devolve null quando é para esperar. */
-export function decidirAcao(l: LinhaPendente, agora: Date): Acao | null {
+export function decidirAcao(l: LinhaPendente, agora: Date, cfg?: ConfigEncerramento): Acao | null {
   const t = agora.getTime();
 
   // O robô perguntou "posso encerrar?" e o cliente não respondeu.
@@ -101,8 +104,11 @@ export function decidirAcao(l: LinhaPendente, agora: Date): Acao | null {
   const silencio = emHorarioSilencio(agora);
   const podeEnviar = l.aceita_mensagem_automatica && !!l.phone_number_id && !!l.access_token;
 
+  // Encerramento desligado: nenhuma mensagem; só fecha em silêncio quando a janela acaba.
+  if (cfg && !cfg.ativo) return !janelaAberta && t - (ms(l.humano_ultima_em) ?? ultima) >= PRAZOS.janela ? "encerrar_silencio" : null;
+
   if (l.humano_situacao === "resolvido") {
-    if (idade < PRAZOS.perguntarEncerrarApos) return null;
+    if (idade < (cfg ? cfg.perguntar * MIN : PRAZOS.perguntarEncerrarApos)) return null;
     if (!janelaAberta || !podeEnviar) return "encerrar_silencio";
     return silencio ? null : "perguntar_encerrar";
   }
@@ -113,7 +119,7 @@ export function decidirAcao(l: LinhaPendente, agora: Date): Acao | null {
   if (!podeEnviar) return t - (ultimaCliente as number) >= PRAZOS.janelaSegura ? "encerrar_silencio" : null;
 
   const idadeCliente = t - (ultimaCliente as number);
-  if (idadeCliente >= PRAZOS.avisoAposCliente) {
+  if (idadeCliente >= (cfg ? cfg.aviso * HORA : PRAZOS.avisoAposCliente)) {
     // À noite espera, a não ser que a janela feche antes do fim do silêncio: aí avisa já.
     const restanteJanela = PRAZOS.janela - idadeCliente;
     if (!silencio || restanteJanela <= msAteFimDoSilencio(agora)) return "avisar_encerrar";

@@ -55,7 +55,7 @@ export default function Funil(p: {
 
   return (
     <section className="card px-5 py-4">
-      <p className="text-[15px] font-bold">3. Venda e funil</p>
+      <p className="text-[15px] font-bold">5. Venda e funil</p>
       <p className="mb-3 text-[12.5px] text-ink-faint">O funil é o quadro do CRM: cada cliente é um cartão que anda pelas colunas.</p>
       <label className={`${OPCAO} mb-3`}>
         <input type="checkbox" name="funil_ativo" checked={p.ativo} onChange={(e) => p.setAtivo(e.target.checked)} className="mt-1 accent-[var(--purple)]" />
