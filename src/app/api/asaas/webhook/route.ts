@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { desativarLink, lerContaAsaas } from "@/lib/asaas";
+import { avisarCliente } from "@/lib/pedidos-envio";
+import { avisarEquipe } from "@/lib/push";
 
 // Aviso do Asaas (conta do negócio) de que uma cobrança foi paga. Autenticação: header "asaas-access-token"
 // com o token gerado para aquele negócio na conexão. Pagamento confirmado = baixa de estoque, comissão e relatórios
@@ -35,7 +37,7 @@ export async function POST(req: Request) {
   if (!chaves.length) return NextResponse.json({ ok: true });
 
   let chaveCobranca = chaves[0];
-  let r: { ok: boolean; motivo?: string; sem_registro?: boolean; repetido?: boolean } = { ok: false };
+  let r: { ok: boolean; motivo?: string; sem_registro?: boolean; repetido?: boolean; pedido_id?: string; pedido_status?: string } = { ok: false };
   for (const chave of chaves) {
     const { data, error } = await supabase.rpc("cobranca_paga", {
       p_secret: secret,
@@ -51,6 +53,20 @@ export async function POST(req: Request) {
     if (r.motivo !== "cobranca_desconhecida") break;
   }
   if (r.sem_registro) console.error("[asaas-webhook] pago, mas a baixa falhou (ver cobrancas.erro)", chaveCobranca);
+
+  // Pedido do WhatsApp pago: avisa o cliente (a equipe vê o pedido subir na fila). Nunca derruba a resposta ao Asaas.
+  if (r.ok && !r.repetido && r.pedido_id) {
+    try {
+      await avisarCliente(r.pedido_id, r.pedido_status === "em_preparo" ? "aprovado" : "recebido");
+      await avisarEquipe(tenantId as string, {
+        titulo: r.pedido_status === "em_preparo" ? "Pedido pago e em preparo" : "Pedido pago: aprove agora",
+        corpo: "Um cliente acabou de pagar pelo link. Abra a fila de pedidos.",
+        tag: `pedido-${r.pedido_id}`,
+      });
+    } catch (e) {
+      console.error("[asaas-webhook] não consegui avisar o cliente do pedido", e);
+    }
+  }
 
   // Link de uso único: desativa depois de pago.
   if (r.ok && !r.repetido && pg.paymentLink) {

@@ -56,6 +56,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { href: "/conversas", label: "Caixa de atendimento", roles: AMBOS },
       { href: "/conversas/monitor", label: "Monitor do robô", roles: AMBOS },
+      { href: "/pedidos", label: "Pedidos e orçamentos", roles: AMBOS },
       { href: "/sac", label: "SAC", roles: AMBOS },
     ],
   },
@@ -110,6 +111,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: "/base-conhecimento", label: "Ensinar o robô", roles: DONO },
       { href: "/midias", label: "Fotos e vídeos", roles: DONO },
       { href: "/robo", label: "Jeito de atender", roles: DONO },
+      { href: "/robo/vendas", label: "Vendas e pedidos", roles: DONO },
       { href: "/robo/automacoes", label: "Automações do robô", roles: DONO },
       { href: "/robo/simulador", label: "Testar o robô", roles: DONO },
     ],

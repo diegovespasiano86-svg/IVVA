@@ -10,6 +10,17 @@ import { calendarioProximosDias, lerDataHora, retornoEmBrasilia } from "@/lib/ho
 import { SITUACOES, algumEnvioLigado, descreverMidias, descreverRegras, escolherMidias, lerRegras, type MidiaDoNegocio, type MidiaParaEnviar, type Regras } from "@/lib/midias";
 import { registrarConsumo } from "@/lib/consumo-ia";
 import { lerModoCache, montarSistema, usaCache, type SistemaIA } from "@/lib/cache-ia";
+import { gerarPixCopiaECola } from "@/lib/pix";
+import { avisarEquipe } from "@/lib/push";
+import { brl, lerVendas, type QuemFecha, type VendasConfig } from "@/lib/vendas";
+
+/** Como o negócio vende pelo WhatsApp (aba Vendas e pedidos), já conferido com o que existe de fato (Asaas, Pix, plano). */
+export type VendasContexto = {
+  cfg: VendasConfig;
+  quem: QuemFecha;
+  asaas: boolean;
+  pix: { chave: string; beneficiario: string; cidade: string } | null;
+};
 
 const ANTHROPIC_API = "https://api.anthropic.com/v1/messages";
 const ANTHROPIC_VERSION = "2023-06-01";
@@ -84,6 +95,10 @@ export type ContextoConversa = {
   simulacao?: boolean;
   /** Plano do negócio (essencial/profissional/completo): define quais ferramentas o robô pode usar. */
   plano?: string | null;
+  /** O dono ligou as regras de funil (libera a ferramenta mover_funil). */
+  funilAtivo?: boolean;
+  /** Pedidos e orçamentos pelo WhatsApp (null = o negócio não vende pelo robô). */
+  vendas?: VendasContexto | null;
 };
 
 export type ResultadoIA = {
@@ -472,9 +487,83 @@ function linhasFunil(vendaModo: string) {
   ].join("\n\n");
 }
 
+/** O robô registra pedidos/orçamentos só quando o dono ligou isso e não quer fechar tudo por conta própria. */
+function registraPedidos(v: VendasContexto | null | undefined): v is VendasContexto {
+  return Boolean(v && (v.cfg.pedidos || v.cfg.orcamento) && v.quem !== "nao");
+}
+
+/** Formas de pagamento que valem de verdade agora (conta Asaas conectada, plano, chave Pix cadastrada). */
+function formasDePagamento(v: VendasContexto, plano: string | null | undefined) {
+  const formas: string[] = [];
+  if (v.cfg.pagar_online && v.asaas && temRecurso(plano, "sinal_antecipado")) formas.push("online");
+  if (v.cfg.pagar_pix_loja && v.pix) formas.push("pix_loja");
+  if (v.cfg.pagar_entrega) formas.push("na_entrega");
+  return formas;
+}
+
+function ferramentaPedido(v: VendasContexto, plano: string | null | undefined) {
+  const tipos = [...(v.cfg.pedidos ? ["pedido"] : []), ...(v.cfg.orcamento ? ["orcamento"] : [])];
+  const formas = formasDePagamento(v, plano);
+  return {
+    name: "registrar_pedido",
+    description:
+      "Registra o pedido (ou o pedido de orçamento) do cliente para a equipe do negócio. Chame SÓ depois de resumir tudo com o total e o cliente confirmar claramente. Os preços e o estoque vêm do catálogo; use os nomes EXATOS dos itens como aparecem em consultar_catalogo.",
+    input_schema: {
+      type: "object",
+      properties: {
+        tipo: { type: "string", enum: tipos, description: "pedido = compra de produtos; orcamento = o cliente quer um valor para um serviço" },
+        itens: {
+          type: "array",
+          description: "Só para tipo pedido: os produtos e a quantidade de cada um",
+          items: {
+            type: "object",
+            properties: {
+              nome: { type: "string", description: "Nome do produto exatamente como no catálogo" },
+              quantidade: { type: "integer", description: "Quantidade (1 ou mais)" },
+              observacao: { type: "string", description: "Pedido especial para este item (sem cebola, sem açúcar...)" },
+            },
+            required: ["nome", "quantidade"],
+          },
+        },
+        descricao: { type: "string", description: "Para orçamento: o que o cliente precisa, com os detalhes que ele deu (modelo, defeito, medida...)" },
+        entrega: { type: "string", enum: [...(v.cfg.retirada ? ["retirada"] : []), ...(v.cfg.entrega ? ["entrega"] : [])], description: "Como o cliente recebe" },
+        endereco: { type: "string", description: "Endereço completo, só quando a entrega for em casa" },
+        forma_pagamento: { type: "string", enum: formas.length ? formas : ["a_combinar"], description: "Como o cliente escolheu pagar" },
+        observacao: { type: "string", description: "Recado geral do cliente para a equipe (horário preferido, troco para quanto...)" },
+      },
+      required: ["tipo"],
+    },
+  };
+}
+
+function linhasPedidos(v: VendasContexto, plano: string | null | undefined) {
+  const formas = formasDePagamento(v, plano);
+  const nomes: Record<string, string> = { online: "link de pagamento (Pix ou cartão)", pix_loja: "Pix direto para a loja", na_entrega: "pagar na entrega ou na retirada" };
+  const l: string[] = [];
+  l.push(`PEDIDOS E ORÇAMENTOS PELO WHATSAPP: este negócio recebe ${[v.cfg.pedidos && "pedidos de produtos", v.cfg.orcamento && "pedidos de orçamento"].filter(Boolean).join(" e ")} por aqui. Quem confirma é a equipe: depois de registrar, o pedido vai para a fila dela.`);
+  if (v.cfg.pedidos) {
+    l.push(
+      [
+        `Para vender um produto: (1) confirme o item e o preço com consultar_catalogo; (2) pergunte a quantidade e se há algum pedido especial; (3) ${[v.cfg.retirada && "pergunte se vai retirar", v.cfg.entrega && "se é para entregar peça o endereço completo"].filter(Boolean).join(" ou ")}; (4) pergunte como prefere pagar (${formas.map((f) => nomes[f]).join("; ") || "combinar com a equipe"}); (5) resuma o pedido com itens, total${v.cfg.entrega && v.cfg.entrega_taxa > 0 ? ` e taxa de entrega de ${brl(v.cfg.entrega_taxa)}` : ""} e peça um "pode confirmar?"; (6) só depois do sim chame registrar_pedido. Nunca registre sem o cliente confirmar. Nunca invente preço, item ou prazo.`,
+        v.cfg.entrega && v.cfg.entrega_info.trim() ? `Entrega: ${v.cfg.entrega_info.trim()}` : "",
+        formas.length === 0 ? `Pagamento: ainda não há forma de pagamento ativa; registre o pedido com forma_pagamento a_combinar e diga que a equipe combina o pagamento.` : "",
+      ]
+        .filter(Boolean)
+        .join("\n"),
+    );
+  }
+  if (v.cfg.orcamento) {
+    l.push(`Para orçamento: entenda o que a pessoa precisa, colete os detalhes que a equipe vai querer (o que é, modelo, quando precisa, fotos se ela mandar) e chame registrar_pedido com tipo orcamento. Nunca dê valor: diga que a equipe analisa e responde por aqui.`);
+  }
+  l.push(
+    `Depois de registrar_pedido, siga SEMPRE o campo aviso_para_voce da resposta. Nunca diga que o pedido está confirmado, em preparo ou pago antes de a ferramenta autorizar. Se o resultado for item_esgotado, ofereça outra opção ou a quantidade disponível; se for item_nao_encontrado, confira o catálogo ou chame solicitar_atendimento_humano.`,
+  );
+  return l.join("\n\n");
+}
+
 /** Ferramentas que o plano do negócio inclui (as demais nem aparecem para a IA). */
-function ferramentasDoPlano(plano: string | null | undefined, temMidia = false, temFunil = false) {
-  return [...TOOLS, ...(temMidia ? [FERRAMENTA_MIDIA] : []), ...(temFunil ? [FERRAMENTA_FUNIL] : [])].filter(
+function ferramentasDoPlano(plano: string | null | undefined, temMidia = false, temFunil = false, vendas?: VendasContexto | null) {
+  return [...TOOLS, ...(temMidia ? [FERRAMENTA_MIDIA] : []), ...(temFunil ? [FERRAMENTA_FUNIL] : []), ...(registraPedidos(vendas) ? [ferramentaPedido(vendas, plano)] : [])].filter(
     (f) =>
       !(f.name === "entrar_lista_espera" && !temRecurso(plano, "fila_espera")) &&
       !(f.name === "remarcar_ou_cancelar_agendamento" && !temRecurso(plano, "cancelamento_pelo_chat")) &&
@@ -482,7 +571,7 @@ function ferramentasDoPlano(plano: string | null | undefined, temMidia = false, 
   );
 }
 
-async function chamarClaude(system: SistemaIA, messages: ClaudeMessage[], plano: string | null | undefined, temMidia: boolean, temFunil: boolean) {
+async function chamarClaude(system: SistemaIA, messages: ClaudeMessage[], plano: string | null | undefined, temMidia: boolean, temFunil: boolean, vendas?: VendasContexto | null) {
   const res = await fetch(ANTHROPIC_API, {
     method: "POST",
     headers: headers(),
@@ -491,7 +580,7 @@ async function chamarClaude(system: SistemaIA, messages: ClaudeMessage[], plano:
       max_tokens: 1024,
       system,
       messages,
-      tools: ferramentasDoPlano(plano, temMidia, temFunil),
+      tools: ferramentasDoPlano(plano, temMidia, temFunil, vendas),
     }),
   });
   const data = await res.json();
@@ -554,7 +643,7 @@ async function executarFerramenta(
   regras: Regras,
   fila: MidiaParaEnviar[],
 ): Promise<{ resultado: string; handoff: boolean; slots?: Slot[]; reservaFeita?: boolean }> {
-  if (!ferramentasDoPlano(ctx.plano, midias.length > 0).some((f) => f.name === nome)) {
+  if (!ferramentasDoPlano(ctx.plano, midias.length > 0, Boolean(ctx.funilAtivo), ctx.vendas).some((f) => f.name === nome)) {
     return { resultado: "Esse recurso não está disponível neste atendimento. Siga a conversa sem usá-lo; se precisar, chame solicitar_atendimento_humano.", handoff: false };
   }
   if (ctx.simulacao && !FERRAMENTAS_SOMENTE_LEITURA.has(nome)) {
@@ -566,6 +655,146 @@ async function executarFerramenta(
 
   const { createClient } = await import("@supabase/supabase-js");
   const supabase = createClient(supabaseUrl, anonKey);
+
+  if (nome === "registrar_pedido") {
+    const v = ctx.vendas;
+    if (!v) return { resultado: JSON.stringify({ erro: "vendas_desligadas" }), handoff: false };
+    const tipo = input.tipo === "orcamento" ? "orcamento" : "pedido";
+    if ((tipo === "pedido" && !v.cfg.pedidos) || (tipo === "orcamento" && !v.cfg.orcamento)) {
+      return { resultado: JSON.stringify({ erro: "tipo_nao_atendido", aviso_para_voce: "Este negócio não atende isso pelo WhatsApp. Chame solicitar_atendimento_humano." }), handoff: false };
+    }
+    const formas = formasDePagamento(v, ctx.plano);
+    let forma = String(input.forma_pagamento ?? "");
+    if (tipo === "orcamento") forma = "a_combinar";
+    else if (formas.length === 0) forma = "a_combinar";
+    else if (!formas.includes(forma)) {
+      return { resultado: JSON.stringify({ erro: "forma_pagamento_invalida", formas_disponiveis: formas, aviso_para_voce: "Peça ao cliente para escolher uma das formas disponíveis." }), handoff: false };
+    }
+    let entrega: string | null = null;
+    if (tipo === "pedido") {
+      entrega = input.entrega === "entrega" ? "entrega" : input.entrega === "retirada" ? "retirada" : v.cfg.retirada && !v.cfg.entrega ? "retirada" : null;
+      if (!entrega || (entrega === "entrega" && !v.cfg.entrega) || (entrega === "retirada" && !v.cfg.retirada)) {
+        return { resultado: JSON.stringify({ erro: "entrega_invalida", aviso_para_voce: "Pergunte ao cliente como ele quer receber, dentro do que o negócio oferece." }), handoff: false };
+      }
+      if (entrega === "entrega" && !String(input.endereco ?? "").trim()) {
+        return { resultado: JSON.stringify({ erro: "falta_endereco", aviso_para_voce: "Peça o endereço completo para a entrega antes de registrar." }), handoff: false };
+      }
+    }
+    const itens = Array.isArray(input.itens) ? (input.itens as Record<string, unknown>[]).slice(0, 40) : [];
+    const { data: ped, error: errPed } = await supabase.rpc("ia_pedido_criar", {
+      p_secret: secret,
+      p_tenant: ctx.tenantId,
+      p_contact: ctx.contactId,
+      p_conversation: ctx.conversationId,
+      p_tipo: tipo,
+      p_itens: itens.map((i) => ({ nome: String(i.nome ?? ""), quantidade: Number(i.quantidade) || 1, observacao: typeof i.observacao === "string" ? i.observacao : null })),
+      p_descricao: typeof input.descricao === "string" ? input.descricao : null,
+      p_observacao: typeof input.observacao === "string" ? input.observacao : null,
+      p_entrega: entrega,
+      p_endereco: typeof input.endereco === "string" ? input.endereco : null,
+      p_pagamento: forma,
+      p_taxa: v.cfg.entrega_taxa,
+    });
+    const p = ped as { ok?: boolean; erro?: string; id?: string; numero?: number; valor?: number; status?: string; itens?: { product_id: string | null; nome: string; qtd: number; preco_unit: number }[] } | null;
+    if (errPed || !p?.ok || !p.id) {
+      if (errPed) console.error("[ia] registrar_pedido falhou", errPed.message);
+      const orientacao: Record<string, string> = {
+        item_esgotado: "Algum item não tem estoque suficiente. Diga isso com gentileza e ofereça outra opção ou a quantidade disponível.",
+        item_nao_encontrado: "Não achei esse item no catálogo. Confira o nome com consultar_catalogo ou chame solicitar_atendimento_humano.",
+        item_sem_preco: "Esse item ainda não tem preço cadastrado. Chame solicitar_atendimento_humano.",
+        pedido_sem_itens: "O pedido está sem itens. Pergunte o que o cliente quer.",
+      };
+      return { resultado: JSON.stringify({ ...(p ?? { erro: "falha" }), aviso_para_voce: orientacao[p?.erro ?? ""] ?? "Não consegui registrar. Chame solicitar_atendimento_humano." }), handoff: false };
+    }
+
+    const resumo = (p.itens ?? []).map((i) => `${i.qtd}x ${i.nome}`).join(", ");
+    const base = { ok: true, numero: p.numero, total: brl(Number(p.valor ?? 0)), itens: resumo };
+
+    // Equipe avisada no celular assim que o pedido precisa dela (os que esperam pagamento avisam só quando pagarem).
+    if (p.status === "novo" || p.status === "em_preparo") {
+      await avisarEquipe(ctx.tenantId, {
+        titulo: tipo === "orcamento" ? `Novo pedido de orçamento #${p.numero}` : p.status === "novo" ? `Novo pedido #${p.numero}` : `Pedido #${p.numero} entrou em preparo`,
+        corpo: `${ctx.contactNome || "Cliente"}: ${tipo === "orcamento" ? String(input.descricao ?? "").slice(0, 80) : `${resumo} · ${brl(Number(p.valor ?? 0))}`}`,
+        tag: `pedido-${p.id}`,
+      });
+    }
+
+    if (tipo === "orcamento") {
+      return { resultado: JSON.stringify({ ...base, aviso_para_voce: "Orçamento registrado. Diga que a equipe vai analisar e responder por aqui com o valor. Não cite valor." }), handoff: false };
+    }
+
+    // Pagamento online (Asaas): o link sai agora, ou só depois que a equipe aprovar (decisão do dono).
+    if (forma === "online" && p.status === "aguardando_pagamento") {
+      try {
+        const conta = await lerContaAsaas(ctx.tenantId);
+        if (!conta) throw new Error("sem conta Asaas");
+        const r = await criarLinkPagamento(conta, Number(p.valor), `Pedido ${p.numero}`, `Pedido #${p.numero} · ${resumo}`.slice(0, 120));
+        const { data: cobId, error: errCob } = await supabase.rpc("cobranca_criar", {
+          p_secret: secret,
+          p_tenant: ctx.tenantId,
+          p_contact: ctx.contactId,
+          p_professional: null,
+          p_appointment: null,
+          p_conversation: ctx.conversationId,
+          p_itens: (p.itens ?? []).map((i) => ({ product_id: i.product_id, nome: i.nome, qtd: i.qtd, preco_unit: i.preco_unit })),
+          p_desconto: 0,
+          p_valor: Number(p.valor),
+          p_forma: "link",
+          p_origem: "robo",
+          p_asaas_id: r.id,
+          p_url: r.url,
+          p_pix: null,
+        });
+        if (errCob || !cobId) throw new Error(errCob?.message ?? "cobranca_criar");
+        await supabase.rpc("ia_pedido_cobranca", { p_secret: secret, p_pedido: p.id, p_cobranca: cobId });
+        const exige = v.quem === "ok";
+        return {
+          resultado: JSON.stringify({
+            ...base,
+            link_de_pagamento: r.url,
+            aviso_para_voce: `Pedido #${p.numero} registrado. Mande o link e diga que lá ele escolhe Pix ou cartão e que a confirmação do pagamento é automática. ${exige ? "Depois de pago, a equipe confirma o pedido e avisamos por aqui." : "Depois de pago, o pedido já entra em preparo."} Não diga que o pedido já está sendo preparado.`,
+          }),
+          handoff: false,
+        };
+      } catch (err) {
+        console.error("[ia] link do pedido falhou", err);
+        return {
+          resultado: JSON.stringify({ ...base, aviso_para_voce: `Pedido #${p.numero} registrado, mas não consegui gerar o link de pagamento agora. Diga que a equipe envia o pagamento em instantes. Chame solicitar_atendimento_humano.` }),
+          handoff: false,
+        };
+      }
+    }
+
+    if (forma === "online") {
+      return {
+        resultado: JSON.stringify({ ...base, aviso_para_voce: `Pedido #${p.numero} enviado para a equipe aprovar. Diga que assim que a loja confirmar, o link de pagamento chega por aqui. Não mande link nem diga que está em preparo.` }),
+        handoff: false,
+      };
+    }
+
+    if (forma === "pix_loja" && v.pix) {
+      const copia = gerarPixCopiaECola({ chave: v.pix.chave, beneficiario: v.pix.beneficiario, cidade: v.pix.cidade, valor: Number(p.valor), txid: `P${p.numero}` });
+      return {
+        resultado: JSON.stringify({
+          ...base,
+          pix_copia_e_cola: copia,
+          aviso_para_voce: `Pedido #${p.numero} registrado. Mande o código do Pix sozinho numa mensagem, exatamente como veio, e diga para colar no Pix Copia e Cola do banco. Avise que a equipe confere o pagamento e confirma o pedido por aqui. Se ele mandar o comprovante, agradeça e diga que a equipe confere. Não diga que o pagamento foi recebido.`,
+        }),
+        handoff: false,
+      };
+    }
+
+    return {
+      resultado: JSON.stringify({
+        ...base,
+        aviso_para_voce:
+          p.status === "em_preparo"
+            ? `Pedido #${p.numero} registrado e já entrou em preparo. Confirme ao cliente${forma === "na_entrega" ? ", lembrando que o pagamento é na entrega ou retirada" : ""}.`
+            : `Pedido #${p.numero} enviado para a equipe aprovar${forma === "na_entrega" ? " (pagamento na entrega ou retirada)" : ""}. Diga que você avisa por aqui assim que a loja confirmar. Não diga que está em preparo.`,
+      }),
+      handoff: false,
+    };
+  }
 
   if (nome === "mover_funil") {
     await supabase.rpc("ia_funil_evento", {
@@ -914,9 +1143,24 @@ export async function gerarRespostaWhatsApp(
   const { data: chamada } = await (await import("@supabase/supabase-js"))
     .createClient(supabaseUrl, anonKey)
     .rpc("ia_regras_chamada", { p_secret: secret, p_tenant_id: ctx.tenantId });
+  // Pedidos e orçamentos (aba Vendas e pedidos). Falha aqui nunca derruba o atendimento.
+  let vendas: VendasContexto | null = null;
+  try {
+    const { data } = await (await import("@supabase/supabase-js"))
+      .createClient(supabaseUrl, anonKey)
+      .rpc("ia_vendas_config", { p_secret: secret, p_tenant_id: ctx.tenantId });
+    const lido = data as { config?: unknown; venda_modo?: string; asaas?: boolean; pix?: VendasContexto["pix"] } | null;
+    if (lido?.config) {
+      vendas = { cfg: lerVendas(lido.config), quem: lido.venda_modo === "auto" || lido.venda_modo === "nao" ? lido.venda_modo : "ok", asaas: Boolean(lido.asaas), pix: lido.pix ?? null };
+    }
+  } catch (err) {
+    console.error("[ia] falha ao ler as regras de vendas", err);
+  }
+  ctx = { ...ctx, funilAtivo: Boolean(funil), vendas };
   const { partes, variaveis } = montarSystemPrompt(ctx);
   const modoCache = await lerModoCache(ctx.tenantId, secret, supabaseUrl, anonKey);
   const extras = [
+    registraPedidos(vendas) ? linhasPedidos(vendas, ctx.plano) : "",
     funil ? linhasFunil((funil as { venda_modo: string }).venda_modo) : "",
     chamada ? linhasChamada(chamada as RegrasChamada) : "",
     midias.length > 0
@@ -958,7 +1202,7 @@ export async function gerarRespostaWhatsApp(
   let confirmacaoReserva: string | null = null;
 
   for (let turno = 0; turno < MAX_TOOL_TURNS; turno++) {
-    const resposta = await chamarClaude(system, messages, ctx.plano, midias.length > 0, Boolean(funil));
+    const resposta = await chamarClaude(system, messages, ctx.plano, midias.length > 0, Boolean(funil), vendas);
     await registrarConsumo(ctx.simulacao ? "simulador" : "atendimento", MODEL, resposta.usage, ctx.tenantId);
 
     const blocosTexto = resposta.content.filter((b) => b.type === "text") as { type: "text"; text: string }[];

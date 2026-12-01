@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Bot, FlaskConical, GraduationCap, Images, MessageCircle, SlidersHorizontal, Zap } from "lucide-react";
+import { Bot, FlaskConical, GraduationCap, Images, MessageCircle, ShoppingBag, SlidersHorizontal, Zap } from "lucide-react";
 import PageHeader from "@/components/page-header";
 
 const ABAS = [
@@ -7,6 +7,7 @@ const ABAS = [
   { href: "/midias", rotulo: "Fotos e vídeos", icone: Images, sobre: "O que o robô mostra no WhatsApp, e quando." },
   { href: "/robo", rotulo: "Jeito de atender", icone: MessageCircle, sobre: "Como ele se apresenta e conversa com seus clientes." },
   { href: "/robo/regras", rotulo: "Regras do robô", icone: SlidersHorizontal, sobre: "Quando atende, chama você, pergunta, vende, resgata e encerra." },
+  { href: "/robo/vendas", rotulo: "Vendas e pedidos", icone: ShoppingBag, sobre: "Pedidos, orçamentos, pagamento e aprovação da sua equipe." },
   { href: "/robo/automacoes", rotulo: "Automações", icone: Zap, sobre: "O que ele faz sozinho: vendas, pós-atendimento e comandos." },
   { href: "/robo/simulador", rotulo: "Testar", icone: FlaskConical, sobre: "Converse como se fosse o cliente. Nada é enviado de verdade." },
 ] as const;

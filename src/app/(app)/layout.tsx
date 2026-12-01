@@ -1,5 +1,6 @@
 import TravaLeitura from "@/components/trava-leitura";
 import AvisoAtendimento from "@/components/aviso-atendimento";
+import AvisoPedidos from "@/components/aviso-pedidos";
 import ProximoPasso from "@/components/proximo-passo";
 import { PLANO_LABEL, type PlanoId } from "@/lib/planos";
 import { getFimDoTeste, buscarSessaoPagaPorEmail } from "@/lib/stripe";
@@ -164,6 +165,15 @@ export default async function AppLayout({
     .eq("status", "humano");
   const aguardandoHumano = aguardandoHumanoCount ?? 0;
 
+  // Pedidos esperando a aprovação da equipe (a tabela só tem linhas em negócios que vendem pelo robô).
+  let pedidosParaAprovar = 0;
+  try {
+    const { count } = await supabase.from("pedidos").select("id", { count: "exact", head: true }).eq("tenant_id", perfil.tenant_id).eq("status", "novo");
+    pedidosParaAprovar = count ?? 0;
+  } catch (err) {
+    console.error("[layout] falha ao contar pedidos", err);
+  }
+
   // Tarefas e lembretes do CRM marcados para hoje (ou atrasados): sobem como aviso no topo e no sino.
   // A RLS já limita: administrador vê as do negócio, usuário só as dele. Falha aqui nunca derruba a tela.
   let tarefasCrm = { hoje: 0, atrasadas: 0, mes: 0 };
@@ -191,6 +201,7 @@ export default async function AppLayout({
   const alertHrefs = [
     ...(chamadosAbertos > 0 ? ["/assinatura"] : []),
     ...(aguardandoHumano > 0 ? ["/conversas"] : []),
+    ...(pedidosParaAprovar > 0 ? ["/pedidos"] : []),
     ...(sugestoesPendentes > 0 ? ["/base-conhecimento"] : []),
     ...(tarefasCrm.hoje + tarefasCrm.atrasadas > 0 ? ["/crm"] : []),
   ];
@@ -241,6 +252,7 @@ export default async function AppLayout({
             {tarefasCrm.mes > 0 ? `. No mês, são ${tarefasCrm.mes} a fazer.` : "."}
           </Alert>
         )}
+        <AvisoPedidos quantos={pedidosParaAprovar} />
         <AvisoAtendimento quantos={aguardandoHumano} />
         {whatsappEmErro && (
           <Alert tone="danger" action={{ href: "/canais", label: "Reconectar" }}>
