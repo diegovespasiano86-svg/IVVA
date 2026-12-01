@@ -199,7 +199,7 @@ export default function CrmBoard({
       )}
 
       {modo === "cartoes" && (
-      <div className="flex gap-3.5 overflow-x-auto pb-2">
+      <div className="flex max-h-[calc(100vh-230px)] min-h-[360px] gap-3.5 overflow-auto pb-2">
         {estagios.map((estagio) => {
           const lista = porEstagio.get(estagio.key) ?? [];
           const emFoco = colunaAlvo === estagio.key;
@@ -222,7 +222,8 @@ export default function CrmBoard({
                 if (contactId) moverParaEstagio(contactId, estagio.key);
               }}
             >
-              <div className="mb-2.5 flex items-center justify-between px-1">
+              {/* Título da fase congelado: os cartões sobem e somem atrás dele ao rolar. */}
+              <div className="sticky top-0 z-10 mb-1 flex items-center justify-between bg-bg px-2 py-2 shadow-[0_6px_6px_-6px_rgba(20,18,27,0.18)]">
                 <p className="text-[12px] font-bold uppercase tracking-wide text-ink-faint">
                   {estagio.label}
                 </p>
