@@ -233,14 +233,17 @@ export default function CrmBoard({
           return (
             <div
               key={estagio.id}
-              className="w-[230px] shrink-0"
+              className="flex w-[230px] shrink-0 flex-col"
               onDragOver={(e) => {
                 e.preventDefault();
+                e.dataTransfer.dropEffect = "move";
                 if (colunaAlvo !== estagio.key) setColunaAlvo(estagio.key);
               }}
-              onDragLeave={() =>
-                setColunaAlvo((atual) => (atual === estagio.key ? null : atual))
-              }
+              onDragLeave={(e) => {
+                // passar por cima de um cartão ou do título não conta como sair da coluna
+                if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
+                setColunaAlvo((atual) => (atual === estagio.key ? null : atual));
+              }}
               onDrop={(e) => {
                 e.preventDefault();
                 const contactId = e.dataTransfer.getData("text/plain");
@@ -260,7 +263,7 @@ export default function CrmBoard({
               </div>
 
               <div
-                className={`flex min-h-[70px] flex-col gap-2 rounded-[14px] p-1 transition-colors ${
+                className={`flex min-h-[70px] flex-1 flex-col gap-2 rounded-[14px] p-1 transition-colors ${
                   emFoco ? "bg-purple/10" : ""
                 }`}
               >
