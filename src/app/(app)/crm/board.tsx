@@ -100,6 +100,7 @@ export default function CrmBoard({
   // e só os cartões rolam por dentro, com os títulos das fases congelados.
   const quadroRef = useRef<HTMLDivElement>(null);
   const [alturaQuadro, setAlturaQuadro] = useState<number | null>(null);
+  const [larguraQuadro, setLarguraQuadro] = useState<number | null>(null);
   useEffect(() => {
     if (modo !== "cartoes") return;
     function medir() {
@@ -108,11 +109,29 @@ export default function CrmBoard({
       const topo = el.getBoundingClientRect().top + window.scrollY;
       const livre = window.innerHeight - topo - 16;
       setAlturaQuadro(Math.max(360, Math.floor(livre)));
+      setLarguraQuadro(el.clientWidth);
     }
     medir();
     window.addEventListener("resize", medir);
-    return () => window.removeEventListener("resize", medir);
+    const ro = typeof ResizeObserver !== "undefined" && quadroRef.current ? new ResizeObserver(medir) : null;
+    if (ro && quadroRef.current) ro.observe(quadroRef.current);
+    return () => {
+      window.removeEventListener("resize", medir);
+      ro?.disconnect();
+    };
   }, [modo]);
+
+  // Quanto mais fases, menor a largura de cada coluna: diminui fontes e espaços
+  // para tudo caber na tela, sem rolar para o lado.
+  const larguraColuna = larguraQuadro ? (larguraQuadro - 14 * (estagios.length - 1)) / Math.max(estagios.length, 1) : 230;
+  const D =
+    larguraColuna >= 190
+      ? { nome: "text-[13.5px]", sec: "text-[12px]", tag: "text-[10.5px]", card: "px-3.5 py-3", tit: "text-[12px]" }
+      : larguraColuna >= 160
+        ? { nome: "text-[12.5px]", sec: "text-[11px]", tag: "text-[10px]", card: "px-3 py-2.5", tit: "text-[11px]" }
+        : larguraColuna >= 130
+          ? { nome: "text-[11.5px]", sec: "text-[10px]", tag: "text-[9px]", card: "px-2.5 py-2", tit: "text-[10px]" }
+          : { nome: "text-[10.5px]", sec: "text-[9px]", tag: "text-[8.5px]", card: "px-2 py-1.5", tit: "text-[9px]" };
 
   const porEstagio = useMemo(() => {
     const mapa = new Map<string, Contato[]>();
@@ -233,7 +252,8 @@ export default function CrmBoard({
           return (
             <div
               key={estagio.id}
-              className="flex min-w-[150px] flex-1 basis-0 flex-col"
+              style={{ minWidth: 96 }}
+              className="flex flex-1 basis-0 flex-col"
               onDragOver={(e) => {
                 e.preventDefault();
                 e.dataTransfer.dropEffect = "move";
@@ -254,7 +274,7 @@ export default function CrmBoard({
             >
               {/* Título da fase congelado: os cartões sobem e somem atrás dele ao rolar. */}
               <div className="sticky top-0 z-10 mb-1 flex items-center justify-between bg-bg px-2 py-2 shadow-[0_6px_6px_-6px_rgba(20,18,27,0.18)]">
-                <p className="min-w-0 break-words text-[12px] font-bold uppercase tracking-wide text-ink-faint">
+                <p className={`min-w-0 break-words ${D.tit} font-bold uppercase tracking-wide text-ink-faint`}>
                   {estagio.label}
                 </p>
                 <span className="rounded-full bg-surface-soft px-2 py-0.5 text-[11px] font-bold text-ink-soft">
@@ -286,15 +306,15 @@ export default function CrmBoard({
                         setColunaAlvo(null);
                       }}
                       onClick={() => setSelecionado(contato)}
-                      className={`card cursor-grab px-3.5 py-3 active:cursor-grabbing ${
+                      className={`card cursor-grab ${D.card} active:cursor-grabbing ${
                         arrastando === contato.id ? "opacity-40" : ""
                       }`}
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
-                          <p className="text-[13.5px] font-bold">{contato.nome}</p>
+                          <p className={`${D.nome} break-words font-bold`}>{contato.nome}</p>
                           {contato.empresa?.trim() && (
-                            <p className="text-[12px] italic text-ink-soft" title={contato.empresa}>
+                            <p className={`${D.sec} italic text-ink-soft`} title={contato.empresa}>
                               {empresaCurta(contato.empresa)}
                             </p>
                           )}
@@ -304,7 +324,7 @@ export default function CrmBoard({
                           onAlternar={() => alternarEstrela(contato.id, !contato.favorito)}
                         />
                       </div>
-                      <p className="mt-0.5 text-[12px] text-ink-faint">
+                      <p className={`mt-0.5 ${D.sec} text-ink-faint`}>
                         {formatTelefone(contato.telefone)}
                       </p>
                       {contato.venda_confirmar_em && <ConfirmarVenda contactId={contato.id} />}
@@ -313,7 +333,7 @@ export default function CrmBoard({
                           {contato.tags.map((tag) => (
                             <span
                               key={tag}
-                              className="rounded-full bg-surface-soft px-2 py-0.5 text-[10.5px] font-bold text-ink-soft"
+                              className={`rounded-full bg-surface-soft px-2 py-0.5 ${D.tag} font-bold text-ink-soft`}
                             >
                               {tag}
                             </span>
