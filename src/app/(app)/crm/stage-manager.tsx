@@ -2,31 +2,86 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import {
-  criarEstagio,
-  excluirEstagio,
-  moverEstagioOrdem,
-  renomearEstagio,
-} from "./actions";
+import { salvarFases } from "./actions";
 
 type Estagio = { id: string; key: string; label: string };
+type Linha = { uid: string; id: string | null; label: string };
+
+function linhasDe(estagios: Estagio[]): Linha[] {
+  return estagios.map((e) => ({ uid: e.id, id: e.id, label: e.label }));
+}
 
 export default function StageManager({ estagios }: { estagios: Estagio[] }) {
   const router = useRouter();
   const [aberto, setAberto] = useState(false);
-  const [pendente, setPendente] = useState<string | null>(null);
+  const [linhas, setLinhas] = useState<Linha[]>(() => linhasDe(estagios));
+  const [excluidos, setExcluidos] = useState<string[]>([]);
+  const [novo, setNovo] = useState("");
+  const [salvando, setSalvando] = useState(false);
+  const [erro, setErro] = useState("");
 
-  async function rodar(acao: () => Promise<void>, marcador: string) {
-    setPendente(marcador);
-    await acao();
+  function abrir() {
+    setLinhas(linhasDe(estagios));
+    setExcluidos([]);
+    setNovo("");
+    setErro("");
+    setAberto(true);
+  }
+
+  function mover(i: number, d: -1 | 1) {
+    const j = i + d;
+    if (j < 0 || j >= linhas.length) return;
+    const copia = [...linhas];
+    [copia[i], copia[j]] = [copia[j], copia[i]];
+    setLinhas(copia);
+  }
+
+  function renomear(i: number, label: string) {
+    setLinhas(linhas.map((l, k) => (k === i ? { ...l, label } : l)));
+  }
+
+  function remover(i: number) {
+    const l = linhas[i];
+    if (
+      !confirm(
+        `Excluir "${l.label}"? Os clientes nessa fase vão para a primeira fase da lista. Vale ao salvar.`,
+      )
+    )
+      return;
+    if (l.id) setExcluidos([...excluidos, l.id]);
+    setLinhas(linhas.filter((_, k) => k !== i));
+  }
+
+  function adicionar() {
+    const nome = novo.trim();
+    if (!nome) return;
+    setLinhas([...linhas, { uid: `n-${Date.now()}`, id: null, label: nome }]);
+    setNovo("");
+  }
+
+  async function salvar() {
+    setErro("");
+    setSalvando(true);
+    // inclui o que ficou digitado em "Nome da nova fase" sem apertar + Fase
+    const pendenteNovo = novo.trim();
+    const itens = [
+      ...linhas,
+      ...(pendenteNovo ? [{ uid: "x", id: null, label: pendenteNovo }] : []),
+    ].map((l) => ({ id: l.id, label: l.label }));
+    const r = await salvarFases(itens, excluidos);
+    setSalvando(false);
+    if (r?.erro) {
+      setErro(r.erro);
+      return;
+    }
+    setAberto(false);
     router.refresh();
-    setPendente(null);
   }
 
   return (
     <>
       <button
-        onClick={() => setAberto(true)}
+        onClick={abrir}
         className="btn border border-border bg-surface px-3.5 py-2 text-[12.5px]"
       >
         Editar fases do funil
@@ -35,13 +90,13 @@ export default function StageManager({ estagios }: { estagios: Estagio[] }) {
       {aberto && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-ink/30 px-4"
-          onClick={() => setAberto(false)}
+          onClick={() => !salvando && setAberto(false)}
         >
           <div
-            className="card w-full max-w-[440px] px-5 py-4"
+            className="card flex max-h-[90vh] w-full max-w-[440px] flex-col px-5 py-4"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="mb-4 flex items-center justify-between">
+            <div className="mb-3 flex items-center justify-between">
               <h2 className="font-display text-[16.5px] font-extrabold">
                 Fases do funil
               </h2>
@@ -53,111 +108,97 @@ export default function StageManager({ estagios }: { estagios: Estagio[] }) {
               </button>
             </div>
 
-            <p className="mb-4 text-[12.5px] text-ink-soft">
-              Renomeie, reordene ou crie novas fases. Os clientes já
-              cadastrados acompanham a fase pelo nome, então renomear não
-              perde o histórico.
+            <p className="mb-3 text-[12.5px] text-ink-soft">
+              Renomeie, reordene ou crie fases e depois toque em{" "}
+              <b>Salvar</b>, uma vez só, no fim. Os clientes acompanham a fase
+              pelo nome, então renomear não perde o histórico.
             </p>
 
-            <ul className="flex flex-col gap-2">
-              {estagios.map((estagio, i) => (
-                <li
-                  key={estagio.id}
-                  className="flex items-center gap-2 rounded-[10px] border border-border px-2.5 py-2"
-                >
-                  <div className="flex flex-col">
-                    <button
-                      title="Mover para cima"
-                      disabled={i === 0 || pendente !== null}
-                      onClick={() =>
-                        rodar(async () => {
-                          const fd = new FormData();
-                          fd.set("stage_id", estagio.id);
-                          fd.set("direcao", "up");
-                          await moverEstagioOrdem(fd);
-                        }, `up-${estagio.id}`)
-                      }
-                      className="text-[11px] text-ink-faint hover:text-ink disabled:opacity-30"
-                    >
-                      ▲
-                    </button>
-                    <button
-                      title="Mover para baixo"
-                      disabled={i === estagios.length - 1 || pendente !== null}
-                      onClick={() =>
-                        rodar(async () => {
-                          const fd = new FormData();
-                          fd.set("stage_id", estagio.id);
-                          fd.set("direcao", "down");
-                          await moverEstagioOrdem(fd);
-                        }, `down-${estagio.id}`)
-                      }
-                      className="text-[11px] text-ink-faint hover:text-ink disabled:opacity-30"
-                    >
-                      ▼
-                    </button>
-                  </div>
-
-                  <form
-                    action={(fd) => rodar(() => renomearEstagio(fd), `ren-${estagio.id}`)}
-                    className="flex flex-1 items-center gap-1.5"
+            <div className="min-h-0 flex-1 overflow-y-auto pr-0.5">
+              <ul className="flex flex-col gap-2">
+                {linhas.map((l, i) => (
+                  <li
+                    key={l.uid}
+                    className="flex items-center gap-2 rounded-[10px] border border-border px-2.5 py-2"
                   >
-                    <input type="hidden" name="stage_id" value={estagio.id} />
+                    <div className="flex flex-col">
+                      <button
+                        title="Mover para cima"
+                        disabled={i === 0 || salvando}
+                        onClick={() => mover(i, -1)}
+                        className="text-[11px] text-ink-faint hover:text-ink disabled:opacity-30"
+                      >
+                        ▲
+                      </button>
+                      <button
+                        title="Mover para baixo"
+                        disabled={i === linhas.length - 1 || salvando}
+                        onClick={() => mover(i, 1)}
+                        className="text-[11px] text-ink-faint hover:text-ink disabled:opacity-30"
+                      >
+                        ▼
+                      </button>
+                    </div>
+
                     <input
-                      name="label"
-                      defaultValue={estagio.label}
-                      className="input"
+                      value={l.label}
+                      onChange={(e) => renomear(i, e.target.value)}
+                      className="input flex-1"
                     />
+
                     <button
-                      type="submit"
-                      disabled={pendente !== null}
-                      className="rounded-[8px] bg-surface-soft px-2 py-1.5 text-[11.5px] font-bold text-ink-soft"
+                      disabled={linhas.length <= 1 || salvando}
+                      onClick={() => remover(i)}
+                      className="text-[11.5px] font-bold text-coral disabled:opacity-30"
                     >
-                      Salvar
+                      Excluir
                     </button>
-                  </form>
+                  </li>
+                ))}
+              </ul>
 
-                  <button
-                    disabled={estagios.length <= 1 || pendente !== null}
-                    onClick={() => {
-                      if (
-                        !confirm(
-                          `Excluir "${estagio.label}"? Os clientes nessa fase vão para a primeira fase da lista.`,
-                        )
-                      )
-                        return;
-                      rodar(async () => {
-                        const fd = new FormData();
-                        fd.set("stage_id", estagio.id);
-                        await excluirEstagio(fd);
-                      }, `del-${estagio.id}`);
-                    }}
-                    className="text-[11.5px] font-bold text-coral disabled:opacity-30"
-                  >
-                    Excluir
-                  </button>
-                </li>
-              ))}
-            </ul>
+              <div className="mt-3 flex gap-2">
+                <input
+                  value={novo}
+                  onChange={(e) => setNovo(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      adicionar();
+                    }
+                  }}
+                  placeholder="Nome da nova fase"
+                  className="input flex-1"
+                />
+                <button
+                  type="button"
+                  onClick={adicionar}
+                  disabled={salvando || !novo.trim()}
+                  className="btn border border-border bg-surface px-3.5 py-2 text-[12.5px] disabled:opacity-60"
+                >
+                  + Fase
+                </button>
+              </div>
+            </div>
 
-            <form
-              action={(fd) => rodar(() => criarEstagio(fd), "novo")}
-              className="mt-3 flex gap-2"
-            >
-              <input
-                name="label"
-                required
-                placeholder="Nome da nova fase"
-                className="input flex-1"
-              />
+            {erro && <p className="mt-3 text-[12.5px] text-coral">{erro}</p>}
+
+            <div className="mt-4 flex justify-end gap-2 border-t border-border pt-3">
               <button
-                type="submit"
-                disabled={pendente !== null}
-                className="btn bg-ink px-3.5 py-2 text-[12.5px] text-white disabled:opacity-60"
+                onClick={() => setAberto(false)}
+                disabled={salvando}
+                className="btn border border-border bg-surface px-3.5 py-2 text-[12.5px]"
               >
-                + Fase
+                Cancelar
               </button>
-            </form>
+              <button
+                onClick={salvar}
+                disabled={salvando}
+                className="btn bg-ink px-4 py-2 text-[12.5px] text-white disabled:opacity-60"
+              >
+                {salvando ? "Salvando…" : "Salvar"}
+              </button>
+            </div>
           </div>
         </div>
       )}

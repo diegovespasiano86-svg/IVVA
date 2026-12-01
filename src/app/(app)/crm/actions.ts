@@ -283,6 +283,56 @@ export async function renomearEstagio(formData: FormData) {
   revalidatePath("/crm");
 }
 
+// Salva todas as fases de uma vez (nomes, ordem, novas e excluídas), a partir
+// de um único botão "Salvar" no editor de fases.
+export async function salvarFases(
+  itens: { id: string | null; label: string }[],
+  excluidos: string[],
+): Promise<{ erro?: string }> {
+  const ctx = await contexto();
+  if (!ctx || !pode(ctx, "clientes")) return { erro: "Sem permissão." };
+
+  const limpos = itens.map((i) => ({ id: i.id, label: String(i.label ?? "").trim() }));
+  if (limpos.length === 0) return { erro: "Deixe ao menos uma fase." };
+  if (limpos.some((i) => !i.label)) return { erro: "Há fase sem nome." };
+
+  for (const id of excluidos) {
+    const fd = new FormData();
+    fd.set("stage_id", id);
+    await excluirEstagio(fd);
+  }
+
+  const { data: atuais } = await ctx.supabase
+    .from("funnel_stages")
+    .select("id, key")
+    .eq("tenant_id", ctx.tenant_id);
+  const keys = new Set((atuais ?? []).map((e) => e.key));
+
+  for (let pos = 0; pos < limpos.length; pos++) {
+    const it = limpos[pos];
+    if (it.id) {
+      await ctx.supabase
+        .from("funnel_stages")
+        .update({ label: it.label, posicao: pos })
+        .eq("id", it.id)
+        .eq("tenant_id", ctx.tenant_id);
+    } else {
+      let key = slugify(it.label) || `estagio_${Date.now()}`;
+      if (keys.has(key)) key = `${key}_${Date.now()}`;
+      keys.add(key);
+      await ctx.supabase.from("funnel_stages").insert({
+        tenant_id: ctx.tenant_id,
+        key,
+        label: it.label,
+        posicao: pos,
+      });
+    }
+  }
+
+  revalidatePath("/crm");
+  return {};
+}
+
 export async function excluirEstagio(formData: FormData) {
   const stageId = String(formData.get("stage_id") ?? "");
   if (!stageId) return;
