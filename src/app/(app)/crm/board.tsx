@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
   adicionarNota,
@@ -90,6 +90,24 @@ export default function CrmBoard({
   const [selecionado, setSelecionado] = useState<Contato | null>(null);
   const [modo, setModo] = useState<"cartoes" | "lista">("cartoes");
   const [, startTransition] = useTransition();
+
+  // O quadro ocupa exatamente o espaço livre da tela. Assim a página não rola
+  // e só os cartões rolam por dentro, com os títulos das fases congelados.
+  const quadroRef = useRef<HTMLDivElement>(null);
+  const [alturaQuadro, setAlturaQuadro] = useState<number | null>(null);
+  useEffect(() => {
+    if (modo !== "cartoes") return;
+    function medir() {
+      const el = quadroRef.current;
+      if (!el) return;
+      const topo = el.getBoundingClientRect().top + window.scrollY;
+      const livre = window.innerHeight - topo - 16;
+      setAlturaQuadro(Math.max(360, Math.floor(livre)));
+    }
+    medir();
+    window.addEventListener("resize", medir);
+    return () => window.removeEventListener("resize", medir);
+  }, [modo]);
 
   const porEstagio = useMemo(() => {
     const mapa = new Map<string, Contato[]>();
@@ -199,7 +217,11 @@ export default function CrmBoard({
       )}
 
       {modo === "cartoes" && (
-      <div className="flex max-h-[calc(100vh-230px)] min-h-[360px] gap-3.5 overflow-auto pb-2">
+      <div
+        ref={quadroRef}
+        style={{ height: alturaQuadro ?? undefined }}
+        className="flex max-h-[calc(100vh-230px)] min-h-[360px] gap-3.5 overflow-auto pb-2"
+      >
         {estagios.map((estagio) => {
           const lista = porEstagio.get(estagio.key) ?? [];
           const emFoco = colunaAlvo === estagio.key;
