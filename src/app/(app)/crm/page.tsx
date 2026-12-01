@@ -117,8 +117,20 @@ export default async function CrmPage({
   const nSemana = pendentes.filter((x) => x.data >= hoje && x.data <= fimSemana).length;
   const nMes = pendentes.filter((x) => x.data >= hoje && x.data <= fimMes).length;
 
+  // Quando cada contato entrou na fase atual: a última mudança de fase registrada no histórico.
+  const { data: mudancas } = await supabase
+    .from("contact_notes")
+    .select("contact_id, created_at")
+    .eq("tipo", "mudanca_estagio")
+    .order("created_at", { ascending: false })
+    .limit(5000);
+  const movidoEm = new Map<string, string>();
+  for (const m of mudancas ?? []) {
+    if (!movidoEm.has(m.contact_id as string)) movidoEm.set(m.contact_id as string, m.created_at as string);
+  }
+
   const listaEstagios = estagios ?? [];
-  const listaContatos = contatos ?? [];
+  const listaContatos = (contatos ?? []).map((c) => ({ ...c, movido_em: movidoEm.get(c.id as string) ?? null }));
   const listaHistoricoPendente = historicoPendente ?? [];
 
   return (

@@ -31,6 +31,8 @@ export type Contato = {
   como_conheceu: string | null;
   created_at: string;
   venda_confirmar_em?: string | null;
+  /** Quando o cartão entrou na fase atual (o mais recente fica no topo). */
+  movido_em?: string | null;
 };
 
 /** Empresa abreviada para o card (máx. 15 caracteres). */
@@ -141,9 +143,14 @@ export default function CrmBoard({
       lista.push(c);
       mapa.set(c.status_funil, lista);
     }
-    // Favoritos primeiro (a ordem original se mantém dentro de cada grupo).
+    // Favoritos primeiro; depois quem entrou na fase por último (sobe para o topo);
+    // o resto segue a ordem original.
     for (const lista of mapa.values()) {
-      lista.sort((a, b) => Number(Boolean(b.favorito)) - Number(Boolean(a.favorito)));
+      lista.sort(
+        (a, b) =>
+          Number(Boolean(b.favorito)) - Number(Boolean(a.favorito)) ||
+          (b.movido_em ?? "").localeCompare(a.movido_em ?? ""),
+      );
     }
     return mapa;
   }, [estagios, contatos]);
@@ -164,7 +171,9 @@ export default function CrmBoard({
   function moverParaEstagio(contactId: string, novoEstagio: string) {
     setContatos((prev) =>
       prev.map((c) =>
-        c.id === contactId ? { ...c, status_funil: novoEstagio } : c,
+        c.id === contactId
+          ? { ...c, status_funil: novoEstagio, movido_em: new Date().toISOString() }
+          : c,
       ),
     );
     startTransition(() => {
@@ -244,8 +253,11 @@ export default function CrmBoard({
       <div
         ref={quadroRef}
         style={{ height: alturaQuadro ?? undefined }}
-        className="flex max-h-[calc(100vh-230px)] min-h-[360px] gap-3.5 overflow-auto pb-2"
+        className="max-h-[calc(100vh-230px)] min-h-[360px] overflow-auto"
       >
+      {/* Faixa interna: cresce com a maior coluna, então TODAS as colunas têm a mesma altura
+          (título congelado e área de soltar valem para a coluna inteira, mesmo rolando 300 cartões). */}
+      <div className="flex min-h-full w-full gap-3.5 pb-2">
         {estagios.map((estagio) => {
           const lista = porEstagio.get(estagio.key) ?? [];
           const emFoco = colunaAlvo === estagio.key;
@@ -347,6 +359,7 @@ export default function CrmBoard({
             </div>
           );
         })}
+      </div>
       </div>
       )}
 
