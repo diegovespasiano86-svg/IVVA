@@ -233,7 +233,7 @@ export default function CrmBoard({
           return (
             <div
               key={estagio.id}
-              className="flex w-[230px] shrink-0 flex-col"
+              className="flex min-w-[150px] flex-1 basis-0 flex-col"
               onDragOver={(e) => {
                 e.preventDefault();
                 e.dataTransfer.dropEffect = "move";
@@ -254,7 +254,7 @@ export default function CrmBoard({
             >
               {/* Título da fase congelado: os cartões sobem e somem atrás dele ao rolar. */}
               <div className="sticky top-0 z-10 mb-1 flex items-center justify-between bg-bg px-2 py-2 shadow-[0_6px_6px_-6px_rgba(20,18,27,0.18)]">
-                <p className="text-[12px] font-bold uppercase tracking-wide text-ink-faint">
+                <p className="min-w-0 break-words text-[12px] font-bold uppercase tracking-wide text-ink-faint">
                   {estagio.label}
                 </p>
                 <span className="rounded-full bg-surface-soft px-2 py-0.5 text-[11px] font-bold text-ink-soft">
