@@ -104,7 +104,6 @@ export default function CrmBoard({
   const [alturaQuadro, setAlturaQuadro] = useState<number | null>(null);
   const [larguraQuadro, setLarguraQuadro] = useState<number | null>(null);
   useEffect(() => {
-    if (modo !== "cartoes") return;
     function medir() {
       const el = quadroRef.current;
       if (!el) return;
@@ -203,11 +202,15 @@ export default function CrmBoard({
       </div>
 
       {modo === "lista" && (
-        <div className="card overflow-x-auto">
+        <div
+          ref={quadroRef}
+          style={{ height: contatos.length === 0 ? undefined : (alturaQuadro ?? undefined) }}
+          className="card max-h-[calc(100vh-230px)] overflow-auto"
+        >
           {contatos.length === 0 ? (
             <p className="px-5 py-8 text-center text-[13px] text-ink-faint">Nenhum contato ainda.</p>
           ) : (
-            <table className="table-clean min-w-[820px]">
+            <table className="table-clean min-w-[820px] [&_th]:sticky [&_th]:top-0 [&_th]:z-10 [&_th]:bg-surface [&_th]:shadow-[0_1px_0_var(--border)]">
               <thead>
                 <tr>
                   <th>Nome</th>
