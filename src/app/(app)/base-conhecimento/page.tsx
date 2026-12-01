@@ -12,6 +12,7 @@ import ArquivoItem from "./arquivo-item";
 import NichoSeletor from "./nicho-seletor";
 import BlocoCard, { type EntradaBloco } from "./bloco-card";
 import DividirTexto from "./dividir-texto";
+import Auditoria from "./auditoria";
 
 // A leitura de um texto grande com IA pode passar do tempo padrão.
 export const maxDuration = 60;
@@ -30,7 +31,7 @@ export default async function BaseConhecimentoPage() {
       .select("id, pergunta_cliente, conteudo_sugerido, created_at")
       .eq("confirmado", false)
       .order("created_at", { ascending: false }),
-    supabase.from("tenants").select("segmento").maybeSingle(),
+    supabase.from("tenants").select("segmento, identidade_assistente").maybeSingle(),
     carregarGuia(supabase),
   ]);
 
@@ -81,6 +82,11 @@ export default async function BaseConhecimentoPage() {
       {longos.map((l) => (
         <DividirTexto key={l.id} id={l.id} conteudo={l.conteudo} />
       ))}
+
+      <Auditoria
+        base={curtas.map((e) => ({ id: e.id, texto: e.conteudo }))}
+        regras={(tenant?.identidade_assistente as { regras?: string[] } | null)?.regras ?? []}
+      />
 
       {/* ---- sugestões vindas do SAC ---- */}
       {sugestoes && sugestoes.length > 0 && (

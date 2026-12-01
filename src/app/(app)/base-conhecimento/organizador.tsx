@@ -4,7 +4,11 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { CheckCircle2, FileUp, Wand2 } from "lucide-react";
 import { CATEGORIAS } from "@/lib/blocos-conhecimento";
 import { MAX_TEXTO_ORGANIZAR, totalDoPlano, type Plano } from "@/lib/organizador-plano";
-import { aplicarInformacoes, lerInformacoes, type ResultadoAplicacao } from "./organizar-actions";
+import { aplicarInformacoes, lerInformacoes, type OpcoesAplicacao, type ResultadoAplicacao } from "./organizar-actions";
+import { paresDoPlano, type DadosAtuais, type Par } from "@/lib/duplicados";
+import { carregarParaAuditoria } from "./auditoria-actions";
+import { conjuntoDispensados, dispensar } from "./dispensados";
+import PopupDuplicados, { type Decisao } from "./popup-duplicados";
 import { CHAVE_TEXTO_COLADO, EVENTO_ORGANIZAR, type PedidoOrganizar } from "./evento-organizar";
 
 const DIAS = ["Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo"];
@@ -50,6 +54,9 @@ export default function Organizador({ pergunta, placeholder, linhas = 6, permiti
   const [ids, setIds] = useState<{ arquivoId: string | null; substituirId: string | null }>({ arquivoId: null, substituirId: null });
   const [lendo, iniciarLeitura] = useTransition();
   const [salvando, iniciarSalvar] = useTransition();
+  const [revisao, setRevisao] = useState<{ pares: Par[]; plano: Plano; atuais: DadosAtuais; substituirId: string | null } | null>(null);
+  // O texto corrido que está sendo organizado: vale também se a leitura for repetida pelo botão.
+  const origem = useRef<PedidoOrganizar | null>(null);
   const caixa = useRef<HTMLDivElement>(null);
   const seletor = useRef<HTMLInputElement>(null);
 
@@ -80,6 +87,7 @@ export default function Organizador({ pergunta, placeholder, linhas = 6, permiti
     if (!principal) return;
     function receber(e: Event) {
       const { texto: colado, substituirId } = (e as CustomEvent<PedidoOrganizar>).detail;
+      origem.current = substituirId ? { texto: colado, substituirId } : null;
       setTexto(colado);
       setArquivo(null);
       caixa.current?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -128,19 +136,64 @@ export default function Organizador({ pergunta, placeholder, linhas = 6, permiti
       fatos: plano.fatos.filter((_, i) => incluir(`f${i}`)),
       naoPreenchido: plano.naoPreenchido,
     };
-    // Se o dono desmarcou algo, o texto original não é apagado.
-    const substituirId = fora.size === 0 ? ids.substituirId : null;
+    // Item sem preço vira informação da base; aqui já entra na auditoria como as outras.
+    aprovado.fatos = [
+      ...aprovado.fatos,
+      ...aprovado.itens
+        .filter((i) => i.preco === null)
+        .map((i) => ({ categoria: "servicos" as const, texto: `${i.tipo === "servico" ? "Serviço oferecido" : "Produto oferecido"}: ${i.nome}.` })),
+    ];
+    aprovado.itens = aprovado.itens.filter((i) => i.preco !== null);
+    // Se a leitura parou no meio, o texto original continua guardado na base.
+    const substituirId = aviso ? null : ids.substituirId;
+    setErro(null);
     iniciarSalvar(async () => {
       try {
-        const r = await aplicarInformacoes(aprovado, { arquivoId: ids.arquivoId, substituirId });
-        setResultado(r);
-        if (r.problemas.length === 0) {
-          setPlano(null);
-          setTexto("");
-          setArquivo(null);
-          if (seletor.current) seletor.current.value = "";
-        }
+        const lido = await carregarParaAuditoria();
+        const atuais = { ...lido, base: lido.base.filter((e) => e.id !== ids.substituirId) };
+        const diferentes = conjuntoDispensados();
+        const pares = paresDoPlano(aprovado, atuais).filter((p) => !diferentes.has(p.id));
+        if (pares.length) setRevisao({ pares, plano: aprovado, atuais, substituirId });
+        else await salvar(aprovado, { substituirId });
       } catch {
+        setErro("Não consegui salvar agora. Sua revisão continua na tela: tente de novo.");
+      }
+    });
+  }
+
+  async function salvar(aprovado: Plano, extras: Omit<OpcoesAplicacao, "arquivoId">) {
+    const r = await aplicarInformacoes(aprovado, { arquivoId: ids.arquivoId, ...extras });
+    setResultado(r);
+    setRevisao(null);
+    if (r.problemas.length === 0) {
+      origem.current = null;
+      setPlano(null);
+      setTexto("");
+      setArquivo(null);
+      if (seletor.current) seletor.current.value = "";
+    }
+  }
+
+  function concluirAuditoria(d: Decisao) {
+    if (!revisao) return;
+    const { plano: p, substituirId } = revisao;
+    const chaves = [...d.retirados];
+    const comPrefixo = (prefixo: string) => chaves.filter((c) => c.startsWith(prefixo)).map((c) => c.slice(prefixo.length));
+    // Preço: só muda quando o dono escolheu o novo (o antigo foi "retirado").
+    const precos = revisao.pares
+      .filter((par) => par.a.grupo === "preco" && d.retirados.has(par.a.chave))
+      .map((par) => ({ id: par.a.chave.slice(2), preco: p.itens[Number(par.b.chave.slice(3))].preco ?? 0 }));
+    const final: Plano = {
+      ...p,
+      fatos: p.fatos.filter((_, i) => !d.retirados.has(`nf:${i}`)),
+      regras: p.regras.filter((_, i) => !d.retirados.has(`nr:${i}`)),
+    };
+    dispensar(d.diferentes);
+    iniciarSalvar(async () => {
+      try {
+        await salvar(final, { substituirId, retirarIds: comPrefixo("b:"), retirarRegras: comPrefixo("r:"), precos });
+      } catch {
+        setRevisao(null);
         setErro("Não consegui salvar agora. Sua revisão continua na tela: tente de novo.");
       }
     });
@@ -167,7 +220,10 @@ export default function Organizador({ pergunta, placeholder, linhas = 6, permiti
         aria-label={pergunta ?? "Informações do negócio"}
       />
       <div className="mt-2 flex flex-wrap items-center gap-2">
-        <button type="button" onClick={() => ler(texto, arquivo, null)} disabled={lendo || salvando || (!texto.trim() && !arquivo)} className={`btn btn-primary btn-md ${lendo ? "btn-loading" : ""}`}>
+        <button type="button" onClick={() => {
+            const o = origem.current;
+            ler(texto, arquivo, o && texto.includes(o.texto.trim()) ? (o.substituirId ?? null) : null);
+          }} disabled={lendo || salvando || (!texto.trim() && !arquivo)} className={`btn btn-primary btn-md ${lendo ? "btn-loading" : ""}`}>
           <Wand2 size={15} /> {lendo ? "Lendo e separando…" : pergunta ? "Enviar resposta" : "Organizar com a Ivva"}
         </button>
         {permitirArquivo && (
@@ -269,10 +325,19 @@ export default function Organizador({ pergunta, placeholder, linhas = 6, permiti
             </Secao>
           ))}
 
+          {ids.substituirId && !aviso && (
+            <p className="text-[12px] font-semibold text-ink-soft">
+              Ao cadastrar, o texto corrido sai da base. O que você desmarcar não entra no robô; uma cópia do texto fica em Arquivos enviados.
+            </p>
+          )}
           <button type="button" onClick={cadastrar} disabled={salvando} className={`btn btn-primary btn-md self-start ${salvando ? "btn-loading" : ""}`}>
             {salvando ? "Cadastrando…" : "Cadastrar tudo"}
           </button>
         </div>
+      )}
+
+      {revisao && (
+        <PopupDuplicados pares={revisao.pares} confirmar="Confirmar e cadastrar" aoConfirmar={concluirAuditoria} aoFechar={() => setRevisao(null)} salvando={salvando} />
       )}
 
       {plano && plano.naoPreenchido.length > 0 && (

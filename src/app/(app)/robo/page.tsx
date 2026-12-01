@@ -1,6 +1,8 @@
 import AbasRobo from "@/components/abas-robo";
 import { createClient } from "@/lib/supabase/server";
 import AssistantForm from "./assistant-form";
+import Auditoria from "../base-conhecimento/auditoria";
+import { LIMITE_TEXTO_LONGO } from "@/lib/blocos-conhecimento";
 import LinkPublico from "./link-publico";
 import TermosForm from "../conta/termos-form";
 import { termosDoSegmento, limparTermosPersonalizados } from "@/lib/termos";
@@ -54,6 +56,8 @@ export default async function RoboPage() {
     .select("status, is_coexistence")
     .maybeSingle();
 
+  const { data: base } = await supabase.from("knowledge_base").select("id, conteudo").order("created_at", { ascending: true });
+
   return (
     <div>
       <AbasRobo ativa="/robo" />
@@ -90,6 +94,15 @@ export default async function RoboPage() {
               pra criar novas pelo app.
             </li>
           </ul>
+        </div>
+      )}
+
+      {pode(perfil, "robo") && (
+        <div className="max-w-[760px]">
+          <Auditoria
+            base={(base ?? []).filter((e) => e.conteudo.length <= LIMITE_TEXTO_LONGO).map((e) => ({ id: e.id, texto: e.conteudo }))}
+            regras={tenant?.identidade_assistente?.regras ?? []}
+          />
         </div>
       )}
 

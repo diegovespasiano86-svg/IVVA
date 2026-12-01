@@ -23,6 +23,32 @@ async function dono(supabase: Sb): Promise<string | null> {
   return pode(perfil, "robo") ? (perfil?.tenant_id ?? null) : null;
 }
 
+/** Tira o texto corrido da base (o robô deixa de ler), guardando uma cópia para baixar. */
+async function arquivarTextoCorrido(supabase: Sb, tenantId: string, id: string): Promise<string | null> {
+  const falhou = "Não consegui tirar o texto corrido da base. Ele continua lá.";
+  const { data: original, error } = await supabase.from("knowledge_base").select("conteudo").eq("id", id).eq("tenant_id", tenantId).maybeSingle();
+  if (error) return falhou;
+  if (!original) return null;
+
+  const buffer = Buffer.from(original.conteudo, "utf-8");
+  const nome = `Texto original organizado ${new Date().toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" }).replaceAll("/", "-")}.txt`;
+  const storagePath = `${tenantId}/${crypto.randomUUID()}-texto-original.txt`;
+  const envio = await supabase.storage.from("base-conhecimento").upload(storagePath, buffer, { contentType: "text/plain" });
+  if (envio.error) {
+    console.error("[organizar] cópia do texto", envio.error.message);
+    return falhou;
+  }
+  const registro = await supabase
+    .from("knowledge_files")
+    .insert({ tenant_id: tenantId, nome_arquivo: nome, storage_path: storagePath, tamanho_bytes: buffer.length, status: "processado", erro: null });
+  if (registro.error) {
+    console.error("[organizar] registro da cópia", registro.error.message);
+    return falhou;
+  }
+  const apagado = await supabase.from("knowledge_base").delete().eq("id", id).eq("tenant_id", tenantId);
+  return apagado.error ? falhou : null;
+}
+
 export type LeituraState = { plano: Plano | null; erro: string | null; aviso: string | null; arquivoId: string | null };
 
 const falha = (erro: string): LeituraState => ({ plano: null, erro, aviso: null, arquivoId: null });
@@ -95,10 +121,20 @@ export async function lerInformacoes(formData: FormData): Promise<LeituraState> 
 
 export type ResultadoAplicacao = { feitos: string[]; problemas: string[] };
 
+export type OpcoesAplicacao = {
+  arquivoId?: string | null;
+  /** Texto corrido que deu origem a esta organização: sai da base quando tudo for salvo. */
+  substituirId?: string | null;
+  /** Decisões da auditoria: versões antigas que saem e preços que mudam. */
+  retirarIds?: string[];
+  retirarRegras?: string[];
+  precos?: { id: string; preco: number }[];
+};
+
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 
 /** Grava o que o dono aprovou na revisão. Cada parte é independente: uma falha não derruba as outras. */
-export async function aplicarInformacoes(bruto: unknown, opcoes: { arquivoId?: string | null; substituirId?: string | null }): Promise<ResultadoAplicacao> {
+export async function aplicarInformacoes(bruto: unknown, opcoes: OpcoesAplicacao): Promise<ResultadoAplicacao> {
   const supabase = await createClient();
   const tenantId = await dono(supabase);
   if (!tenantId) return { feitos: [], problemas: ["Só o dono do negócio pode configurar o robô."] };
@@ -112,7 +148,8 @@ export async function aplicarInformacoes(bruto: unknown, opcoes: { arquivoId?: s
   if (a.nome || a.tom || a.horarioHumano || p.regras.length) {
     const { data: t } = await supabase.from("tenants").select("identidade_assistente").eq("id", tenantId).maybeSingle();
     const atual = (t?.identidade_assistente ?? {}) as { regras?: string[] } & Record<string, unknown>;
-    const antigas = atual.regras ?? [];
+    const sair = new Set(opcoes.retirarRegras ?? []);
+    const antigas = (atual.regras ?? []).filter((r) => !sair.has(chaveTexto(r)));
     const jaTem = new Set(antigas.map(chaveTexto));
     const novas = p.regras.filter((r) => !jaTem.has(chaveTexto(r)));
     const { error } = await supabase
@@ -173,6 +210,16 @@ export async function aplicarInformacoes(bruto: unknown, opcoes: { arquivoId?: s
     }
   }
 
+  // Preços que o dono mandou trocar na auditoria.
+  let precosTrocados = 0;
+  for (const { id, preco } of (opcoes.precos ?? []).slice(0, 300)) {
+    if (!(preco > 0 && preco <= 1_000_000)) continue;
+    const { error } = await supabase.from("products").update({ preco }).eq("id", id).eq("tenant_id", tenantId);
+    if (error) problemas.push("Não consegui atualizar um preço no catálogo.");
+    else precosTrocados++;
+  }
+  if (precosTrocados) feitos.push(plural(precosTrocados, "preço atualizado", "preços atualizados"));
+
   // 4. Equipe (respeita o limite de calendários do plano).
   if (p.equipe.length) {
     const { data: existentes } = await supabase.from("professionals").select("nome");
@@ -216,14 +263,32 @@ export async function aplicarInformacoes(bruto: unknown, opcoes: { arquivoId?: s
     }
   }
 
+  // Versões antigas trocadas na auditoria saem só depois que as novas entraram.
+  if (opcoes.retirarIds?.length && baseSalva) {
+    const { error } = await supabase.from("knowledge_base").delete().eq("tenant_id", tenantId).in("id", opcoes.retirarIds.slice(0, 500));
+    if (error) problemas.push("Não consegui remover as versões antigas repetidas.");
+    else feitos.push(plural(opcoes.retirarIds.length, "versão antiga removida", "versões antigas removidas"));
+  }
+
   // O texto corrido original só sai quando TUDO foi salvo.
   if (opcoes.substituirId && baseSalva && problemas.length === 0) {
-    await supabase.from("knowledge_base").delete().eq("id", opcoes.substituirId);
-    feitos.push("Texto corrido antigo substituído");
+    const erro = await arquivarTextoCorrido(supabase, tenantId, opcoes.substituirId);
+    if (erro) problemas.push(erro);
+    else feitos.push("Texto corrido saiu da base (cópia em Arquivos enviados)");
   }
 
   for (const rota of ["/base-conhecimento", "/robo", "/catalogo", "/calendario", "/dashboard"]) revalidatePath(rota);
   return { feitos, problemas };
+}
+
+/** Para o texto que já foi organizado antes e continuou na tela. */
+export async function removerTextoCorrido(id: string): Promise<{ erro: string | null }> {
+  const supabase = await createClient();
+  const tenantId = await dono(supabase);
+  if (!tenantId) return { erro: "Só o dono do negócio pode alterar a base de conhecimento." };
+  const erro = await arquivarTextoCorrido(supabase, tenantId, id);
+  for (const rota of ["/base-conhecimento", "/robo", "/dashboard"]) revalidatePath(rota);
+  return { erro };
 }
 
 /** Apaga os exemplos genéricos do cadastro ("Descreva aqui..."), que só confundem o robô. */
