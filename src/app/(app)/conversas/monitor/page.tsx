@@ -51,6 +51,8 @@ export default async function MonitorPage() {
   const supabase = await createClient();
   const agora = new Date().getTime();
   const desde24h = new Date(agora - 24 * HORA).toISOString();
+  const { data: { user: usuarioMon } } = await supabase.auth.getUser();
+  const { data: perfilMon } = await supabase.from("users").select("tenant_id").eq("id", usuarioMon?.id ?? "").maybeSingle();
 
   const [
     { count: aguardando },
@@ -62,7 +64,7 @@ export default async function MonitorPage() {
     { data: feed },
     { data: agendamentos },
   ] = await Promise.all([
-    supabase.from("conversations").select("id", { count: "exact", head: true }).eq("status", "humano"),
+    supabase.rpc("conversas_humano_resumo", { p_tenant: perfilMon?.tenant_id }).then(({ data }) => ({ count: Number((data as { precisam?: number } | null)?.precisam ?? 0) })),
     supabase.from("conversations").select("id", { count: "exact", head: true }).eq("status", "bot"),
     supabase.from("messages").select("id", { count: "exact", head: true }).eq("remetente", "bot").gte("created_at", desde24h),
     supabase.from("messages").select("id", { count: "exact", head: true }).eq("remetente", "humano").gte("created_at", desde24h),
@@ -111,7 +113,7 @@ export default async function MonitorPage() {
         </span></>} />
 
       <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
-        <Tile icon={Hand} label="Precisam de você" valor={aguardando ?? 0} hint="Clientes esperando um atendente" tom={(aguardando ?? 0) > 0 ? "danger" : "neutral"} href="/sac" />
+        <Tile icon={Hand} label="Precisam de você" valor={aguardando ?? 0} hint="Clientes que falaram por último e esperam você" tom={(aguardando ?? 0) > 0 ? "danger" : "neutral"} href="/sac" />
         <Tile icon={Bot} label="Com o robô" valor={comRobo ?? 0} hint="Conversas em andamento com a IA" tom="success" href="/conversas" />
         <Tile icon={MessageCircleReply} label="Respostas do robô" valor={respostasRobo ?? 0} hint="Nas últimas 24 horas" />
         <Tile icon={UserRound} label="Respostas da equipe" valor={respostasHumano ?? 0} hint="Nas últimas 24 horas" />

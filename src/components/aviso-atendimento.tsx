@@ -15,8 +15,8 @@ export default function AvisoAtendimento({ quantos }: { quantos: number }) {
   return (
     <Alert tone="danger" pulse action={{ href: "/conversas", label: "Atender agora" }}>
       {quantos === 1
-        ? "1 cliente está aguardando atendimento humano agora."
-        : `${quantos} clientes estão aguardando atendimento humano agora.`}
+        ? "1 cliente espera sua resposta agora."
+        : `${quantos} clientes esperam sua resposta agora.`}
     </Alert>
   );
 }

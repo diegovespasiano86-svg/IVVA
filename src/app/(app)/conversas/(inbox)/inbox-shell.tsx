@@ -27,7 +27,17 @@ export type InboxItem = {
   soHumano: boolean;
 };
 
-type Filtro = "todas" | "naolidas" | "humano" | "minhas" | "bot" | "encerrada";
+type Filtro = "todas" | "naolidas" | "humano" | "comvoce" | "minhas" | "bot" | "encerrada";
+
+/** Cliente (ou robô pedindo ajuda) falou por último: a bola está com a equipe. */
+const precisaDeVoce = (i: { status: string; autor: string | null }) => i.status === "humano" && i.autor !== "humano";
+/** A equipe já respondeu (app ou celular) e espera o cliente: sem alarme. */
+const comVoceAguardando = (i: { status: string; autor: string | null }) => i.status === "humano" && i.autor === "humano";
+
+const EXPLICA: Record<string, string> = {
+  humano: "Precisam de você: o cliente mandou a última mensagem (ou o robô pediu ajuda) e ninguém da equipe respondeu ainda. É o que conta no aviso vermelho do topo.",
+  comvoce: "Aguardando cliente: você ou a equipe já respondeu (pelo app ou pelo celular) e a conversa espera o cliente. Não gera alarme. Se o cliente responder, volta para “Precisam de você”.",
+};
 
 const FUSO = "America/Sao_Paulo";
 const dia = (d: Date) => d.toLocaleDateString("pt-BR", { timeZone: FUSO, day: "2-digit", month: "2-digit", year: "numeric" });
@@ -112,7 +122,8 @@ export default function InboxShell({
 
   const contagem = {
     naolidas: lista.filter((i) => i.naoLida).length,
-    humano: lista.filter((i) => i.status === "humano").length,
+    humano: lista.filter(precisaDeVoce).length,
+    comvoce: lista.filter(comVoceAguardando).length,
   };
 
   const n = q.trim().toLowerCase();
@@ -120,7 +131,9 @@ export default function InboxShell({
     .filter((i) => {
       if (filtro === "naolidas" && !i.naoLida) return false;
       if (filtro === "minhas" && (!meuId || i.atribuidoA !== meuId || i.status === "encerrada")) return false;
-      if ((filtro === "humano" || filtro === "bot" || filtro === "encerrada") && i.status !== filtro) return false;
+      if (filtro === "humano" && !precisaDeVoce(i)) return false;
+      if (filtro === "comvoce" && !comVoceAguardando(i)) return false;
+      if ((filtro === "bot" || filtro === "encerrada") && i.status !== filtro) return false;
       if (!n) return true;
       return `${i.nome} ${i.telefone ?? ""} ${i.previa ?? ""}`.toLowerCase().includes(n);
     })
@@ -130,6 +143,7 @@ export default function InboxShell({
     { id: "todas", label: "Tudo" },
     { id: "naolidas", label: "Não lidas", n: contagem.naolidas },
     { id: "humano", label: "Precisam de você", n: contagem.humano },
+    { id: "comvoce", label: "Aguardando cliente", n: contagem.comvoce },
     { id: "minhas", label: "Minhas" },
     { id: "bot", label: "Com o robô" },
     { id: "encerrada", label: "Encerradas" },
@@ -182,12 +196,13 @@ export default function InboxShell({
           </div>
           <div className="mt-2 flex flex-wrap gap-2">
             {FILTROS.map((f) => (
-              <button key={f.id} type="button" className="wa-chip" aria-pressed={filtro === f.id} onClick={() => setFiltro(f.id)}>
+              <button key={f.id} type="button" className="wa-chip" title={EXPLICA[f.id]} aria-pressed={filtro === f.id} onClick={() => setFiltro(f.id)}>
                 {f.label}
                 {f.n ? ` ${f.n}` : ""}
               </button>
             ))}
           </div>
+          {EXPLICA[filtro] && <p className="mt-2 rounded-lg bg-[var(--wa-fundo-chip,rgba(0,0,0,.05))] px-3 py-2 text-[12.5px] leading-snug text-[var(--wa-fraco)]">{EXPLICA[filtro]}</p>}
         </div>
 
         <ul className="flex-1 overflow-y-auto">
@@ -225,7 +240,8 @@ export default function InboxShell({
                     </span>
                     {(i.status === "humano" || i.sac || i.atribuidoNome || j) && i.status !== "encerrada" && (
                       <span className="mt-0.5 flex gap-1 overflow-hidden">
-                        {i.status === "humano" && <span className="wa-etiqueta" data-tom="perigo"><UserRound size={11} className="mr-1 inline" />Precisa de você</span>}
+                        {precisaDeVoce(i) && <span className="wa-etiqueta" data-tom="perigo" title={EXPLICA.humano}><UserRound size={11} className="mr-1 inline" />Precisa de você</span>}
+                        {comVoceAguardando(i) && <span className="wa-etiqueta" title={EXPLICA.comvoce}><Clock size={11} className="mr-1 inline" />Aguardando cliente</span>}
                         {i.sac && <span className="wa-etiqueta" data-tom="alerta">SAC</span>}
                         {i.atribuidoNome && <span className="wa-etiqueta">{i.atribuidoA === meuId ? "Você" : i.atribuidoNome}</span>}
                         {j && <span className="wa-etiqueta" data-tom="alerta" title="Janela de 24 h do WhatsApp: depois dela só é possível enviar modelos aprovados"><Clock size={11} className="mr-1 inline" />{j}</span>}

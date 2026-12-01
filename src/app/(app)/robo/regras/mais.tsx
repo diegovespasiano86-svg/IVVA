@@ -24,6 +24,9 @@ export type Mais = {
   enc_ativo: boolean;
   enc_perguntar_min: number;
   enc_aviso_horas: number;
+  ocioso_ativo: boolean;
+  ocioso_horas: number;
+  banner_precisam: boolean;
 };
 
 type Props = { v: Mais; mudar: (m: Partial<Mais>) => void };
@@ -55,6 +58,9 @@ export function maisInicial(s: Record<string, unknown> | null, agenda: { de: str
     enc_ativo: v("enc_ativo", true),
     enc_perguntar_min: v("enc_perguntar_min", 60),
     enc_aviso_horas: v("enc_aviso_horas", 21),
+    ocioso_ativo: s?.volta_ocioso_horas != null,
+    ocioso_horas: Number(s?.volta_ocioso_horas ?? 6),
+    banner_precisam: v("banner_precisam", true),
   };
 }
 
@@ -255,6 +261,38 @@ export function Encerramento({ v, mudar }: Props) {
           </>
         ) : (
           <Aviso>Nenhuma mensagem é enviada. A conversa fecha sozinha depois de 24 horas.</Aviso>
+        )}
+      </Exemplo>
+    </Secao>
+  );
+}
+
+export function Atendimento({ v, mudar }: Props) {
+  return (
+    <Secao titulo="8. Conversas que você atende e o aviso “Precisam de você”" sobre="Vale também para quando você responde direto pelo WhatsApp do celular.">
+      <div className="flex flex-col gap-2">
+        <div className="rounded-[10px] border border-border px-3.5 py-2.5 text-[12.5px] leading-relaxed">
+          <p><b>Precisam de você:</b> o cliente mandou a última mensagem (ou o robô pediu ajuda) e ninguém respondeu ainda. Só essas contam no aviso vermelho.</p>
+          <p className="mt-1"><b>Aguardando cliente:</b> você ou a equipe já respondeu e a conversa espera o cliente. Não gera alarme. Se o cliente responder, volta para “Precisam de você”.</p>
+        </div>
+        <Escolha titulo="Mostrar o aviso vermelho no topo quando houver clientes esperando resposta" marcada={v.banner_precisam} onChange={(m) => mudar({ banner_precisam: m })} />
+        <Escolha
+          titulo="Devolver ao robô sozinho as conversas que respondi e o cliente não voltou"
+          dica="Só vale quando a última mensagem foi sua. Reclamações, clientes com estrela e conversas silenciadas ficam com você."
+          marcada={v.ocioso_ativo}
+          onChange={(m) => mudar({ ocioso_ativo: m })}
+        />
+        {v.ocioso_ativo && <Numero rotulo="Devolver depois de" valor={v.ocioso_horas} min={1} max={168} onChange={(n) => mudar({ ocioso_horas: n })} depois="horas sem nenhuma mensagem" />}
+      </div>
+      <Exemplo>
+        {v.ocioso_ativo ? (
+          <>
+            <Fala quem="Você" minha>Te envio o orçamento ainda hoje!</Fala>
+            <Aviso>{v.ocioso_horas} h sem ninguém escrever</Aviso>
+            <Aviso>A conversa volta para o robô, que responde quando o cliente escrever.</Aviso>
+          </>
+        ) : (
+          <Aviso>A conversa fica com você até você passar para o robô (ou até encerrar sozinha, pelo item 7).</Aviso>
         )}
       </Exemplo>
     </Secao>

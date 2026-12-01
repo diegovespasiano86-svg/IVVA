@@ -22,7 +22,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   } = await supabase.auth.getUser();
   const { data: perfil } = await supabase
     .from("users")
-    .select("nome, role, tenants(nome, plano, segmento, termos)")
+    .select("nome, role, tenant_id, tenants(nome, plano, segmento, termos)")
     .eq("id", user?.id ?? "")
     .maybeSingle();
   const plano = (perfil?.tenants as unknown as { plano: string } | null)?.plano ?? "essencial";
@@ -101,10 +101,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           .neq("status", "resolvido")
       : Promise.resolve({ count: 0 }),
     temSac
-      ? supabase
-          .from("conversations")
-          .select("*", { count: "exact", head: true })
-          .eq("status", "humano")
+      ? supabase.rpc("conversas_humano_resumo", { p_tenant: perfil?.tenant_id }).then(({ data }) => ({ count: Number((data as { precisam?: number } | null)?.precisam ?? 0) }))
       : Promise.resolve({ count: 0 }),
     temSac ? supabase.from("reviews").select("nota") : Promise.resolve({ data: [] }),
     temSac
@@ -281,7 +278,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
               tom={(chamadosAbertos ?? 0) > 0 ? "critico" : "bom"}
             />
             <StatusTile
-              label="Aguardando humano"
+              label="Esperam sua resposta"
               valor={aguardandoHumano ?? 0}
               tom={(aguardandoHumano ?? 0) > 0 ? "atencao" : "bom"}
             />

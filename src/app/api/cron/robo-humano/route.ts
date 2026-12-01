@@ -40,6 +40,8 @@ async function tratar(request: NextRequest) {
   const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!);
   const resgates = await enviarResgates(supabase, secret);
   const google = await importarOcupados(null);
+  // Devolve ao robô as conversas que a equipe respondeu por último e ficaram paradas (regra de cada negócio).
+  const { data: devolvidas } = await supabase.rpc("robo_devolver_ociosas", { p_secret: secret });
   const { data: prazos } = await supabase.rpc("robo_encerramento_config", { p_secret: secret });
 
   const { data, error } = await supabase.rpc("robo_humano_pendentes", { p_secret: secret });
@@ -115,7 +117,7 @@ async function tratar(request: NextRequest) {
     }
   }
 
-  return NextResponse.json({ ok: true, resgates, google, ...resumo });
+  return NextResponse.json({ ok: true, resgates, google, devolvidas: devolvidas ?? 0, ...resumo });
 }
 
 export const GET = tratar;
