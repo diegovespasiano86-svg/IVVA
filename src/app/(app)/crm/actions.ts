@@ -220,6 +220,9 @@ export async function atualizarContato(formData: FormData) {
     .eq("id", contactId);
 
   revalidatePath("/crm");
+  revalidatePath("/clientes");
+  revalidatePath(`/clientes/${contactId}`);
+  revalidatePath("/conversas");
 }
 
 function slugify(texto: string) {

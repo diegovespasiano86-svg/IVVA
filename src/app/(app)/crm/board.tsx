@@ -85,6 +85,11 @@ export default function CrmBoard({
 }) {
   const router = useRouter();
   const [contatos, setContatos] = useState(contatosIniciais);
+  // Sempre que o servidor manda dados novos (depois de salvar, mover, etc.), a tela acompanha na hora.
+  useEffect(() => {
+    setContatos(contatosIniciais);
+    setSelecionado((s) => (s ? (contatosIniciais.find((c) => c.id === s.id) ?? s) : s));
+  }, [contatosIniciais]);
   const [arrastando, setArrastando] = useState<string | null>(null);
   const [colunaAlvo, setColunaAlvo] = useState<string | null>(null);
   const [selecionado, setSelecionado] = useState<Contato | null>(null);
@@ -328,6 +333,26 @@ export default function CrmBoard({
           contato={selecionado}
           estagios={estagios}
           usaEmpresa={usaEmpresa}
+          onSalvo={(fd) => {
+            const txt = (k: string) => String(fd.get(k) ?? "").trim();
+            const alvo = selecionado.id;
+            setContatos((prev) =>
+              prev.map((c) =>
+                c.id !== alvo
+                  ? c
+                  : {
+                      ...c,
+                      nome: txt("nome") || c.nome,
+                      ...(fd.has("empresa") ? { empresa: txt("empresa") || null } : {}),
+                      telefone: txt("telefone") || c.telefone,
+                      email: txt("email") || null,
+                      data_nascimento: txt("data_nascimento") || null,
+                      estado_civil: txt("estado_civil") || null,
+                      como_conheceu: txt("como_conheceu") || null,
+                    },
+              ),
+            );
+          }}
           onFechar={() => setSelecionado(null)}
           onMover={(novoEstagio) => {
             moverParaEstagio(selecionado.id, novoEstagio);
@@ -417,11 +442,13 @@ function ContactDrawer({
   onFechar,
   onMover,
   onExcluido,
+  onSalvo,
   usaEmpresa,
 }: {
   usaEmpresa: boolean;
   contato: Contato;
   estagios: Estagio[];
+  onSalvo: (dados: FormData) => void;
   onFechar: () => void;
   onMover: (novoEstagio: string) => void;
   onExcluido: () => void;
@@ -468,13 +495,14 @@ function ContactDrawer({
 
   async function salvarContato(formData: FormData) {
     setSalvando(true);
+    // Mostra já o que foi digitado no cartão; o servidor confirma em seguida.
+    onSalvo(formData);
+    onFechar();
     try {
       await atualizarContato(formData);
     } finally {
       setSalvando(false);
     }
-    // Salvou: fecha a janela. A própria ação já revalida o /crm, então o card atualiza sozinho.
-    onFechar();
   }
 
   return (
