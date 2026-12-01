@@ -84,6 +84,7 @@ export async function criarItem(_prev: EstadoCatalogo, formData: FormData): Prom
   }
 
   revalidatePath("/catalogo");
+  revalidatePath("/estoque");
   revalidatePath("/checkout");
   revalidatePath("/midias");
   return { erro: null, ok: true, id: criado.id as string };
@@ -121,6 +122,7 @@ export async function editarItem(_prev: EstadoCatalogo, formData: FormData): Pro
     .eq("id", id);
   if (error) return { erro: "Não consegui salvar agora. Tente de novo." };
   revalidatePath("/catalogo");
+  revalidatePath("/estoque");
   revalidatePath("/checkout");
   revalidatePath("/midias");
   return { erro: null, ok: true };
@@ -136,6 +138,7 @@ export async function alternarAtivo(formData: FormData) {
   await ctx.supabase.from("products").update({ ativo }).eq("id", id);
   revalidatePath("/midias");
   revalidatePath("/catalogo");
+  revalidatePath("/estoque");
   revalidatePath("/checkout");
 }
 
@@ -161,6 +164,7 @@ export async function movimentarEstoque(_prev: EstadoCatalogo, formData: FormDat
   });
   if (error) return { erro: mensagemEstoque(error.message) };
   revalidatePath("/catalogo");
+  revalidatePath("/estoque");
   return { erro: null, ok: true };
 }
 
@@ -173,6 +177,7 @@ export async function ajusteRapido(formData: FormData) {
   if (!id || !delta) return;
   await ctx.supabase.rpc("estoque_movimentar", { p_product_id: id, p_delta: delta, p_tipo: "ajuste", p_motivo: "Ajuste rápido" });
   revalidatePath("/catalogo");
+  revalidatePath("/estoque");
 }
 
 /** Salva a ficha técnica de um serviço: quais insumos ele consome e quanto, a cada atendimento. */
@@ -201,5 +206,6 @@ export async function salvarFicha(servicoId: string, linhas: { insumoId: string;
     if (error) return { erro: "Não consegui salvar agora. Tente de novo." };
   }
   revalidatePath("/catalogo");
+  revalidatePath("/estoque");
   return { erro: null, ok: true };
 }

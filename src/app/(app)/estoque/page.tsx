@@ -1,6 +1,5 @@
-import { redirect } from "next/navigation";
+import CatalogoVisao from "../catalogo/visao";
 
-// O estoque agora faz parte do Catálogo (serviços, produtos de venda e insumos).
-export default function EstoqueRedirect() {
-  redirect("/catalogo");
+export default function EstoquePage(props: { searchParams: Promise<{ tipo?: string; aba?: string }> }) {
+  return <CatalogoVisao searchParams={props.searchParams} modo="estoque" />;
 }

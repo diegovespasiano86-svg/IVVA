@@ -162,13 +162,13 @@ export const GUIAS: Guia[] = [
     poster: "/ajuda/catalogo.jpg",
     duracao: "0:21",
     palavras: ["estoque","produto","serviço","insumo","compras","preço"],
-    titulo: "Catálogo e estoque",
+    titulo: "Catálogo Prod e Serv e gestão de estoque",
     href: "/catalogo",
     resumo: "Seus serviços, produtos e pacotes. O estoque é opcional e só vale para produtos.",
     passos: [
       "Cadastre cada serviço ou produto com preço e duração.",
       "Para produtos, ligue o controle de estoque e defina o mínimo para receber alertas.",
-      "Use “Análise e compras” para ver o que está acabando e quanto comprar.",
+      "Na Gestão de estoque, use “Análise e compras” para ver o que está acabando e quanto comprar.",
     ],
   },
   {

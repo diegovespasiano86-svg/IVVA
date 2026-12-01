@@ -65,9 +65,9 @@ export async function carregarGuia(supabase: SupabaseClient): Promise<Guia> {
       "precos",
       true,
       (itens ?? []).some((i) => Number(i.preco) > 0) || tem(/r\$\s?\d/),
-      "Preços",
+      "Preços (vão para o Catálogo)",
       "Quanto custa cada serviço ou produto?",
-      "Se o preço varia, diga a partir de quanto e do que depende. Se prefere não informar, escreva isso como regra.",
+      "Preço certo vai direto para o Catálogo. Se o preço varia, diga a partir de quanto e do que depende. Se prefere não informar, escreva isso como regra.",
       "Corte feminino R$ 90. Escova a partir de R$ 60, conforme o comprimento.",
     ),
     passo(

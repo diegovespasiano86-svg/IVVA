@@ -102,6 +102,7 @@ export async function importarItens(linhas: Record<string, string>[]): Promise<R
   }
 
   revalidatePath("/catalogo");
+  revalidatePath("/estoque");
   revalidatePath("/checkout");
   return {
     ok: true,

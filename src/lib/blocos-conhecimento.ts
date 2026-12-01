@@ -14,6 +14,11 @@ export const CATEGORIAS = [
   { id: "outros", label: "Outros", dica: "Qualquer outra informação útil" },
 ] as const;
 
+// Preços moraram aqui antes: hoje vivem no Catálogo. A categoria continua válida no banco (itens antigos),
+// mas não aparece mais como bloco vazio nem recebe itens novos.
+export const CATEGORIA_PRECOS: CategoriaId = "precos";
+export const CATEGORIAS_VISIVEIS = CATEGORIAS.filter((c) => c.id !== "precos");
+
 export type CategoriaId = (typeof CATEGORIAS)[number]["id"];
 export const CATEGORIA_IDS: string[] = CATEGORIAS.map((c) => c.id);
 
@@ -28,7 +33,6 @@ const REGRAS: { id: CategoriaId; re: RegExp }[] = [
   { id: "politicas", re: /\b(cancel|remarc|atras|reembols|garantia|politica|tolerancia|alergi|contraindic|termos|obrigatori|proibid)/ },
   { id: "horarios", re: /\b(horario|funcionam|funcionamento|abrimos|abre |fecha|segunda|terca|quarta|quinta|sexta|sabado|domingo|feriado|antecedencia|chegar)/ },
   { id: "promocoes", re: /\b(promo|desconto|pacote|combo|fidelidade|indicac|cupom|cashback|brinde|plano mensal|assinatura)/ },
-  { id: "precos", re: /(r\$|\bcusta|\bvalor|\bpreco|a partir de|\breais\b)/ },
   { id: "equipe", re: /\b(profissional|profissionais|equipe|atendente|especialista|dr\.|dra\.|doutor|doutora|barbeiro|cabeleireir)/ },
   { id: "faq", re: /\b(duvida|pergunta|como funciona|e normal|posso |precisa de)/ },
   { id: "servicos", re: /\b(minutos|duracao|leva |dura |inclui|sessao|sessoes|procedimento|servico|atendimento)/ },

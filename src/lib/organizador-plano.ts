@@ -94,7 +94,8 @@ export function normalizarPlano(bruto: unknown): Plano {
     const o = objeto(f);
     const t = texto(o.texto, 2000);
     const c = String(o.categoria ?? "");
-    return { texto: t, categoria: CATEGORIA_IDS.includes(c) ? (c as CategoriaId) : classificar(t) };
+    // Preços ficam no Catálogo: o que a IA chamar de "precos" vai para Serviços.
+    return { texto: t, categoria: c !== "precos" && CATEGORIA_IDS.includes(c) ? (c as CategoriaId) : classificar(t) };
   });
 
   return {

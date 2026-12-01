@@ -65,7 +65,7 @@ const FERRAMENTA = {
         items: {
           type: "object",
           properties: {
-            categoria: { type: "string", enum: ["servicos", "precos", "horarios", "pagamento", "politicas", "promocoes", "equipe", "faq", "outros"] },
+            categoria: { type: "string", enum: ["servicos", "horarios", "pagamento", "politicas", "promocoes", "equipe", "faq", "outros"] },
             texto: { type: "string" },
           },
           required: ["categoria", "texto"],

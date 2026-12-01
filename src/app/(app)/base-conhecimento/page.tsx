@@ -4,7 +4,7 @@ import OutrasFormas from "./outras-formas";
 import { createClient } from "@/lib/supabase/server";
 import { confirmarSugestaoConhecimento, ignorarSugestaoConhecimento } from "./actions";
 import { organizarAutomaticamente } from "./blocos-actions";
-import { CATEGORIAS, LIMITE_TEXTO_LONGO, type CategoriaId } from "@/lib/blocos-conhecimento";
+import { CATEGORIAS, CATEGORIAS_VISIVEIS, LIMITE_TEXTO_LONGO, type CategoriaId } from "@/lib/blocos-conhecimento";
 import Organizador from "./organizador";
 import GuiaIvva from "./guia-ivva";
 import { carregarGuia } from "@/lib/guia-robo";
@@ -55,13 +55,15 @@ export default async function BaseConhecimentoPage() {
       porTema.set(k, [...(porTema.get(k) ?? []), item]);
     } else semTema.push(item);
   }
-  const temasPreenchidos = CATEGORIAS.filter((c) => (porTema.get(c.id)?.length ?? 0) > 0).length;
+  // O bloco de preços só aparece para quem ainda tem textos antigos nele.
+  const temasAMostrar = CATEGORIAS.filter((c) => c.id !== "precos" || (porTema.get("precos")?.length ?? 0) > 0);
+  const temasPreenchidos = temasAMostrar.filter((c) => (porTema.get(c.id)?.length ?? 0) > 0).length;
 
   return (
     <div>
       <AbasRobo ativa="/base-conhecimento" />
       <p className="mb-3 text-[12.5px] font-semibold text-ink-soft">
-        {curtas.length} {curtas.length === 1 ? "item" : "itens"} · {temasPreenchidos} de {CATEGORIAS.length} assuntos preenchidos
+        {curtas.length} {curtas.length === 1 ? "item" : "itens"} · {temasPreenchidos} de {CATEGORIAS_VISIVEIS.length} assuntos preenchidos
       </p>
 
       <GuiaIvva guia={guia} />
@@ -151,9 +153,19 @@ export default async function BaseConhecimentoPage() {
                 <BlocoCard categoria="outros" entradas={semTema} rotulo="Sem bloco ainda" dica="Itens que ainda não foram organizados por tema" />
               </div>
             )}
-            {CATEGORIAS.map((c) => (
-              <BlocoCard key={c.id} categoria={c.id} entradas={porTema.get(c.id) ?? []} />
-            ))}
+            {temasAMostrar.map((c) =>
+              c.id === "precos" ? (
+                <BlocoCard
+                  key={c.id}
+                  categoria={c.id}
+                  entradas={porTema.get(c.id) ?? []}
+                  rotulo="Preços (textos antigos)"
+                  dica="Preços agora ficam no Catálogo. Estes textos continuam valendo; passe para o Catálogo e apague aqui."
+                />
+              ) : (
+                <BlocoCard key={c.id} categoria={c.id} entradas={porTema.get(c.id) ?? []} />
+              ),
+            )}
           </div>
         )}
       </section>

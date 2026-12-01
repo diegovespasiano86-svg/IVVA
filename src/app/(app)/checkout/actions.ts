@@ -78,6 +78,7 @@ export async function registrarPagamentoCarrinho(dados: DadosPagamento): Promise
 
   revalidatePath("/checkout");
   revalidatePath("/catalogo");
+  revalidatePath("/estoque");
   revalidatePath("/dashboard");
   revalidatePath("/calendario");
   revalidatePath("/relatorios");
@@ -92,6 +93,7 @@ export async function estornarPagamento(id: string): Promise<RetornoCheckout> {
   if (error) return { erro: error.message.includes("somente_administrador") ? "Só o administrador pode estornar." : "Não consegui estornar agora." };
   revalidatePath("/checkout");
   revalidatePath("/catalogo");
+  revalidatePath("/estoque");
   revalidatePath("/dashboard");
   revalidatePath("/relatorios");
   return { erro: null, ok: true };

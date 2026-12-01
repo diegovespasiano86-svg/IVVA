@@ -101,7 +101,10 @@ export const NAV_GROUPS: NavGroup[] = [
     id: "estoque",
     label: "Catálogo e estoque",
     icon: Package,
-    items: [{ href: "/catalogo", label: "Catálogo e estoque", roles: AMBOS }],
+    items: [
+      { href: "/catalogo", label: "Catálogo Prod e Serv", roles: AMBOS },
+      { href: "/estoque", label: "Gestão de estoque", roles: AMBOS },
+    ],
   },
   {
     id: "robo",

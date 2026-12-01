@@ -17,7 +17,7 @@ import {
   Users,
   type LucideIcon,
 } from "lucide-react";
-import { CATEGORIAS, type CategoriaId } from "@/lib/blocos-conhecimento";
+import { CATEGORIAS, CATEGORIAS_VISIVEIS, type CategoriaId } from "@/lib/blocos-conhecimento";
 import { criarBloco, moverEntrada } from "./blocos-actions";
 import { editarEntrada, removerEntrada } from "./actions";
 
@@ -82,7 +82,7 @@ function Linha({ e, categoria }: { e: EntradaBloco; categoria: string }) {
             onChange={(ev) => ev.currentTarget.form?.requestSubmit()}
             className="h-7 rounded-md border border-transparent bg-transparent px-1 text-[11.5px] font-semibold text-ink-faint hover:border-border hover:bg-surface"
           >
-            {CATEGORIAS.map((c) => (
+            {CATEGORIAS_VISIVEIS.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.label}
               </option>

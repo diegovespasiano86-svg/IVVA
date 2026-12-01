@@ -27,10 +27,11 @@ const normalizar = (t: string) => t.toLowerCase().normalize("NFD").replace(/[̀-
 
 /** Lê a base, os profissionais e o WhatsApp do negócio logado (o RLS já limita ao tenant). */
 export async function carregarPendencias(supabase: SupabaseClient): Promise<Pendencias> {
-  const [{ data: base }, { count: profissionais }, { data: conta }] = await Promise.all([
+  const [{ data: base }, { count: profissionais }, { data: conta }, { count: comPreco }] = await Promise.all([
     supabase.from("knowledge_base").select("conteudo, categoria, tipo").limit(1000),
     supabase.from("professionals").select("id", { count: "exact", head: true }),
     supabase.from("whatsapp_accounts").select("status").maybeSingle(),
+    supabase.from("products").select("id", { count: "exact", head: true }).neq("tipo", "insumo").gt("preco", 0),
   ]);
 
   const temas = new Set<string>();
@@ -42,9 +43,12 @@ export async function carregarPendencias(supabase: SupabaseClient): Promise<Pend
     if (!temEndereco && ENDERECO.test(normalizar(e.conteudo))) temEndereco = true;
   }
 
+  // Preços vivem no Catálogo (textos antigos de preço na base também contam).
+  if ((comPreco ?? 0) > 0) temas.add("precos");
+
   const itens: Pendencia[] = [];
   for (const [id, texto] of Object.entries(ESSENCIAIS)) {
-    if (!temas.has(id)) itens.push({ id, texto, href: "/base-conhecimento", essencial: true });
+    if (!temas.has(id)) itens.push({ id, texto, href: id === "precos" ? "/catalogo" : "/base-conhecimento", essencial: true });
   }
   if (!temEndereco) itens.push({ id: "endereco", texto: "o endereço e como chegar (ou se atende em domicílio)", href: "/base-conhecimento", essencial: true });
   if ((profissionais ?? 0) === 0) itens.push({ id: "profissional", texto: "quem atende e a agenda", href: "/calendario", essencial: true });
