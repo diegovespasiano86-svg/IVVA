@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { IDIOMAS, SEGMENTOS_CAMPANHA, modeloPorId, normalizarNomeModelo } from "@/lib/campanhas";
+import { ANIVERSARIO_OPCOES, FREQUENCIA_PADRAO_DIAS, IDIOMAS, SEGMENTOS_CAMPANHA, modeloPorId, normalizarNomeModelo, type AudienciaCampanha } from "@/lib/campanhas";
 import { processarLotes } from "@/lib/campanhas-envio";
 import { consultarModeloWhatsApp, criarModeloWhatsApp, type CategoriaModelo, type SituacaoModelo } from "@/lib/whatsapp";
 import { pode } from "@/lib/permissoes";
@@ -84,6 +84,18 @@ export type DadosRascunho = {
   audTipo: "todos" | "lista" | "etiqueta" | "segmento";
   audIds: string[];
   segmento: string;
+  // ajustes do público (todos opcionais)
+  dias?: number | null;
+  aniv?: string;
+  valorMin?: number | null;
+  servico?: string;
+  combinar?: "qualquer" | "todas";
+  excluirListas?: string[];
+  excluirEtiquetas?: string[];
+  eListas?: string[];
+  eEtiquetas?: string[];
+  funil?: string[];
+  freqDias?: number | null;
   agendadaPara: string | null; // ISO
 };
 
@@ -99,16 +111,45 @@ export async function salvarRascunho(d: DadosRascunho): Promise<Retorno> {
   const idioma = IDIOMAS.some((i) => i.id === d.idioma) ? d.idioma : "pt_BR";
   const previa = String(d.previa ?? "").slice(0, 1024);
 
-  let audiencia: Record<string, unknown>;
-  if (d.audTipo === "todos") audiencia = { tipo: "todos" };
-  else if (d.audTipo === "segmento") {
-    if (!SEGMENTOS_CAMPANHA.some((s) => s.id === d.segmento)) return { erro: "Escolha o segmento." };
-    audiencia = { tipo: "segmento", segmento: d.segmento };
+  const audiencia: AudienciaCampanha = { tipo: d.audTipo };
+  if (d.audTipo === "segmento") {
+    const seg = SEGMENTOS_CAMPANHA.find((x) => x.id === d.segmento);
+    if (!seg) return { erro: "Escolha o perfil de clientes." };
+    audiencia.segmento = seg.id;
+    if (seg.ajuste === "dias") {
+      const dias = Math.round(Number(d.dias ?? seg.dias));
+      if (!Number.isFinite(dias) || dias < 1 || dias > 730) return { erro: "Os dias do perfil precisam estar entre 1 e 730." };
+      audiencia.dias = dias;
+    }
+    if (seg.ajuste === "aniv") {
+      audiencia.aniv = (ANIVERSARIO_OPCOES.find((o) => o.id === d.aniv)?.id ?? "mes") as AudienciaCampanha["aniv"];
+    }
+    if (seg.ajuste === "valor") {
+      const v = Number(d.valorMin ?? 500);
+      if (!Number.isFinite(v) || v < 0 || v > 9999999) return { erro: "Informe o valor mínimo gasto." };
+      audiencia.valor_min = Math.round(v * 100) / 100;
+    }
+    if (seg.ajuste === "servico") {
+      const sv = String(d.servico ?? "").trim().slice(0, 80);
+      if (!sv) return { erro: "Digite o nome do serviço." };
+      audiencia.servico = sv;
+    }
   } else if (d.audTipo === "lista" || d.audTipo === "etiqueta") {
     const ids = (d.audIds ?? []).filter(ehUuid).slice(0, 50);
     if (ids.length === 0) return { erro: d.audTipo === "lista" ? "Escolha pelo menos uma lista." : "Escolha pelo menos uma etiqueta." };
-    audiencia = { tipo: d.audTipo, ids };
-  } else return { erro: "Escolha o público." };
+    audiencia.ids = ids;
+    if (ids.length > 1 && d.combinar === "todas") audiencia.combinar = "todas";
+  } else if (d.audTipo !== "todos") return { erro: "Escolha o público." };
+
+  const ids = (v?: string[]) => Array.from(new Set((v ?? []).filter(ehUuid))).slice(0, 50);
+  if (ids(d.excluirListas).length) audiencia.excluir_listas = ids(d.excluirListas);
+  if (ids(d.excluirEtiquetas).length) audiencia.excluir_etiquetas = ids(d.excluirEtiquetas);
+  if (ids(d.eListas).length) audiencia.e_listas = ids(d.eListas);
+  if (ids(d.eEtiquetas).length) audiencia.e_etiquetas = ids(d.eEtiquetas);
+  const funil = Array.from(new Set((d.funil ?? []).map((f) => String(f).trim().slice(0, 40)).filter(Boolean))).slice(0, 12);
+  if (funil.length) audiencia.funil = funil;
+  const freq = Math.round(Number(d.freqDias ?? FREQUENCIA_PADRAO_DIAS));
+  audiencia.freq_dias = Number.isFinite(freq) ? Math.min(Math.max(freq, 0), 90) : FREQUENCIA_PADRAO_DIAS;
 
   let agendada: string | null = null;
   if (d.agendadaPara) {
@@ -168,7 +209,33 @@ async function chamarFuncao(nome: "campanha_iniciar" | "campanha_pausar" | "camp
   return { erro: null, resultado: data as Record<string, unknown> };
 }
 
-export const iniciarCampanha = async (id: string) => chamarFuncao("campanha_iniciar", id);
+/**
+ * Antes de iniciar, confere na Meta se o modelo está APROVADO. Se a consulta falhar (rede, token),
+ * não trava o envio: o banco e o WhatsApp ainda barram o que não puder sair.
+ */
+export async function iniciarCampanha(id: string) {
+  const ctx = await donoDaSessao();
+  if ("erro" in ctx) return ctx;
+  if (!ehUuid(id)) return { erro: "Campanha inválida." } as const;
+  const { data: c } = await ctx.supabase.from("campaigns").select("template_nome, template_idioma, status").eq("id", id).maybeSingle();
+  if (c?.status === "rascunho" && c.template_nome) {
+    const conta = await contaWhatsApp(ctx.supabase);
+    if (!("erro" in conta)) {
+      try {
+        const lista = await consultarModeloWhatsApp(conta.wabaId, conta.token, c.template_nome);
+        const m = lista.find((x) => x.idioma === c.template_idioma) ?? lista[0];
+        if (!m) return { erro: "A Meta não tem um modelo com este nome e idioma. Crie o modelo (ou confira o nome) antes de iniciar." } as const;
+        if (m.status !== "APPROVED") {
+          const situacao: Record<string, string> = { PENDING: "ainda está em análise na Meta", IN_APPEAL: "está em revisão na Meta", REJECTED: "foi recusado pela Meta", PAUSED: "está pausado pela Meta", DISABLED: "foi desativado pela Meta" };
+          return { erro: `O modelo ${situacao[m.status] ?? "ainda não foi aprovado"}. Só dá para enviar depois de aprovado.` } as const;
+        }
+      } catch {
+        // sem resposta da Meta: segue
+      }
+    }
+  }
+  return chamarFuncao("campanha_iniciar", id);
+}
 export const pausarCampanha = async (id: string) => chamarFuncao("campanha_pausar", id);
 export const cancelarCampanha = async (id: string) => chamarFuncao("campanha_cancelar", id);
 
@@ -185,6 +252,34 @@ export async function processarAgora(): Promise<Retorno<{ enviados: number; falh
   return { erro: null, ...r };
 }
 
+
+// ---------- Revisão de quem vai receber ----------
+
+export type DestinatarioRevisao = { id: string; nome: string | null; telefone: string; status: string; erro: string | null };
+
+export async function listarDestinatarios(id: string): Promise<Retorno<{ itens: DestinatarioRevisao[]; total: number }>> {
+  const ctx = await donoDaSessao();
+  if ("erro" in ctx) return ctx;
+  if (!ehUuid(id)) return { erro: "Campanha inválida." };
+  const { data, error, count } = await ctx.supabase
+    .from("campaign_recipients")
+    .select("id, nome, telefone, status, erro", { count: "exact" })
+    .eq("campaign_id", id)
+    .order("nome", { ascending: true })
+    .limit(500);
+  if (error) return { erro: traduzir(error.message) };
+  return { erro: null, itens: (data ?? []) as DestinatarioRevisao[], total: count ?? (data?.length ?? 0) };
+}
+
+export async function ajustarDestinatario(campanhaId: string, destinatarioId: string, remover: boolean): Promise<Retorno<{ total: number; ignorados: number }>> {
+  const ctx = await donoDaSessao();
+  if ("erro" in ctx) return ctx;
+  if (!ehUuid(campanhaId) || !ehUuid(destinatarioId)) return { erro: "Cliente inválido." };
+  const { data, error } = await ctx.supabase.rpc("campanha_ajustar_destinatario", { p_campaign_id: campanhaId, p_recipient_id: destinatarioId, p_remover: remover });
+  if (error) return { erro: traduzir(error.message) };
+  const r = data as { total: number; ignorados: number };
+  return { erro: null, total: r.total, ignorados: r.ignorados };
+}
 
 // ---------- Modelo de mensagem direto na Meta ----------
 // O dono cria o modelo daqui, sem precisar abrir o Gerenciador do WhatsApp.

@@ -26,15 +26,55 @@ export const MOTIVO_IGNORADO: Record<string, string> = {
   campanha_cancelada: "Campanha cancelada",
   interrompido_sem_confirmacao: "Envio interrompido",
   erro_desconhecido: "Erro desconhecido",
+  enviada_recentemente: "Já recebeu outra campanha há pouco",
+  removido_pelo_dono: "Tirado da lista por você",
 };
 
-export type Segmento = "inativos_60d" | "novos_30d" | "aniversariantes_mes";
+export type Segmento =
+  | "inativos_60d"
+  | "novos_30d"
+  | "aniversariantes_mes"
+  | "sem_horario"
+  | "primeira_visita"
+  | "valiosos"
+  | "por_servico";
 
-export const SEGMENTOS_CAMPANHA: { id: Segmento; label: string; dica: string }[] = [
-  { id: "inativos_60d", label: "Sentimos sua falta", dica: "Clientes que já compraram, mas não voltam há mais de 60 dias e não têm horário marcado" },
-  { id: "novos_30d", label: "Clientes novos", dica: "Cadastrados nos últimos 30 dias" },
-  { id: "aniversariantes_mes", label: "Aniversariantes do mês", dica: "Quem faz aniversário neste mês" },
+/** Perfis prontos. `ajuste` diz qual campo o dono pode regular em cada um. */
+export const SEGMENTOS_CAMPANHA: { id: Segmento; label: string; dica: string; ajuste?: "dias" | "aniv" | "valor" | "servico"; dias?: number }[] = [
+  { id: "inativos_60d", label: "Sentimos sua falta", dica: "Já compraram, mas não voltam há mais de X dias e não têm horário marcado", ajuste: "dias", dias: 60 },
+  { id: "novos_30d", label: "Clientes novos", dica: "Cadastrados nos últimos X dias", ajuste: "dias", dias: 30 },
+  { id: "aniversariantes_mes", label: "Aniversariantes", dica: "Quem faz aniversário no mês, no mês que vem ou nos próximos 7 dias", ajuste: "aniv" },
+  { id: "sem_horario", label: "Perguntaram e não marcaram", dica: "Estão na sua base há mais de X dias e nunca marcaram horário nem pagaram", ajuste: "dias", dias: 2 },
+  { id: "primeira_visita", label: "Vieram uma vez e não voltaram", dica: "Só uma visita concluída, e nenhuma nos últimos X dias", ajuste: "dias", dias: 30 },
+  { id: "valiosos", label: "Clientes que mais gastam", dica: "Já gastaram pelo menos o valor que você escolher", ajuste: "valor" },
+  { id: "por_servico", label: "Quem fez um serviço", dica: "Já foram atendidos em um serviço específico (digite o nome)", ajuste: "servico" },
 ];
+
+export const ANIVERSARIO_OPCOES = [
+  { id: "mes", label: "Este mês" },
+  { id: "proximo_mes", label: "Mês que vem" },
+  { id: "semana", label: "Próximos 7 dias" },
+] as const;
+
+export const FREQUENCIA_PADRAO_DIAS = 7;
+
+/** Tudo o que a audiência de uma campanha pode ter (as chaves extras são opcionais). */
+export type AudienciaCampanha = {
+  tipo: "todos" | "lista" | "etiqueta" | "segmento";
+  ids?: string[];
+  segmento?: string;
+  dias?: number;
+  aniv?: "mes" | "proximo_mes" | "semana";
+  valor_min?: number;
+  servico?: string;
+  combinar?: "qualquer" | "todas";
+  excluir_listas?: string[];
+  excluir_etiquetas?: string[];
+  e_listas?: string[];
+  e_etiquetas?: string[];
+  funil?: string[];
+  freq_dias?: number;
+};
 
 export type Modelo = {
   id: string;

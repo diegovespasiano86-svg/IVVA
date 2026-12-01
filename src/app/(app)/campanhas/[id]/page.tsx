@@ -45,10 +45,11 @@ export default async function CampanhaPage({ params }: { params: Promise<{ id: s
   );
 
   if (c.status === "rascunho") {
-    const [{ data: listas }, { data: etiquetas }, { data: wa }] = await Promise.all([
+    const [{ data: listas }, { data: etiquetas }, { data: wa }, { data: etapas }] = await Promise.all([
       supabase.from("contact_lists").select("id, nome").order("nome"),
       supabase.from("labels").select("id, nome").order("nome"),
       supabase.rpc("whatsapp_resumo"),
+      supabase.from("funnel_stages").select("key, label").order("label"),
     ]);
     const edicao: CampanhaEdicao = {
       id: c.id,
@@ -65,7 +66,7 @@ export default async function CampanhaPage({ params }: { params: Promise<{ id: s
     return (
       <div>
         {cabecalho}
-        <CampanhaEditor campanha={edicao} listas={listas ?? []} etiquetas={etiquetas ?? []} whatsappAtivo={wa?.status === "ativo"} negocio={negocio} />
+        <CampanhaEditor campanha={edicao} listas={listas ?? []} etiquetas={etiquetas ?? []} whatsappAtivo={wa?.status === "ativo"} negocio={negocio} etapasFunil={(etapas ?? []) as { key: string; label: string }[]} />
       </div>
     );
   }

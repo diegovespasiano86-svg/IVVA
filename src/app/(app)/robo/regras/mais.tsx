@@ -27,6 +27,12 @@ export type Mais = {
   ocioso_ativo: boolean;
   ocioso_horas: number;
   banner_precisam: boolean;
+  enc_observar_min: number;
+  enc_lembrete_ativo: boolean;
+  enc_lembrete_horas: number;
+  silencio_de: number;
+  silencio_ate: number;
+  banner_espera_min: number;
 };
 
 type Props = { v: Mais; mudar: (m: Partial<Mais>) => void };
@@ -61,6 +67,12 @@ export function maisInicial(s: Record<string, unknown> | null, agenda: { de: str
     ocioso_ativo: s?.volta_ocioso_horas != null,
     ocioso_horas: Number(s?.volta_ocioso_horas ?? 6),
     banner_precisam: v("banner_precisam", true),
+    enc_observar_min: v("enc_observar_min", 15),
+    enc_lembrete_ativo: v("enc_lembrete_ativo", true),
+    enc_lembrete_horas: v("enc_lembrete_horas", 8),
+    silencio_de: v("silencio_de", 22),
+    silencio_ate: v("silencio_ate", 7),
+    banner_espera_min: v("banner_espera_min", 0),
   };
 }
 
@@ -248,6 +260,9 @@ export function Encerramento({ v, mudar }: Props) {
         {v.enc_ativo && (
           <>
             <Numero rotulo="Assunto resolvido: perguntar depois de" valor={v.enc_perguntar_min} min={15} max={1200} onChange={(n) => mudar({ enc_perguntar_min: n })} depois="minutos" />
+            <Numero rotulo="Depois da sua última mensagem, o robô lê a conversa em" valor={v.enc_observar_min} min={5} max={240} onChange={(n) => mudar({ enc_observar_min: n })} depois="minutos" />
+            <Escolha titulo="Mandar um lembrete gentil quando o cliente não respondeu" marcada={v.enc_lembrete_ativo} onChange={(m) => mudar({ enc_lembrete_ativo: m })} />
+            {v.enc_lembrete_ativo && <Numero rotulo="Lembrar depois de" valor={v.enc_lembrete_horas} min={2} max={22} onChange={(n) => mudar({ enc_lembrete_horas: n })} depois="horas da sua última mensagem" />}
             <Numero rotulo="Sem resposta: avisar e encerrar após" valor={v.enc_aviso_horas} min={12} max={23} onChange={(n) => mudar({ enc_aviso_horas: n })} depois="horas da última mensagem do cliente" />
           </>
         )}
@@ -276,6 +291,13 @@ export function Atendimento({ v, mudar }: Props) {
           <p className="mt-1"><b>Aguardando cliente:</b> você ou a equipe já respondeu e a conversa espera o cliente. Não gera alarme. Se o cliente responder, volta para “Precisam de você”.</p>
         </div>
         <Escolha titulo="Mostrar o aviso vermelho no topo quando houver clientes esperando resposta" marcada={v.banner_precisam} onChange={(m) => mudar({ banner_precisam: m })} />
+        {v.banner_precisam && <Numero rotulo="Avisar só quando o cliente esperar há mais de" valor={v.banner_espera_min} min={0} max={1440} onChange={(n) => mudar({ banner_espera_min: n })} depois="minutos (0 = avisar na hora)" />}
+        <div className="flex flex-wrap items-center gap-2 rounded-[10px] border border-border px-3 py-2.5 text-[13px] font-semibold">
+          Horário de silêncio do robô (não manda lembrete nem pergunta): das
+          <input type="number" min={0} max={23} value={v.silencio_de} onChange={(e) => mudar({ silencio_de: Number(e.target.value) })} aria-label="Início do silêncio" className="input !w-20" />h às
+          <input type="number" min={0} max={23} value={v.silencio_ate} onChange={(e) => mudar({ silencio_ate: Number(e.target.value) })} aria-label="Fim do silêncio" className="input !w-20" />h
+          <span className="text-[11.5px] font-normal text-ink-faint">(mesmo número nos dois = sem silêncio)</span>
+        </div>
         <Escolha
           titulo="Devolver ao robô sozinho as conversas que respondi e o cliente não voltou"
           dica="Só vale quando a última mensagem foi sua. Reclamações, clientes com estrela e conversas silenciadas ficam com você."
