@@ -35,7 +35,18 @@ export type LinhaPendente = {
 };
 
 /** Escolhas do dono (aba Regras do robô). Sem elas valem os prazos padrão. */
-export type ConfigEncerramento = { ativo: boolean; perguntar: number; aviso: number };
+export type ConfigEncerramento = {
+  ativo: boolean;
+  perguntar: number;
+  aviso: number;
+  /** minutos até o robô ler a conversa depois da última msg da equipe (padrão 15) */
+  observar?: number;
+  /** horas até o lembrete ao cliente; 0 = sem lembrete (padrão 8) */
+  lembrete?: number;
+  /** horário de silêncio (hora cheia, SP): sem mensagens do robô (padrão 22 às 7) */
+  silencioDe?: number;
+  silencioAte?: number;
+};
 
 export type Acao =
   | "observar"
@@ -63,16 +74,19 @@ function horaMinutoSP(d: Date) {
   return { h, m: d.getUTCMinutes() };
 }
 
-export function emHorarioSilencio(d: Date) {
+type Silencio = { de: number; ate: number };
+const SILENCIO_PADRAO: Silencio = { de: 22, ate: 7 };
+
+export function emHorarioSilencio(d: Date, sil: Silencio = SILENCIO_PADRAO) {
   const { h } = horaMinutoSP(d);
-  return h >= 22 || h < 7;
+  if (sil.de === sil.ate) return false; // sem horário de silêncio
+  return sil.de > sil.ate ? h >= sil.de || h < sil.ate : h >= sil.de && h < sil.ate;
 }
 
-function msAteFimDoSilencio(d: Date) {
+function msAteFimDoSilencio(d: Date, sil: Silencio = SILENCIO_PADRAO) {
   const { h, m } = horaMinutoSP(d);
-  if (h >= 22) return (24 - h + 7) * HORA - m * MIN;
-  if (h < 7) return (7 - h) * HORA - m * MIN;
-  return 0;
+  const horas = (sil.ate - h + 24) % 24;
+  return (horas === 0 ? 24 : horas) * HORA - m * MIN;
 }
 
 function ms(iso: string | null | undefined) {
@@ -97,11 +111,12 @@ export function decidirAcao(l: LinhaPendente, agora: Date, cfg?: ConfigEncerrame
   if (!ultima) return null;
   const idade = t - ultima;
 
-  if (!l.humano_revisado_em) return idade >= PRAZOS.observarApos ? "observar" : null;
+  if (!l.humano_revisado_em) return idade >= (cfg?.observar ?? 15) * MIN ? "observar" : null;
 
   const ultimaCliente = ms(l.ultima_cliente_em);
   const janelaAberta = ultimaCliente !== null && t - ultimaCliente < PRAZOS.janelaSegura;
-  const silencio = emHorarioSilencio(agora);
+  const sil: Silencio = { de: cfg?.silencioDe ?? SILENCIO_PADRAO.de, ate: cfg?.silencioAte ?? SILENCIO_PADRAO.ate };
+  const silencio = emHorarioSilencio(agora, sil);
   const podeEnviar = l.aceita_mensagem_automatica && !!l.phone_number_id && !!l.access_token;
 
   // Encerramento desligado: nenhuma mensagem; só fecha em silêncio quando a janela acaba.
@@ -122,10 +137,11 @@ export function decidirAcao(l: LinhaPendente, agora: Date, cfg?: ConfigEncerrame
   if (idadeCliente >= (cfg ? cfg.aviso * HORA : PRAZOS.avisoAposCliente)) {
     // À noite espera, a não ser que a janela feche antes do fim do silêncio: aí avisa já.
     const restanteJanela = PRAZOS.janela - idadeCliente;
-    if (!silencio || restanteJanela <= msAteFimDoSilencio(agora)) return "avisar_encerrar";
+    if (!silencio || restanteJanela <= msAteFimDoSilencio(agora, sil)) return "avisar_encerrar";
     return null;
   }
-  if (desdeAdmin >= PRAZOS.lembreteApos && !l.lembrete_humano_em && !silencio) return "lembrete";
+  const lembreteH = cfg?.lembrete ?? 8;
+  if (lembreteH > 0 && desdeAdmin >= lembreteH * HORA && !l.lembrete_humano_em && !silencio) return "lembrete";
   return null;
 }
 
