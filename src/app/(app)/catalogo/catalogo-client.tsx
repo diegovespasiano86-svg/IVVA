@@ -4,6 +4,7 @@ import { useActionState, useEffect, useState, useTransition } from "react";
 import { FotosDoItem, MiniaturaProduto, type FotoItem } from "@/components/produto-fotos";
 import { custoDaFicha, rotuloTipo } from "@/lib/catalogo";
 import type { Termos } from "@/lib/termos";
+import RegrasVenda, { type ConfigVendaItem } from "./regras-venda";
 import { editarItem, movimentarEstoque, alternarAtivo, ajusteRapido, salvarFicha, type EstadoCatalogo } from "./actions";
 
 export type ItemCatalogo = {
@@ -23,6 +24,8 @@ export type ItemCatalogo = {
   fotos?: FotoItem[];
   /** Ficha técnica (só serviços): insumos que cada atendimento consome. */
   ficha?: { insumo_id: string; quantidade: number }[];
+  /** Regras de venda do robô para este item (opções, pausa, sinal...). */
+  config_venda?: ConfigVendaItem | null;
 };
 
 export type InsumoOpcao = { id: string; nome: string; custo: number };
@@ -216,7 +219,7 @@ function FichaPanel({ item, insumos, aoFechar }: { item: ItemCatalogo; insumos: 
 }
 
 export function LinhaItem({ item, tenantId, ehDono, podeEstoque = true, estoqueLiberado, insumos, termos, indice = 0 }: { item: ItemCatalogo; tenantId: string; ehDono: boolean; podeEstoque?: boolean; estoqueLiberado: boolean; insumos: InsumoOpcao[]; termos: Termos; indice?: number }) {
-  const [painel, setPainel] = useState<"editar" | "movimento" | "ficha" | null>(null);
+  const [painel, setPainel] = useState<"editar" | "movimento" | "ficha" | "regras" | null>(null);
   const custoFicha = custoDaFicha(item.ficha, insumos);
   const fechar = () => setPainel(null);
   const baixo = item.controla_estoque && item.estoque_atual <= item.estoque_minimo;
@@ -264,6 +267,9 @@ export function LinhaItem({ item, tenantId, ehDono, podeEstoque = true, estoqueL
           {ehDono && item.tipo === "servico" && estoqueLiberado && (
             <button type="button" onClick={() => setPainel(painel === "ficha" ? null : "ficha")} className="btn btn-secondary btn-sm">Ficha técnica</button>
           )}
+          {ehDono && (item.tipo === "venda" || item.tipo === "servico") && (
+            <button type="button" onClick={() => setPainel(painel === "regras" ? null : "regras")} className="btn btn-secondary btn-sm">Regras de venda</button>
+          )}
           {ehDono && <button type="button" onClick={() => setPainel(painel === "editar" ? null : "editar")} className="btn btn-secondary btn-sm">Editar</button>}
           {ehDono && (
             <form action={alternarAtivo}>
@@ -279,6 +285,7 @@ export function LinhaItem({ item, tenantId, ehDono, podeEstoque = true, estoqueL
       )}
       {painel === "editar" && <FormEditar item={item} estoqueLiberado={estoqueLiberado} aoFechar={fechar} />}
       {painel === "movimento" && <FormMovimento item={item} aoFechar={fechar} />}
+      {painel === "regras" && (item.tipo === "venda" || item.tipo === "servico") && <RegrasVenda itemId={item.id} tipo={item.tipo} inicial={item.config_venda ?? null} aoFechar={fechar} />}
       {painel === "ficha" && <FichaPanel item={item} insumos={insumos} aoFechar={fechar} />}
     </li>
   );

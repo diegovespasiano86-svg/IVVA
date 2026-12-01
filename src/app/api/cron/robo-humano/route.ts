@@ -4,6 +4,7 @@ import { sendWhatsAppText } from "@/lib/whatsapp";
 import { podeEnviarAutomatico } from "@/lib/automacao";
 import { enviarResgates } from "@/lib/resgate";
 import { importarOcupados } from "@/lib/google-agenda";
+import { vigiarPedidos } from "@/lib/pedidos-vigia";
 import {
   decidirAcao,
   montarNota,
@@ -40,6 +41,10 @@ async function tratar(request: NextRequest) {
   const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!);
   const resgates = await enviarResgates(supabase, secret);
   const google = await importarOcupados(null);
+  const pedidos = await vigiarPedidos(supabase, secret).catch((e) => {
+    console.error("[cron robo-humano] vigia de pedidos", e);
+    return { escalados: 0, atrasos: 0 };
+  });
   const { data: prazos } = await supabase.rpc("robo_encerramento_config", { p_secret: secret });
 
   const { data, error } = await supabase.rpc("robo_humano_pendentes", { p_secret: secret });
@@ -115,7 +120,7 @@ async function tratar(request: NextRequest) {
     }
   }
 
-  return NextResponse.json({ ok: true, resgates, google, ...resumo });
+  return NextResponse.json({ ok: true, resgates, google, pedidos, ...resumo });
 }
 
 export const GET = tratar;

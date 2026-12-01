@@ -12,9 +12,34 @@ export type MensagensVendas = {
   recusado: string;
   orcamento: string;
   em_andamento: string; // orçamento aprovado pelo cliente
+  confirmando: string; // a equipe ainda não aprovou (escalonamento)
+  atraso: string; // o preparo passou do prazo
+  avaliacao: string; // depois de concluir
+};
+
+export type DiaHorario = { de: string; ate: string } | null;
+export type Area = { nome: string; taxa: number; prazo_min: number };
+export type Origem = "instagram" | "google" | "site" | "anuncio" | "indicacao";
+export const ORIGENS: [Origem, string][] = [
+  ["instagram", "Instagram"],
+  ["google", "Google"],
+  ["site", "Site"],
+  ["anuncio", "Anúncio pago"],
+  ["indicacao", "Indicação"],
+];
+export type ServicoConfig = {
+  aprovar_horario: "robo" | "equipe" | "preagenda"; // robô marca direto | equipe aprova na fila | só pré-agenda e chama a equipe
+  cancel_horas: number; // 0 = sem regra; senão, prazo mínimo (em horas) para cancelar/remarcar
+  cancel_perde_sinal: boolean;
+  max_remarcacoes: number; // 0 = sem limite
+  robo_remarca: boolean; // o robô pode remarcar/cancelar sozinho
+  convenios: string; // texto livre: convênios aceitos
+  orientacoes: string; // orientação geral enviada ao confirmar
+  intervalo_min: number; // intervalo entre atendimentos (informativo para o robô)
 };
 
 export type VendasConfig = {
+  servicos: boolean; // atende agenda de serviços
   modelo: string;
   pedidos: boolean; // vende produtos
   orcamento: boolean; // pede orçamento
@@ -28,6 +53,45 @@ export type VendasConfig = {
   entrega_info: string; // regiões, taxa por bairro, pedido mínimo...
   prazo_min: number; // em quantos minutos a equipe deve responder antes de o alerta ficar vermelho
   tempo_preparo_min: number; // prazo de preparo sugerido ao aprovar
+  // —— horário, pausa, prazos e limites ——
+  horario_ativo: boolean; // restringe o horário de receber pedidos
+  horario: Record<string, DiaHorario>; // 0=domingo ... 6=sábado
+  fora_horario: "aceitar" | "informar"; // fora do horário: aceita para a abertura ou só informa
+  pausa_ate: string | null; // pausa rápida
+  capacidade_max: number; // 0 = sem limite de pedidos ao mesmo tempo
+  capacidade_extra_min: number; // minutos a mais no prazo quando passa do limite
+  encomenda_ativo: boolean;
+  encomenda_horas: number;
+  // —— entrega e valores ——
+  taxa_modo: "fixa" | "bairro";
+  areas: Area[];
+  raio_km: number; // 0 = sem limite
+  pedido_minimo: number;
+  pedido_minimo_entrega: number;
+  frete_gratis_acima: number;
+  endereco_obrigatorio: boolean;
+  // —— pagamento ——
+  pagar_antes: "nunca" | "entrega" | "sempre"; // pagamento antecipado obrigatório
+  entrega_formas: ("dinheiro" | "cartao" | "pix")[]; // na entrega ou retirada
+  pergunta_troco: boolean;
+  desconto_pix_pct: number;
+  cupons: { codigo: string; pct: number }[];
+  // —— equipe ——
+  escalonar: boolean;
+  escalonar_min: number;
+  escalonar_avisa_cliente: boolean;
+  atraso_aviso: boolean;
+  atraso_tolerancia_min: number;
+  cliente_cancela: boolean; // cliente pode cancelar até a equipe começar o preparo
+  // —— depois do pedido ——
+  avaliacao_ativo: boolean;
+  avaliacao_link: string;
+  recompra: boolean; // oferece repetir o último pedido
+  // —— começo do atendimento ——
+  origens: Partial<Record<Origem, { saudacao: string; oferta: string }>>;
+  perguntas: string[]; // o que o robô descobre antes de seguir
+  sugerir_produto: boolean; // modo misto: ao fechar serviço, sugere um produto
+  servico: ServicoConfig;
   msgs: MensagensVendas;
 };
 
@@ -40,9 +104,18 @@ export const MENSAGENS_PADRAO: MensagensVendas = {
   recusado: "{nome}, sinto muito: não conseguimos atender o pedido #{numero}. {motivo}{reembolso}",
   orcamento: "{nome}, seu orçamento ficou em *{valor}*. {detalhes}Se estiver de acordo, é só me avisar por aqui que a gente já começa. 👍",
   em_andamento: "Combinado, {nome}! Já iniciamos o #{numero}. Qualquer novidade eu te aviso por aqui. 🙌",
+  confirmando: "{nome}, seu pedido #{numero} está sendo confirmado pela equipe, só mais um instante! 🙏",
+  atraso: "{nome}, o pedido #{numero} está levando um pouco mais que o previsto. Já está saindo, obrigado pela paciência! 🙏",
+  avaliacao: "Obrigado pelo pedido, {nome}! 💜 Se puder, conta pra gente como foi: {link}",
 };
 
+const DIAS_PADRAO: Record<string, DiaHorario> = Object.fromEntries(
+  [0, 1, 2, 3, 4, 5, 6].map((d) => [String(d), d === 0 ? null : { de: "09:00", ate: "18:00" }]),
+);
+export const SERVICO_PADRAO: ServicoConfig = { aprovar_horario: "robo", cancel_horas: 0, cancel_perde_sinal: false, max_remarcacoes: 0, robo_remarca: true, convenios: "", orientacoes: "", intervalo_min: 0 };
+
 export const VENDAS_PADRAO: VendasConfig = {
+  servicos: true,
   modelo: "",
   pedidos: false,
   orcamento: false,
@@ -56,6 +129,39 @@ export const VENDAS_PADRAO: VendasConfig = {
   entrega_info: "",
   prazo_min: 5,
   tempo_preparo_min: 30,
+  horario_ativo: false,
+  horario: DIAS_PADRAO,
+  fora_horario: "aceitar",
+  pausa_ate: null,
+  capacidade_max: 0,
+  capacidade_extra_min: 20,
+  encomenda_ativo: false,
+  encomenda_horas: 24,
+  taxa_modo: "fixa",
+  areas: [],
+  raio_km: 0,
+  pedido_minimo: 0,
+  pedido_minimo_entrega: 0,
+  frete_gratis_acima: 0,
+  endereco_obrigatorio: true,
+  pagar_antes: "nunca",
+  entrega_formas: ["dinheiro", "cartao", "pix"],
+  pergunta_troco: true,
+  desconto_pix_pct: 0,
+  cupons: [],
+  escalonar: false,
+  escalonar_min: 10,
+  escalonar_avisa_cliente: true,
+  atraso_aviso: false,
+  atraso_tolerancia_min: 10,
+  cliente_cancela: true,
+  avaliacao_ativo: false,
+  avaliacao_link: "",
+  recompra: false,
+  origens: {},
+  perguntas: [],
+  sugerir_produto: false,
+  servico: SERVICO_PADRAO,
   msgs: MENSAGENS_PADRAO,
 };
 
@@ -74,7 +180,79 @@ export function lerVendas(bruto: unknown): VendasConfig {
       typeof m[k] === "string" && (m[k] as string).trim() ? (m[k] as string).slice(0, 600) : MENSAGENS_PADRAO[k],
     ]),
   ) as MensagensVendas;
+  const hh = (v: unknown, padrao: string) => (/^\d{2}:\d{2}$/.test(String(v)) ? String(v) : padrao);
+  const horario: Record<string, DiaHorario> = {};
+  const hb = (b.horario && typeof b.horario === "object" ? b.horario : {}) as Record<string, unknown>;
+  for (let d = 0; d < 7; d++) {
+    const x = hb[String(d)] as { de?: unknown; ate?: unknown } | null | undefined;
+    horario[String(d)] = x && typeof x === "object" ? { de: hh(x.de, "09:00"), ate: hh(x.ate, "18:00") } : hb[String(d)] === undefined ? DIAS_PADRAO[String(d)] : null;
+  }
+  const areas = (Array.isArray(b.areas) ? b.areas : [])
+    .map((a) => a as Record<string, unknown>)
+    .filter((a) => typeof a?.nome === "string" && String(a.nome).trim())
+    .slice(0, 60)
+    .map((a) => ({ nome: String(a.nome).trim().slice(0, 60), taxa: Math.min(1000, Math.max(0, Number(a.taxa) || 0)), prazo_min: Math.min(600, Math.max(0, Math.round(Number(a.prazo_min) || 0))) }));
+  const cupons = (Array.isArray(b.cupons) ? b.cupons : [])
+    .map((c) => c as Record<string, unknown>)
+    .filter((c) => typeof c?.codigo === "string" && String(c.codigo).trim())
+    .slice(0, 30)
+    .map((c) => ({ codigo: String(c.codigo).trim().slice(0, 30), pct: Math.min(100, Math.max(0, Number(c.pct) || 0)) }));
+  const o = (b.origens && typeof b.origens === "object" ? b.origens : {}) as Record<string, { saudacao?: unknown; oferta?: unknown } | undefined>;
+  const origens: VendasConfig["origens"] = {};
+  for (const [k] of ORIGENS) {
+    const x = o[k];
+    if (x && (String(x.saudacao ?? "").trim() || String(x.oferta ?? "").trim())) origens[k] = { saudacao: String(x.saudacao ?? "").slice(0, 300), oferta: String(x.oferta ?? "").slice(0, 300) };
+  }
+  const sv = (b.servico && typeof b.servico === "object" ? b.servico : {}) as Record<string, unknown>;
+  const sbool = (k: keyof ServicoConfig) => (typeof sv[k] === "boolean" ? (sv[k] as boolean) : (SERVICO_PADRAO[k] as boolean));
+  const snum = (k: keyof ServicoConfig, max: number) => Math.min(max, Math.max(0, Math.round(Number(sv[k]) || 0)));
+  const servico: ServicoConfig = {
+    aprovar_horario: sv.aprovar_horario === "equipe" || sv.aprovar_horario === "preagenda" ? sv.aprovar_horario : "robo",
+    cancel_horas: snum("cancel_horas", 720),
+    cancel_perde_sinal: sbool("cancel_perde_sinal"),
+    max_remarcacoes: snum("max_remarcacoes", 20),
+    robo_remarca: sbool("robo_remarca"),
+    convenios: typeof sv.convenios === "string" ? sv.convenios.slice(0, 400) : "",
+    orientacoes: typeof sv.orientacoes === "string" ? sv.orientacoes.slice(0, 600) : "",
+    intervalo_min: snum("intervalo_min", 240),
+  };
+  const pausa = typeof b.pausa_ate === "string" && !Number.isNaN(Date.parse(b.pausa_ate)) ? b.pausa_ate : null;
+  const formas = (Array.isArray(b.entrega_formas) ? b.entrega_formas : VENDAS_PADRAO.entrega_formas).filter((f): f is "dinheiro" | "cartao" | "pix" => f === "dinheiro" || f === "cartao" || f === "pix");
   return {
+    servicos: typeof b.servicos === "boolean" ? b.servicos : true,
+    horario_ativo: bool("horario_ativo"),
+    horario,
+    fora_horario: b.fora_horario === "informar" ? "informar" : "aceitar",
+    pausa_ate: pausa,
+    capacidade_max: Math.round(num("capacidade_max", 0, 500)),
+    capacidade_extra_min: Math.round(num("capacidade_extra_min", 0, 240)),
+    encomenda_ativo: bool("encomenda_ativo"),
+    encomenda_horas: Math.round(num("encomenda_horas", 0, 720)),
+    taxa_modo: b.taxa_modo === "bairro" ? "bairro" : "fixa",
+    areas,
+    raio_km: Math.round(num("raio_km", 0, 200)),
+    pedido_minimo: Math.round(num("pedido_minimo", 0, 10000) * 100) / 100,
+    pedido_minimo_entrega: Math.round(num("pedido_minimo_entrega", 0, 10000) * 100) / 100,
+    frete_gratis_acima: Math.round(num("frete_gratis_acima", 0, 10000) * 100) / 100,
+    endereco_obrigatorio: typeof b.endereco_obrigatorio === "boolean" ? b.endereco_obrigatorio : true,
+    pagar_antes: b.pagar_antes === "entrega" || b.pagar_antes === "sempre" ? b.pagar_antes : "nunca",
+    entrega_formas: formas.length ? formas : VENDAS_PADRAO.entrega_formas,
+    pergunta_troco: typeof b.pergunta_troco === "boolean" ? b.pergunta_troco : true,
+    desconto_pix_pct: Math.round(num("desconto_pix_pct", 0, 50) * 10) / 10,
+    cupons,
+    escalonar: bool("escalonar"),
+    escalonar_min: Math.round(num("escalonar_min", 2, 240)),
+    escalonar_avisa_cliente: typeof b.escalonar_avisa_cliente === "boolean" ? b.escalonar_avisa_cliente : true,
+    atraso_aviso: bool("atraso_aviso"),
+    atraso_tolerancia_min: Math.round(num("atraso_tolerancia_min", 0, 240)),
+    cliente_cancela: typeof b.cliente_cancela === "boolean" ? b.cliente_cancela : true,
+    avaliacao_ativo: bool("avaliacao_ativo"),
+    avaliacao_link: typeof b.avaliacao_link === "string" ? b.avaliacao_link.trim().slice(0, 300) : "",
+    recompra: bool("recompra"),
+    origens,
+    perguntas: (Array.isArray(b.perguntas) ? b.perguntas : []).filter((p): p is string => typeof p === "string" && p.trim().length > 0).slice(0, 8).map((p) => p.trim().slice(0, 120)),
+    sugerir_produto: bool("sugerir_produto"),
+    servico,
     modelo: typeof b.modelo === "string" ? b.modelo.slice(0, 60) : "",
     pedidos: bool("pedidos"),
     orcamento: bool("orcamento"),
@@ -120,31 +298,31 @@ export const MODELOS_VENDAS: ModeloVendas[] = [
     nome: "Só agenda",
     sobre: "Dentista, clínica, consultório: o cliente só marca horário. Nada de pedidos.",
     quemFecha: "ok",
-    config: { pedidos: false, orcamento: false },
+    config: { servicos: true, pedidos: false, orcamento: false },
   },
   {
     nome: "Hamburgueria e delivery",
     sobre: "Pedidos com entrega ou retirada. A equipe aprova antes de preparar.",
     quemFecha: "ok",
-    config: { pedidos: true, orcamento: false, pagar_online: true, pagar_pix_loja: true, pagar_entrega: true, aprovar_quando: "depois", retirada: true, entrega: true, prazo_min: 5, tempo_preparo_min: 40 },
+    config: { servicos: false, pedidos: true, orcamento: false, pagar_online: true, pagar_pix_loja: true, pagar_entrega: true, aprovar_quando: "depois", retirada: true, entrega: true, prazo_min: 5, tempo_preparo_min: 40, capacidade_max: 12, capacidade_extra_min: 20, escalonar: true, escalonar_min: 10, atraso_aviso: true, pergunta_troco: true, recompra: true },
   },
   {
     nome: "Loja",
     sobre: "Venda de produtos com retirada ou envio. A equipe aprova cada pedido.",
     quemFecha: "ok",
-    config: { pedidos: true, orcamento: false, pagar_online: true, pagar_pix_loja: true, pagar_entrega: false, aprovar_quando: "depois", retirada: true, entrega: true, prazo_min: 10, tempo_preparo_min: 60 },
+    config: { servicos: false, pedidos: true, orcamento: false, pagar_online: true, pagar_pix_loja: true, pagar_entrega: false, aprovar_quando: "depois", retirada: true, entrega: true, prazo_min: 10, tempo_preparo_min: 60, encomenda_ativo: true, encomenda_horas: 24 },
   },
   {
     nome: "Oficina e serviços sob orçamento",
     sobre: "O cliente descreve o que precisa; a equipe manda o valor e ele aprova.",
     quemFecha: "ok",
-    config: { pedidos: false, orcamento: true, pagar_online: false, pagar_pix_loja: false, pagar_entrega: true, prazo_min: 15 },
+    config: { servicos: true, pedidos: false, orcamento: true, pagar_online: false, pagar_pix_loja: false, pagar_entrega: true, prazo_min: 15 },
   },
   {
     nome: "Agenda e produtos juntos",
     sobre: "Estética, bem-estar: marca horário e também vende produtos (ex.: shakes).",
     quemFecha: "ok",
-    config: { pedidos: true, orcamento: false, pagar_online: true, pagar_pix_loja: true, pagar_entrega: true, aprovar_quando: "depois", retirada: true, entrega: false, prazo_min: 5, tempo_preparo_min: 20 },
+    config: { servicos: true, pedidos: true, orcamento: false, pagar_online: true, pagar_pix_loja: true, pagar_entrega: true, aprovar_quando: "depois", retirada: true, entrega: false, prazo_min: 5, tempo_preparo_min: 20, sugerir_produto: true },
   },
 ];
 
@@ -158,3 +336,41 @@ export const ROTULO_STATUS: Record<string, string> = {
   recusado: "Recusado",
   cancelado: "Cancelado",
 };
+
+export const NOMES_DIA = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
+
+/** Data e hora de Brasília, sem depender do fuso do servidor. */
+export function agoraBrasilia(d = new Date()) {
+  const p = new Intl.DateTimeFormat("en-GB", { timeZone: "America/Sao_Paulo", weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(d);
+  const get = (t: string) => p.find((x) => x.type === t)?.value ?? "";
+  const dia = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(get("weekday"));
+  return { dia, minutos: Number(get("hour")) * 60 + Number(get("minute")) };
+}
+const emMin = (h: string) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3, 5));
+
+export type SituacaoLoja = { aberta: boolean; pausada: boolean; proxima: string | null };
+
+/** A loja recebe pedidos agora? Considera pausa rápida e horários por dia da semana. */
+export function situacaoLoja(c: VendasConfig, d = new Date()): SituacaoLoja {
+  if (c.pausa_ate && Date.parse(c.pausa_ate) > d.getTime()) return { aberta: false, pausada: true, proxima: null };
+  if (!c.horario_ativo) return { aberta: true, pausada: false, proxima: null };
+  const { dia, minutos } = agoraBrasilia(d);
+  const hoje = c.horario[String(dia)];
+  if (hoje && minutos >= emMin(hoje.de) && minutos < emMin(hoje.ate)) return { aberta: true, pausada: false, proxima: null };
+  if (hoje && minutos < emMin(hoje.de)) return { aberta: false, pausada: false, proxima: `hoje às ${hoje.de}` };
+  for (let i = 1; i <= 7; i++) {
+    const n = (dia + i) % 7;
+    const h = c.horario[String(n)];
+    if (h) return { aberta: false, pausada: false, proxima: `${i === 1 ? "amanhã" : NOMES_DIA[n]} às ${h.de}` };
+  }
+  return { aberta: false, pausada: false, proxima: null };
+}
+
+/** Taxa e prazo para o bairro que o cliente informou (por bairro) ou a taxa fixa. */
+export function taxaParaBairro(c: VendasConfig, bairro: string | null | undefined): { ok: boolean; taxa: number; prazo_min: number | null } {
+  if (c.taxa_modo !== "bairro") return { ok: true, taxa: c.entrega_taxa, prazo_min: null };
+  const norm = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+  const alvo = norm(bairro ?? "");
+  const a = alvo ? c.areas.find((x) => norm(x.nome) === alvo) ?? c.areas.find((x) => alvo.includes(norm(x.nome)) || norm(x.nome).includes(alvo)) : undefined;
+  return a ? { ok: true, taxa: a.taxa, prazo_min: a.prazo_min || null } : { ok: false, taxa: 0, prazo_min: null };
+}

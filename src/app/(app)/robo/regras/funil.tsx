@@ -1,17 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+
+import Link from "next/link";import { useEffect, useState } from "react";
 import { EVENTOS_FUNIL } from "@/lib/funil-eventos";
 
 export type Estagio = { key: string; label: string };
 export type VendaModo = "ok" | "auto" | "nao";
 
 const OPCAO = "flex cursor-pointer items-start gap-2.5 rounded-[10px] border border-border px-3 py-2.5 text-[13px] font-semibold has-[:checked]:border-purple has-[:checked]:bg-purple/5";
-const VENDAS: [VendaModo, string, string][] = [
-  ["ok", "Sim, e eu confirmo a venda (recomendado)", "O cartão só vira venda com o seu OK."],
-  ["auto", "Sim, e ele marca a venda sozinho", "Atenção: dizer que pagou não prova o pagamento."],
-  ["nao", "Não vende", "Informa, tira dúvidas e passa o cliente para você."],
-];
 
 export function regrasIniciais(estagios: Estagio[], salvas?: Record<string, string> | null) {
   return Object.fromEntries(
@@ -68,16 +64,10 @@ export default function Funil(p: {
       </label>
       <div className={p.ativo ? "grid gap-4 lg:grid-cols-2" : "hidden"}>
         <div className="flex flex-col gap-2">
-          <p className="text-[13px] font-bold">O robô pode vender?</p>
-          {VENDAS.map(([v, titulo, dica]) => (
-            <label key={v} className={OPCAO}>
-              <input type="radio" name="venda_modo" value={v} checked={p.venda === v} onChange={() => p.setVenda(v)} className="mt-1 accent-[var(--purple)]" />
-              <span>
-                {titulo}
-                <span className="block text-[11.5px] font-normal text-ink-faint">{dica}</span>
-              </span>
-            </label>
-          ))}
+          <p className="text-[13px] font-bold">Quem fecha a venda?</p>
+          <p className="text-[12.5px] text-ink-soft">
+            Essa escolha agora fica em um lugar só: <Link href="/robo/vendas" className="font-semibold underline">Meu robô → Vendas e pedidos</Link>, junto com pagamento, entrega e aprovação da equipe.
+          </p>
           <p className="mt-2 text-[13px] font-bold">Como o cartão anda</p>
           {EVENTOS_FUNIL.map((e) => (
             <label key={e.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2 text-[12.5px]">

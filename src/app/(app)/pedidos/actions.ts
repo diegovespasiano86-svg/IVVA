@@ -5,6 +5,7 @@ import { createClient as criarServidor } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { criarLinkPagamento, lerContaAsaas } from "@/lib/asaas";
 import { avisarCliente, type PedidoRow } from "@/lib/pedidos-envio";
+import { lerVendas } from "@/lib/vendas";
 
 export type RespostaPedido = { ok: boolean; mensagem: string };
 
@@ -35,7 +36,7 @@ async function cobrarPedido(tenantId: string, contatoId: string | null, conversa
       p_appointment: null,
       p_conversation: conversaId,
       p_itens: p.itens.map((i) => ({ product_id: i.product_id, nome: i.nome, qtd: i.qtd, preco_unit: i.preco_unit })),
-      p_desconto: 0,
+      p_desconto: Math.max(0, Math.round((p.itens.reduce((t, i) => t + i.qtd * i.preco_unit, 0) - Number(p.valor)) * 100) / 100),
       p_valor: Number(p.valor),
       p_forma: "link",
       p_origem: "robo",
@@ -102,7 +103,24 @@ export async function acaoPedido(id: string, acao: string, dado: Record<string, 
     return { ok: true, mensagem: `Orçamento enviado.${await aviso("orcamento", { detalhes, valor: Number(dado.valor).toLocaleString("pt-BR", { style: "currency", currency: "BRL" }) })}` };
   }
   if (acao === "cliente_aprovou") return { ok: true, mensagem: `Em andamento.${await aviso("em_andamento")}` };
-  if (acao === "entregue") return { ok: true, mensagem: "Concluído." };
+  if (acao === "entregue") {
+    const { data: bot } = await supabase.from("bot_settings").select("vendas_config").maybeSingle();
+    const cfg = lerVendas(bot?.vendas_config);
+    if (cfg.avaliacao_ativo && cfg.avaliacao_link) return { ok: true, mensagem: `Concluído.${await aviso("avaliacao", { link: cfg.avaliacao_link })}` };
+    return { ok: true, mensagem: "Concluído." };
+  }
   if (acao === "recebi") return { ok: true, mensagem: "Pagamento anotado e venda registrada." };
   return { ok: true, mensagem: "Pronto." };
+}
+
+/** Pausa os pedidos pelo robô (cozinha lotada, intervalo...). minutos = 0 volta a receber. */
+export async function pausarPedidos(minutos: number): Promise<RespostaPedido> {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { ok: false, mensagem: "Sessão expirada, faça login de novo." };
+  const m = Math.min(1440, Math.max(0, Math.round(Number(minutos) || 0)));
+  const { error } = await supabase.rpc("vendas_pausar", { p_minutos: m });
+  if (error) return { ok: false, mensagem: "Não consegui pausar agora. Tente de novo." };
+  revalidatePath("/pedidos");
+  return { ok: true, mensagem: m > 0 ? "Pedidos pausados." : "Voltou a receber pedidos." };
 }

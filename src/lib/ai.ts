@@ -12,7 +12,7 @@ import { registrarConsumo } from "@/lib/consumo-ia";
 import { lerModoCache, montarSistema, usaCache, type SistemaIA } from "@/lib/cache-ia";
 import { gerarPixCopiaECola } from "@/lib/pix";
 import { avisarEquipe } from "@/lib/push";
-import { brl, lerVendas, type QuemFecha, type VendasConfig } from "@/lib/vendas";
+import { brl, lerVendas, situacaoLoja, taxaParaBairro, textoPrazo, ORIGENS, type QuemFecha, type VendasConfig } from "@/lib/vendas";
 
 /** Como o negócio vende pelo WhatsApp (aba Vendas e pedidos), já conferido com o que existe de fato (Asaas, Pix, plano). */
 export type VendasContexto = {
@@ -501,6 +501,11 @@ function formasDePagamento(v: VendasContexto, plano: string | null | undefined) 
   return formas;
 }
 
+/** O cliente pode pagar só na entrega/retirada? Depende da regra "pagar antes" do dono. */
+function podePagarNaEntrega(v: VendasContexto, entrega: string | null) {
+  return !(v.cfg.pagar_antes === "sempre" || (v.cfg.pagar_antes === "entrega" && entrega === "entrega"));
+}
+
 function ferramentaPedido(v: VendasContexto, plano: string | null | undefined) {
   const tipos = [...(v.cfg.pedidos ? ["pedido"] : []), ...(v.cfg.orcamento ? ["orcamento"] : [])];
   const formas = formasDePagamento(v, plano);
@@ -521,6 +526,11 @@ function ferramentaPedido(v: VendasContexto, plano: string | null | undefined) {
               nome: { type: "string", description: "Nome do produto exatamente como no catálogo" },
               quantidade: { type: "integer", description: "Quantidade (1 ou mais)" },
               observacao: { type: "string", description: "Pedido especial para este item (sem cebola, sem açúcar...)" },
+              opcoes: {
+                type: "array",
+                description: "Escolhas do cliente nas opções do produto (tamanho, sabor, adicionais), exatamente como aparecem em consultar_catalogo",
+                items: { type: "object", properties: { grupo: { type: "string" }, escolha: { type: "string" } }, required: ["grupo", "escolha"] },
+              },
             },
             required: ["nome", "quantidade"],
           },
@@ -528,6 +538,10 @@ function ferramentaPedido(v: VendasContexto, plano: string | null | undefined) {
         descricao: { type: "string", description: "Para orçamento: o que o cliente precisa, com os detalhes que ele deu (modelo, defeito, medida...)" },
         entrega: { type: "string", enum: [...(v.cfg.retirada ? ["retirada"] : []), ...(v.cfg.entrega ? ["entrega"] : [])], description: "Como o cliente recebe" },
         endereco: { type: "string", description: "Endereço completo, só quando a entrega for em casa" },
+        bairro: { type: "string", description: "Bairro da entrega (usado para calcular a taxa e o prazo)" },
+        cupom: { type: "string", description: "Código de cupom que o cliente informou, se houver" },
+        para_quando: { type: "string", description: "Só para encomenda: data e hora combinadas, em horário de Brasília (ex: 2026-12-05T15:00:00-03:00)" },
+        troco_para: { type: "number", description: "Se paga em dinheiro na entrega: valor da nota para o troco" },
         forma_pagamento: { type: "string", enum: formas.length ? formas : ["a_combinar"], description: "Como o cliente escolheu pagar" },
         observacao: { type: "string", description: "Recado geral do cliente para a equipe (horário preferido, troco para quanto...)" },
       },
@@ -555,9 +569,78 @@ function linhasPedidos(v: VendasContexto, plano: string | null | undefined) {
   if (v.cfg.orcamento) {
     l.push(`Para orçamento: entenda o que a pessoa precisa, colete os detalhes que a equipe vai querer (o que é, modelo, quando precisa, fotos se ela mandar) e chame registrar_pedido com tipo orcamento. Nunca dê valor: diga que a equipe analisa e responde por aqui.`);
   }
+  const c = v.cfg;
+  const regras: string[] = [];
+  const sit = situacaoLoja(c);
+  if (c.pedidos) {
+    if (sit.pausada) regras.push(`AGORA: os pedidos estão pausados pela equipe (cozinha lotada ou intervalo). Não registre pedidos agora: peça desculpas, diga que logo voltam e ofereça avisar. Você ainda pode tirar dúvidas.`);
+    else if (c.horario_ativo) {
+      regras.push(
+        `HORÁRIO DE PEDIDOS: só se recebe pedidos nos horários do negócio. ${sit.aberta ? "Agora está aberto." : `Agora está FECHADO${sit.proxima ? ` (abre ${sit.proxima})` : ""}.`} ${c.fora_horario === "aceitar" ? "Fora do horário você pode anotar o pedido para a abertura: deixe claro ao cliente que será preparado só quando abrir." : "Fora do horário NÃO registre pedido: informe quando abre e se coloque à disposição."}`,
+      );
+    }
+    if (c.pedido_minimo > 0) regras.push(`Pedido mínimo: ${brl(c.pedido_minimo)}${c.entrega && c.pedido_minimo_entrega > 0 ? ` (para entrega: ${brl(c.pedido_minimo_entrega)})` : ""}. Abaixo disso, sugira completar o pedido.`);
+    else if (c.entrega && c.pedido_minimo_entrega > 0) regras.push(`Pedido mínimo para entrega: ${brl(c.pedido_minimo_entrega)}.`);
+    if (c.entrega) {
+      if (c.taxa_modo === "bairro" && c.areas.length > 0) {
+        regras.push(`Taxa por bairro: ${c.areas.map((a) => `${a.nome} ${brl(a.taxa)}${a.prazo_min ? ` (${textoPrazo(a.prazo_min)})` : ""}`).join("; ")}. Pergunte o bairro e informe a taxa antes do resumo. Bairro fora da lista: diga que não entrega lá e ofereça retirada.`);
+      } else if (c.entrega_taxa > 0) regras.push(`Taxa de entrega: ${brl(c.entrega_taxa)}.`);
+      if (c.frete_gratis_acima > 0) regras.push(`Frete grátis em pedidos a partir de ${brl(c.frete_gratis_acima)}.`);
+      if (c.raio_km > 0) regras.push(`Entregamos até ${c.raio_km} km do endereço da loja.`);
+    }
+    if (c.pagar_antes === "sempre") regras.push("Pagamento ANTECIPADO obrigatório (Pix ou link): não aceite pagar na entrega.");
+    else if (c.pagar_antes === "entrega") regras.push("Para ENTREGA o pagamento é antecipado (Pix ou link); pagar na hora só vale para retirada.");
+    if (c.pagar_entrega && c.entrega_formas.length > 0) {
+      const rot: Record<string, string> = { dinheiro: "dinheiro", cartao: "cartão (maquininha)", pix: "Pix" };
+      regras.push(`Na entrega/retirada aceitamos: ${c.entrega_formas.map((f) => rot[f]).join(", ")}.${c.pergunta_troco && c.entrega_formas.includes("dinheiro") ? " Se for dinheiro, pergunte se precisa de troco e para quanto (troco_para)." : ""}`);
+    }
+    if (c.desconto_pix_pct > 0) regras.push(`Quem paga por Pix (link ou Pix da loja) ganha ${c.desconto_pix_pct}% de desconto nos itens; avise antes do resumo.`);
+    if (c.cupons.length > 0) regras.push("Se o cliente informar um cupom, envie o código em cupom; nunca ofereça cupom por conta própria nem invente códigos.");
+    if (c.capacidade_max > 0) regras.push(`Se a ferramenta indicar sobrecarga, avise que o prazo hoje está maior (+${textoPrazo(c.capacidade_extra_min)}).`);
+    if (c.encomenda_ativo) regras.push(`Encomenda: o cliente pode pedir para outro dia ou horário, com pelo menos ${textoPrazo(c.encomenda_horas * 60)} de antecedência (use para_quando). Itens "sob encomenda" só saem assim.`);
+    regras.push("Cada produto pode ter OPÇÕES (tamanho, sabor, adicionais) e regras próprias: consultar_catalogo mostra. Pergunte as opções obrigatórias antes do resumo e use os nomes exatos. Se um item estiver pausado, só em retirada ou tiver quantidade máxima, explique com gentileza.");
+    regras.push(c.cliente_cancela ? "Se o cliente pedir para cancelar um pedido que a equipe ainda não começou a preparar, chame solicitar_atendimento_humano avisando do cancelamento." : "Pedido registrado não é cancelado pelo robô: se o cliente quiser cancelar, chame solicitar_atendimento_humano.");
+  }
+  if (regras.length) l.push(regras.join("\n"));
   l.push(
-    `Depois de registrar_pedido, siga SEMPRE o campo aviso_para_voce da resposta. Nunca diga que o pedido está confirmado, em preparo ou pago antes de a ferramenta autorizar. Se o resultado for item_esgotado, ofereça outra opção ou a quantidade disponível; se for item_nao_encontrado, confira o catálogo ou chame solicitar_atendimento_humano.`,
+    `Depois de registrar_pedido, siga SEMPRE o campo aviso_para_voce da resposta e, se houver informe_tambem, passe essa informação ao cliente. Nunca diga que o pedido está confirmado, em preparo ou pago antes de a ferramenta autorizar. Se o resultado for item_esgotado, ofereça outra opção ou a quantidade disponível; se for item_nao_encontrado, confira o catálogo ou chame solicitar_atendimento_humano. Se for abaixo_do_minimo, item_pausado, quantidade_maxima, item_so_retirada, opcao_obrigatoria, opcao_invalida, cupom_invalido ou encomenda_antecedencia, explique com gentileza e ajude o cliente a resolver.`,
   );
+  return l.join("\n\n");
+}
+
+/** Como o atendimento começa e as regras de serviço/misto. Vale para todo negócio que salvou a aba Vendas e pedidos. */
+function linhasAtendimento(v: VendasContexto, comoConheceu: string | null | undefined) {
+  const c = v.cfg;
+  const l: string[] = [];
+  const quem = c.servicos && (c.pedidos || c.orcamento) ? "serviços (agenda) e produtos/pedidos" : c.servicos ? "serviços (agenda)" : "produtos/pedidos";
+  l.push(`O QUE ESTE NEGÓCIO OFERECE PELO WHATSAPP: ${quem}.${!c.servicos ? " NÃO ofereça nem fale de agendamento de horário: aqui o cliente compra pelo pedido." : ""}${c.servicos && (c.pedidos || c.orcamento) ? " Decida pelo tipo do item: serviço vai para a agenda, produto vai para o pedido. Se o cliente não deixar claro, pergunte se quer agendar ou fazer um pedido." : ""}${c.servicos && c.pedidos && c.sugerir_produto ? " Ao fechar um serviço, você pode sugerir UM produto relacionado, uma vez, sem insistir." : ""}`);
+  const origens = ORIGENS.filter(([k]) => c.origens[k]);
+  if (origens.length) {
+    const ref = (comoConheceu ?? "").toLowerCase();
+    const achada = origens.find(([k, nome]) => ref.includes(k) || ref.includes(nome.toLowerCase()) || (k === "anuncio" && /an[uú]ncio|propaganda|tr[aá]fego/.test(ref)) || (k === "indicacao" && /indica/.test(ref)));
+    const fmt = ([k, nome]: [string, string]) => `${nome}: saudação "${c.origens[k as keyof typeof c.origens]?.saudacao || "(a sua padrão)"}"${c.origens[k as keyof typeof c.origens]?.oferta ? `; oferta: ${c.origens[k as keyof typeof c.origens]?.oferta}` : ""}`;
+    l.push(
+      achada
+        ? `ORIGEM DO CLIENTE: esta pessoa veio do ${achada[1]}. Na primeira resposta use este tom/saudação: ${fmt(achada)}. Só cite a oferta se fizer sentido na conversa.`
+        : `ORIGEM DO CLIENTE: se a conversa mostrar de onde a pessoa veio, adapte a primeira resposta: ${origens.map(fmt).join(" | ")}.`,
+    );
+  }
+  if (c.perguntas.length) l.push(`PERGUNTAS INICIAIS: antes de avançar na venda, descubra de forma leve (uma ou duas por vez, nunca como formulário): ${c.perguntas.join("; ")}. Use as respostas para recomendar melhor e registre o que for importante com anotar_no_contato.`);
+  if (c.recompra) l.push("Se o cliente já comprou antes, ofereça repetir o último pedido (veja o histórico) e confirme os itens antes de registrar.");
+  if (c.servicos) {
+    const s = c.servico;
+    const r: string[] = [];
+    if (s.aprovar_horario === "equipe") r.push("Horários marcados por você precisam da aprovação da equipe: depois de combinar com o cliente, chame solicitar_atendimento_humano com o pedido de horário e diga que a equipe confirma em breve. Não prometa o horário como garantido.");
+    if (s.aprovar_horario === "preagenda") r.push("Você NÃO marca horários: colete o serviço, dia e horário preferidos e chame solicitar_atendimento_humano para a equipe marcar.");
+    if (s.cancel_horas > 0) r.push(`Política de cancelamento e remarcação: só até ${textoPrazo(s.cancel_horas * 60)} antes do horário${s.cancel_perde_sinal ? "; depois disso o sinal é perdido" : ""}. Se passou do prazo, explique com gentileza e chame solicitar_atendimento_humano.`);
+    if (s.max_remarcacoes > 0) r.push(`Cada cliente pode remarcar no máximo ${s.max_remarcacoes} vez(es) o mesmo atendimento.`);
+    if (!s.robo_remarca) r.push("Você não remarca nem cancela sozinho: peça à equipe com solicitar_atendimento_humano.");
+    if (s.intervalo_min > 0) r.push(`A agenda já reserva ${s.intervalo_min} min de intervalo entre atendimentos.`);
+    if (s.convenios.trim()) r.push(`Convênios aceitos: ${s.convenios.trim()}. Se perguntarem por outro, diga que a equipe confirma.`);
+    r.push("Se um serviço trouxer regras.sinal em consultar_catalogo (valor ou %), peça esse sinal por Pix/link (solicitar_pagamento_pix) ANTES de confirmar o horário, e só diga que está garantido depois que o cliente topar pagar. Se trouxer regras.orientacoes, repasse ao confirmar.");
+    if (s.orientacoes.trim()) r.push(`Depois de confirmar um agendamento, inclua esta orientação: ${s.orientacoes.trim()}`);
+    if (r.length) l.push(`REGRAS DOS SERVIÇOS (definidas pelo dono):\n${r.map((x) => `- ${x}`).join("\n")}`);
+  }
   return l.join("\n\n");
 }
 
@@ -567,7 +650,10 @@ function ferramentasDoPlano(plano: string | null | undefined, temMidia = false, 
     (f) =>
       !(f.name === "entrar_lista_espera" && !temRecurso(plano, "fila_espera")) &&
       !(f.name === "remarcar_ou_cancelar_agendamento" && !temRecurso(plano, "cancelamento_pelo_chat")) &&
-      !(f.name === "solicitar_pagamento_pix" && !temRecurso(plano, "sinal_antecipado")),
+      !(f.name === "solicitar_pagamento_pix" && !temRecurso(plano, "sinal_antecipado")) &&
+      !(vendas && !vendas.cfg.servicos && ["consultar_disponibilidade", "criar_agendamento", "remarcar_ou_cancelar_agendamento", "entrar_lista_espera"].includes(f.name)) &&
+      !(vendas && vendas.cfg.servicos && vendas.cfg.servico.aprovar_horario !== "robo" && f.name === "criar_agendamento") &&
+      !(vendas && vendas.cfg.servicos && !vendas.cfg.servico.robo_remarca && f.name === "remarcar_ou_cancelar_agendamento"),
   );
 }
 
@@ -681,21 +767,53 @@ async function executarFerramenta(
       }
     }
     const itens = Array.isArray(input.itens) ? (input.itens as Record<string, unknown>[]).slice(0, 40) : [];
+    let obsFinal = typeof input.observacao === "string" ? input.observacao : "";
+    let taxa = v.cfg.entrega_taxa;
+    let prazoArea: number | null = null;
+    let paraQuando: string | null = null;
+    if (tipo === "pedido") {
+      const sit = situacaoLoja(v.cfg);
+      if (sit.pausada) return { resultado: JSON.stringify({ erro: "pedidos_pausados", aviso_para_voce: "Os pedidos estão pausados agora pela equipe. Peça desculpas, diga que logo voltam e ofereça avisar. Não registre." }), handoff: false };
+      const ehEncomenda = typeof input.para_quando === "string" && !Number.isNaN(Date.parse(input.para_quando));
+      if (ehEncomenda) {
+        if (!v.cfg.encomenda_ativo) return { resultado: JSON.stringify({ erro: "sem_encomenda", aviso_para_voce: "Este negócio não aceita pedidos para outro horário. Registre só para agora, ou ofereça falar com a equipe." }), handoff: false };
+        paraQuando = new Date(String(input.para_quando)).toISOString();
+        obsFinal = [`ENCOMENDA para ${new Date(paraQuando).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", weekday: "long", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}`, obsFinal].filter(Boolean).join(" | ");
+      } else if (!sit.aberta) {
+        if (v.cfg.fora_horario === "informar") {
+          return { resultado: JSON.stringify({ erro: "fora_do_horario", proxima_abertura: sit.proxima, aviso_para_voce: `Estamos fechados para pedidos agora${sit.proxima ? ` (abrimos ${sit.proxima})` : ""}. Informe com gentileza e não registre.` }), handoff: false };
+        }
+        obsFinal = [`PEDIDO FORA DO HORÁRIO: preparar só quando abrir${sit.proxima ? ` (${sit.proxima})` : ""}`, obsFinal].filter(Boolean).join(" | ");
+      }
+      if (forma === "na_entrega" && !podePagarNaEntrega(v, entrega)) {
+        return { resultado: JSON.stringify({ erro: "pagamento_antecipado", aviso_para_voce: "Neste caso o pagamento precisa ser antecipado (Pix ou link). Ofereça essas formas." }), handoff: false };
+      }
+      if (forma === "na_entrega" && typeof input.troco_para === "number" && input.troco_para > 0) obsFinal = [`Troco para ${brl(input.troco_para)}`, obsFinal].filter(Boolean).join(" | ");
+      if (entrega === "entrega") {
+        const t = taxaParaBairro(v.cfg, typeof input.bairro === "string" ? input.bairro : null);
+        if (!t.ok) return { resultado: JSON.stringify({ erro: "bairro_nao_atendido", aviso_para_voce: "Pergunte o bairro (ou confira) — ele não está na lista de entrega. Se não for atendido, ofereça retirada." }), handoff: false };
+        taxa = t.taxa;
+        prazoArea = t.prazo_min;
+      }
+    }
     const { data: ped, error: errPed } = await supabase.rpc("ia_pedido_criar", {
       p_secret: secret,
       p_tenant: ctx.tenantId,
       p_contact: ctx.contactId,
       p_conversation: ctx.conversationId,
       p_tipo: tipo,
-      p_itens: itens.map((i) => ({ nome: String(i.nome ?? ""), quantidade: Number(i.quantidade) || 1, observacao: typeof i.observacao === "string" ? i.observacao : null })),
+      p_itens: itens.map((i) => ({ nome: String(i.nome ?? ""), quantidade: Number(i.quantidade) || 1, observacao: typeof i.observacao === "string" ? i.observacao : null, opcoes: Array.isArray(i.opcoes) ? i.opcoes : [] })),
       p_descricao: typeof input.descricao === "string" ? input.descricao : null,
-      p_observacao: typeof input.observacao === "string" ? input.observacao : null,
+      p_observacao: obsFinal || null,
       p_entrega: entrega,
       p_endereco: typeof input.endereco === "string" ? input.endereco : null,
       p_pagamento: forma,
-      p_taxa: v.cfg.entrega_taxa,
+      p_taxa: taxa,
+      p_para: paraQuando,
+      p_cupom: typeof input.cupom === "string" && input.cupom.trim() ? input.cupom.trim() : null,
+      p_origem: ctx.contactComoConheceu?.slice(0, 40) ?? null,
     });
-    const p = ped as { ok?: boolean; erro?: string; id?: string; numero?: number; valor?: number; status?: string; itens?: { product_id: string | null; nome: string; qtd: number; preco_unit: number }[] } | null;
+    const p = ped as { ok?: boolean; erro?: string; id?: string; numero?: number; valor?: number; desconto?: number; sobrecarga?: boolean; status?: string; itens?: { product_id: string | null; nome: string; qtd: number; preco_unit: number }[] } | null;
     if (errPed || !p?.ok || !p.id) {
       if (errPed) console.error("[ia] registrar_pedido falhou", errPed.message);
       const orientacao: Record<string, string> = {
@@ -703,12 +821,23 @@ async function executarFerramenta(
         item_nao_encontrado: "Não achei esse item no catálogo. Confira o nome com consultar_catalogo ou chame solicitar_atendimento_humano.",
         item_sem_preco: "Esse item ainda não tem preço cadastrado. Chame solicitar_atendimento_humano.",
         pedido_sem_itens: "O pedido está sem itens. Pergunte o que o cliente quer.",
+        item_pausado: "Esse item está indisponível hoje. Peça desculpas e ofereça outra opção.",
+        quantidade_maxima: "A quantidade pedida passa do máximo por pedido desse item. Informe o máximo e ajuste com o cliente.",
+        item_so_retirada: "Esse item é só para retirada. Ofereça retirar ou tirar o item do pedido.",
+        opcao_obrigatoria: "Falta o cliente escolher uma opção obrigatória do produto (veja grupo e escolhas no resultado). Pergunte e registre de novo.",
+        opcao_invalida: "Essa opção não existe nesse produto. Confira as opções com consultar_catalogo e pergunte de novo.",
+        abaixo_do_minimo: "O pedido está abaixo do mínimo (veja minimo e total no resultado). Sugira completar o pedido.",
+        cupom_invalido: "Esse cupom não é válido. Diga isso com gentileza e siga sem cupom, se o cliente quiser.",
+        precisa_data_encomenda: "Esse item é sob encomenda: pergunte para quando o cliente quer (respeitando a antecedência) e envie em para_quando.",
+        encomenda_antecedencia: "A data pedida não respeita a antecedência mínima da encomenda. Informe o prazo e combine outra data.",
       };
       return { resultado: JSON.stringify({ ...(p ?? { erro: "falha" }), aviso_para_voce: orientacao[p?.erro ?? ""] ?? "Não consegui registrar. Chame solicitar_atendimento_humano." }), handoff: false };
     }
 
     const resumo = (p.itens ?? []).map((i) => `${i.qtd}x ${i.nome}`).join(", ");
-    const base = { ok: true, numero: p.numero, total: brl(Number(p.valor ?? 0)), itens: resumo };
+    const sobre = p.sobrecarga ? ` Atenção: hoje estamos com muitos pedidos; avise que o prazo está maior (+${textoPrazo(v.cfg.capacidade_extra_min)}).` : "";
+    const areaTxt = prazoArea ? ` O prazo de entrega para o bairro é de cerca de ${textoPrazo(prazoArea)}.` : "";
+    const base = { ok: true, numero: p.numero, total: brl(Number(p.valor ?? 0)), itens: resumo, ...(p.desconto ? { desconto_aplicado: brl(Number(p.desconto)) } : {}), ...((sobre || areaTxt) ? { informe_tambem: `${sobre}${areaTxt}`.trim() } : {}) };
 
     // Equipe avisada no celular assim que o pedido precisa dela (os que esperam pagamento avisam só quando pagarem).
     if (p.status === "novo" || p.status === "em_preparo") {
@@ -737,7 +866,7 @@ async function executarFerramenta(
           p_appointment: null,
           p_conversation: ctx.conversationId,
           p_itens: (p.itens ?? []).map((i) => ({ product_id: i.product_id, nome: i.nome, qtd: i.qtd, preco_unit: i.preco_unit })),
-          p_desconto: 0,
+          p_desconto: Number(p.desconto ?? 0),
           p_valor: Number(p.valor),
           p_forma: "link",
           p_origem: "robo",
@@ -1160,6 +1289,7 @@ export async function gerarRespostaWhatsApp(
   const { partes, variaveis } = montarSystemPrompt(ctx);
   const modoCache = await lerModoCache(ctx.tenantId, secret, supabaseUrl, anonKey);
   const extras = [
+    vendas ? linhasAtendimento(vendas, ctx.contactComoConheceu) : "",
     registraPedidos(vendas) ? linhasPedidos(vendas, ctx.plano) : "",
     funil ? linhasFunil((funil as { venda_modo: string }).venda_modo) : "",
     chamada ? linhasChamada(chamada as RegrasChamada) : "",

@@ -4,6 +4,7 @@ import PageHeader from "@/components/page-header";
 import EmptyState from "@/components/empty-state";
 import { createClient } from "@/lib/supabase/server";
 import { lerVendas } from "@/lib/vendas";
+import PausaPedidos from "./pausa";
 import FilaPedidos, { type PedidoCard } from "./fila";
 
 export const dynamic = "force-dynamic";
@@ -28,7 +29,12 @@ export default async function PedidosPage() {
         icon={ClipboardList}
         title="Pedidos e orçamentos"
         subtitle="Tudo o que precisa de uma pessoa, em ordem de urgência."
-        actions={<Link href="/robo/vendas" className="btn btn-secondary btn-sm">Configurar</Link>}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <PausaPedidos pausaAte={cfg.pausa_ate} ligado={cfg.pedidos} />
+            <Link href="/robo/vendas" className="btn btn-secondary btn-sm">Configurar</Link>
+          </div>
+        }
       />
       {(pedidos ?? []).length === 0 ? (
         <div className="card">

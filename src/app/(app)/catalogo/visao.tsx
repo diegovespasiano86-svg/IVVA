@@ -52,7 +52,7 @@ export default async function CatalogoVisao(props: { searchParams: Promise<{ tip
 
   const desde60 = new Date(new Date().getTime() - 60 * 24 * 3600 * 1000).toISOString();
   const [{ data: bruto }, { data: movs }, { data: consumos }, { data: movs60 }] = await Promise.all([
-    supabase.from("products").select("id, tipo, nome, categoria, preco, custo, controla_estoque, estoque_atual, estoque_minimo, duracao_minutos, ativo, descricao, promocao").order("nome"),
+    supabase.from("products").select("id, tipo, nome, categoria, preco, custo, controla_estoque, estoque_atual, estoque_minimo, duracao_minutos, ativo, descricao, promocao, config_venda").order("nome"),
     verMovimentos
       ? supabase.from("stock_movements").select("id, tipo, quantidade, saldo_apos, motivo, created_at, products(nome)").order("created_at", { ascending: false }).limit(100)
       : Promise.resolve({ data: [] as never[] }),

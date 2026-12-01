@@ -209,3 +209,63 @@ export async function salvarFicha(servicoId: string, linhas: { insumoId: string;
   revalidatePath("/estoque");
   return { erro: null, ok: true };
 }
+
+export type OpcaoGrupo = { nome: string; obrigatorio: boolean; escolhas: { nome: string; preco: number }[] };
+export type RegrasItem = {
+  opcoes: OpcaoGrupo[];
+  qtd_max: number | null;
+  exige_aprovacao: boolean;
+  so_retirada: boolean;
+  sob_encomenda: boolean;
+  sinal: { tipo: "valor" | "pct"; valor: number } | null;
+  orientacoes: string;
+  /** "amanha" pausa o item até a meia-noite de Brasília; "volta" tira a pausa; "manter" não mexe. */
+  pausa: "amanha" | "volta" | "manter";
+};
+
+/** Salva as regras de venda de um item (opções, pausa, quantidade máxima, aprovação, só retirada, encomenda, sinal). */
+export async function salvarRegrasItem(itemId: string, r: RegrasItem): Promise<EstadoCatalogo> {
+  const ctx = await contexto();
+  if (!ctx) return { erro: "Sessão expirada, faça login de novo." };
+  if (!ctx.ehDono) return { erro: "Só o administrador muda as regras de venda." };
+  const { data: item } = await ctx.supabase.from("products").select("id, tipo, config_venda").eq("id", itemId).maybeSingle();
+  if (!item || item.tipo === "insumo") return { erro: "Item não encontrado." };
+
+  const opcoes = (Array.isArray(r.opcoes) ? r.opcoes : [])
+    .map((g) => ({
+      nome: String(g.nome ?? "").trim().slice(0, 40),
+      obrigatorio: Boolean(g.obrigatorio),
+      escolhas: (Array.isArray(g.escolhas) ? g.escolhas : [])
+        .map((e) => ({ nome: String(e.nome ?? "").trim().slice(0, 40), preco: Math.min(10000, Math.max(0, Number(e.preco) || 0)) }))
+        .filter((e) => e.nome)
+        .slice(0, 30),
+    }))
+    .filter((g) => g.nome && g.escolhas.length > 0)
+    .slice(0, 10);
+
+  const anterior = (item.config_venda ?? {}) as { pausado_ate?: string | null };
+  let pausado_ate: string | null = anterior.pausado_ate ?? null;
+  if (r.pausa === "volta") pausado_ate = null;
+  if (r.pausa === "amanha") {
+    const agoraBR = new Date(Date.now() - 3 * 3600 * 1000);
+    const meiaNoite = Date.UTC(agoraBR.getUTCFullYear(), agoraBR.getUTCMonth(), agoraBR.getUTCDate() + 1, 3, 0, 0);
+    pausado_ate = new Date(meiaNoite).toISOString();
+  }
+  const sinal = r.sinal && r.sinal.valor > 0 ? { tipo: r.sinal.tipo === "pct" ? "pct" : "valor", valor: Math.min(r.sinal.tipo === "pct" ? 100 : 100000, Number(r.sinal.valor)) } : null;
+  const qtd = r.qtd_max && r.qtd_max > 0 ? Math.min(999, Math.floor(r.qtd_max)) : null;
+  const cfg = {
+    opcoes,
+    qtd_max: qtd,
+    exige_aprovacao: Boolean(r.exige_aprovacao),
+    so_retirada: Boolean(r.so_retirada),
+    sob_encomenda: Boolean(r.sob_encomenda),
+    sinal,
+    orientacoes: String(r.orientacoes ?? "").trim().slice(0, 500),
+    pausado_ate,
+  };
+  const vazio = !opcoes.length && !qtd && !cfg.exige_aprovacao && !cfg.so_retirada && !cfg.sob_encomenda && !sinal && !cfg.orientacoes && !pausado_ate;
+  const { error } = await ctx.supabase.from("products").update({ config_venda: vazio ? null : cfg }).eq("id", itemId);
+  if (error) return { erro: "Não consegui salvar agora. Tente de novo." };
+  revalidatePath("/catalogo");
+  return { erro: null, ok: true };
+}
