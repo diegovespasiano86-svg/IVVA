@@ -69,6 +69,8 @@ export async function salvarRegras(_prev: string | undefined, formData: FormData
       enc_ativo: Boolean(mais.enc_ativo),
       enc_perguntar_min: entre(mais.enc_perguntar_min, 15, 1200, 60),
       enc_aviso_horas: entre(mais.enc_aviso_horas, 12, 23, 21),
+      volta_ocioso_horas: mais.ocioso_ativo ? entre(mais.ocioso_horas, 1, 168, 6) : null,
+      banner_precisam: mais.banner_precisam !== false,
       updated_at: new Date().toISOString(),
     },
     { onConflict: "tenant_id" },

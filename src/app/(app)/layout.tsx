@@ -158,12 +158,11 @@ export default async function AppLayout({
   // real esperando resposta agora — então vale tanto pro dono quanto pro
   // profissional (os dois têm acesso a SAC) e nunca fica atrás de plano:
   // segurança/reputação do negócio do cliente não é feature paga.
-  const { count: aguardandoHumanoCount } = await supabase
-    .from("conversations")
-    .select("id", { count: "exact", head: true })
-    .eq("tenant_id", perfil.tenant_id)
-    .eq("status", "humano");
-  const aguardandoHumano = aguardandoHumanoCount ?? 0;
+  // "Precisam de você" = cliente (ou robô pedindo ajuda) falou por último. Conversa em que a equipe já
+  // respondeu (inclusive pelo celular) espera o cliente e não entra no alarme.
+  const { data: resumoHumano } = await supabase.rpc("conversas_humano_resumo", { p_tenant: perfil.tenant_id });
+  const { data: cfgBanner } = await supabase.from("bot_settings").select("banner_precisam").eq("tenant_id", perfil.tenant_id).maybeSingle();
+  const aguardandoHumano = cfgBanner?.banner_precisam === false ? 0 : Number((resumoHumano as { precisam?: number } | null)?.precisam ?? 0);
 
   // Pedidos esperando a aprovação da equipe (a tabela só tem linhas em negócios que vendem pelo robô).
   let pedidosParaAprovar = 0;

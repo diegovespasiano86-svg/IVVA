@@ -4,7 +4,7 @@ import { startTransition, useActionState, useState } from "react";
 import { duracao, emUnidade, FATOR, type UnidadeRetorno } from "@/lib/regra-retorno";
 import { salvarRegras } from "./actions";
 import Funil, { regrasIniciais, type Estagio, type VendaModo } from "./funil";
-import { Chama, Encerramento, Horario, maisInicial, Resgate, type Mais } from "./mais";
+import { Atendimento, Chama, Encerramento, Horario, maisInicial, Resgate, type Mais } from "./mais";
 
 type Salvo = {
   volta_modo?: string;
@@ -216,6 +216,7 @@ export default function RegrasForm({ salvo, estagios, agenda }: { salvo: Salvo; 
 
       <Resgate v={mais} mudar={mudar} />
       <Encerramento v={mais} mudar={mudar} />
+      <Atendimento v={mais} mudar={mudar} />
 
       <section className="card px-5 py-4">
         <p className="mb-2 text-[15px] font-bold">Seu robô vai agir assim</p>
