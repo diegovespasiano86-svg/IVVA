@@ -8,7 +8,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import AppShell from "@/components/app-shell";
 import Alert from "@/components/alert";
-import { ListChecks, Clock } from "lucide-react";
+import { ListChecks, Clock, TrendingUp } from "lucide-react";
 import { resumoTarefasCrm } from "@/lib/crm-tarefas";
 import UsoIaAviso from "@/components/uso-ia-aviso";
 import { obterResumoUso, reconciliarCreditos, type ResumoUso } from "@/lib/uso-ia";
@@ -256,6 +256,13 @@ export default async function AppLayout({
               : "Você tem tarefas do CRM atrasadas"}
             {tarefasCrm.atrasadas > 0 && tarefasCrm.hoje > 0 ? ` e ${tarefasCrm.atrasadas} atrasada${tarefasCrm.atrasadas === 1 ? "" : "s"}` : ""}
             {tarefasCrm.mes > 0 ? `. No mês, são ${tarefasCrm.mes} a fazer.` : "."}
+          </Alert>
+        )}
+        {evolucaoPendente && (
+          <Alert tone="info" icon={TrendingUp} action={{ href: "/relatorios/evolucao", label: "Preencher" }}>
+            {evolucaoPendente === "revisao"
+              ? "Faz 6 meses: atualize os números do negócio para ver a sua evolução."
+              : "Falta o ponto de partida do negócio. Leva cerca de 3 minutos e mostra o seu retorno com a ivva."}
           </Alert>
         )}
         <AvisoPedidos quantos={pedidosParaAprovar} />

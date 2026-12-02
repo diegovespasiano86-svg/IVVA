@@ -27,6 +27,8 @@ export default async function DiagnosticosAdmin({ searchParams }: { searchParams
           subtitle="Marco zero, evolução e revisões de todos os clientes"
           actions={
             <div className="flex flex-wrap gap-2">
+              {/* download de arquivo: precisa ser <a>, não navegação do Next */}
+              {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
               <a href="/admin/diagnosticos/exportar" className="btn btn-secondary btn-md">
                 <Download size={15} /> Planilha
               </a>

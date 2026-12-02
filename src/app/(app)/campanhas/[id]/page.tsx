@@ -49,7 +49,7 @@ export default async function CampanhaPage({ params }: { params: Promise<{ id: s
       supabase.from("contact_lists").select("id, nome").order("nome"),
       supabase.from("labels").select("id, nome").order("nome"),
       supabase.rpc("whatsapp_resumo"),
-      supabase.from("funnel_stages").select("key, label").order("label"),
+      supabase.from("funnel_stages").select("key, label").order("posicao"),
     ]);
     const edicao: CampanhaEdicao = {
       id: c.id,
