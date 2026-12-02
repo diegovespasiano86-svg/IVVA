@@ -4,7 +4,7 @@
 
 export type Pergunta =
   | { id: string; rotulo: string; tipo: "texto"; placeholder?: string; obrigatoria?: boolean; longo?: boolean }
-  | { id: string; rotulo: string; tipo: "opcao"; opcoes: string[]; obrigatoria?: boolean }
+  | { id: string; rotulo: string; tipo: "opcao"; opcoes: string[]; obrigatoria?: boolean; exato?: string }
   | { id: string; rotulo: string; tipo: "multi"; opcoes: string[]; max?: number; obrigatoria?: boolean };
 
 export type Etapa = { titulo: string; subtitulo: string; perguntas: Pergunta[]; prioridades?: boolean };
@@ -30,8 +30,8 @@ export const ETAPAS_DIAGNOSTICO: Etapa[] = [
       { id: "instagram", rotulo: "Instagram do negócio", tipo: "texto", placeholder: "@seunegocio (se não tiver, escreva: não tenho)" },
       { id: "site", rotulo: "Site (preencha o Instagram, o site ou os dois)", tipo: "texto", placeholder: "www.seunegocio.com.br" },
       { id: "tempo", rotulo: "Há quanto tempo o negócio existe?", tipo: "opcao", opcoes: ["Menos de 1 ano", "1 a 3 anos", "3 a 10 anos", "Mais de 10 anos"], obrigatoria: true },
-      { id: "equipe", rotulo: "Quantas pessoas trabalham com você?", tipo: "opcao", opcoes: ["Só eu", "2 a 3", "4 a 10", "11 a 30", "Mais de 30"], obrigatoria: true },
-      { id: "faturamento", rotulo: "Faturamento médio por mês", tipo: "opcao", opcoes: ["Até R$ 10 mil", "R$ 10 a 30 mil", "R$ 30 a 100 mil", "R$ 100 a 300 mil", "Mais de R$ 300 mil", "Prefiro não dizer"], obrigatoria: true },
+      { id: "equipe", rotulo: "Quantas pessoas trabalham com você?", tipo: "opcao", opcoes: ["Só eu", "2 a 3", "4 a 10", "11 a 30", "Mais de 30"], obrigatoria: true, exato: "Número exato de pessoas" },
+      { id: "faturamento", rotulo: "Faturamento médio por mês", tipo: "opcao", opcoes: ["Até R$ 10 mil", "R$ 10 a 30 mil", "R$ 30 a 100 mil", "R$ 100 a 300 mil", "Mais de R$ 300 mil", "Prefiro não dizer"], obrigatoria: true, exato: "Valor exato por mês. Ex.: R$ 42.500" },
       { id: "ticket", rotulo: "Quanto um cliente gasta, em média, por compra ou atendimento?", tipo: "texto", placeholder: "Ex.: R$ 150" },
     ],
   },
@@ -39,8 +39,8 @@ export const ETAPAS_DIAGNOSTICO: Etapa[] = [
     titulo: "Seus clientes",
     subtitulo: "Quem compra de você hoje e quantos clientes você quer ter.",
     perguntas: [
-      { id: "clientes_ativos", rotulo: "Quantos clientes ativos você tem hoje?", tipo: "opcao", opcoes: ["Até 50", "50 a 200", "200 a 500", "500 a 2.000", "Mais de 2.000"], obrigatoria: true },
-      { id: "novos_mes", rotulo: "Quantos clientes novos chegam por mês?", tipo: "opcao", opcoes: ["Até 10", "10 a 30", "30 a 100", "Mais de 100"], obrigatoria: true },
+      { id: "clientes_ativos", rotulo: "Quantos clientes ativos você tem hoje?", tipo: "opcao", opcoes: ["Até 50", "50 a 200", "200 a 500", "500 a 2.000", "Mais de 2.000"], obrigatoria: true, exato: "Número exato de clientes ativos" },
+      { id: "novos_mes", rotulo: "Quantos clientes novos chegam por mês?", tipo: "opcao", opcoes: ["Até 10", "10 a 30", "30 a 100", "Mais de 100"], obrigatoria: true, exato: "Número exato de clientes novos por mês" },
       { id: "meta_clientes", rotulo: "Quantos clientes novos por mês você quer ter daqui a 6 meses?", tipo: "texto", placeholder: "Ex.: 60 por mês", obrigatoria: true },
       { id: "perfil_clientes", rotulo: "Quem são seus principais clientes?", tipo: "texto", placeholder: "Ex.: mulheres de 25 a 45 anos, empresas da região, noivas...", longo: true },
       { id: "origem_clientes", rotulo: "De onde vêm seus clientes?", tipo: "multi", opcoes: ["Instagram", "Indicação", "Google", "WhatsApp", "Passam na frente", "iFood ou marketplaces", "Anúncios pagos", "Outro"], obrigatoria: true },
@@ -124,6 +124,22 @@ export type RelatorioDiagnostico = {
   mensagem_whatsapp: string;
 };
 
+const texto = { type: "string" };
+const textos = { type: "array", items: texto };
+const objeto = (properties: Record<string, unknown>) => ({ type: "object", properties, required: Object.keys(properties) });
+const ESQUEMA_RELATORIO = objeto({
+  resumo: texto,
+  potencial: { type: "string", enum: ["alto", "medio", "baixo"] },
+  maturidade: objeto({ nota: { type: "integer" }, explicacao: texto }),
+  dores: { type: "array", items: objeto({ dor: texto, solucao: texto, recurso: texto }) },
+  plano_recomendado: objeto({ plano: texto, motivo: texto }),
+  oportunidades: { type: "array", items: objeto({ oferta: texto, motivo: texto }) },
+  implantacao: objeto({ semana_1: textos, dias_8_30: textos, dias_31_60: textos }),
+  roteiro_reuniao: objeto({ abrir_com: texto, perguntas: textos, mostrar: textos }),
+  riscos: textos,
+  mensagem_whatsapp: texto,
+});
+
 const SISTEMA_RELATORIO = `Você é o consultor de implantação da ivva, uma atendente com IA no WhatsApp para negócios locais brasileiros (responde, agenda, vende e recupera clientes 24h).
 Você vai ler o diagnóstico que o dono do negócio respondeu ao entrar no sistema e montar um relatório para o time da ivva ler ANTES da reunião de implantação.
 
@@ -158,7 +174,8 @@ export async function gerarRelatorioDiagnostico(dados: {
     for (const p of etapa.perguntas) {
       const v = dados.respostas[p.id];
       const txt = Array.isArray(v) ? v.join(", ") : String(v ?? "").trim();
-      linhas.push(`- ${p.rotulo}: ${txt || "(não respondeu)"}`);
+      const exato = String(dados.respostas[`${p.id}_exato`] ?? "").trim();
+      linhas.push(`- ${p.rotulo}: ${txt || "(não respondeu)"}${exato ? ` (valor exato: ${exato})` : ""}`);
     }
     if (etapa.prioridades) {
       const ordem = Array.isArray(dados.respostas.prioridades) ? dados.respostas.prioridades : [];
@@ -172,20 +189,18 @@ export async function gerarRelatorioDiagnostico(dados: {
     headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json" },
     body: JSON.stringify({
       model: modelo,
-      max_tokens: 3000,
+      max_tokens: 4000,
       system: SISTEMA_RELATORIO,
+      tools: [{ name: "relatorio", description: "Registra o relatório no formato pedido.", input_schema: ESQUEMA_RELATORIO }],
+      tool_choice: { type: "tool", name: "relatorio" },
       messages: [{ role: "user", content: linhas.join("\n") }],
     }),
     signal: AbortSignal.timeout(90_000),
   });
   if (!res.ok) throw new Error(`IA respondeu ${res.status}: ${(await res.text().catch(() => "")).slice(0, 200)}`);
-  const corpo = (await res.json()) as { content?: { type: string; text?: string }[]; usage?: import("@/lib/consumo-ia").UsoIA };
+  const corpo = (await res.json()) as { content?: { type: string; input?: unknown }[]; usage?: import("@/lib/consumo-ia").UsoIA };
   await dados.aoMedir?.(modelo, corpo.usage);
-  const texto = (corpo.content ?? []).filter((c) => c.type === "text").map((c) => c.text ?? "").join("");
-  const inicio = texto.indexOf("{");
-  const fim = texto.lastIndexOf("}");
-  if (inicio < 0 || fim <= inicio) throw new Error("IA não devolveu JSON");
-  const r = JSON.parse(texto.slice(inicio, fim + 1)) as RelatorioDiagnostico;
-  if (!r.resumo || !r.plano_recomendado) throw new Error("relatório incompleto");
+  const r = corpo.content?.find((c) => c.type === "tool_use")?.input as RelatorioDiagnostico | undefined;
+  if (!r?.resumo || !r.plano_recomendado) throw new Error("relatório incompleto");
   return r;
 }

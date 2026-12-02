@@ -195,6 +195,13 @@ export default async function AppLayout({
     }
   }
 
+  // Aviso para o administrador: falta o ponto de partida ou a revisão de 6 meses venceu.
+  let evolucaoPendente: string | null = null;
+  if (role === "dono" && !diagnostico) {
+    const { data } = await supabase.rpc("evolucao_pendencia");
+    evolucaoPendente = (data as string | null) ?? null;
+  }
+
   const diasSemCartao = testeSemCartao ? Math.max(0, Math.ceil((Date.parse(testeSemCartao.fim) - Date.now()) / 86400000)) : 0;
 
   const alertHrefs = [

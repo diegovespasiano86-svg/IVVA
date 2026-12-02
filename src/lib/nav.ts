@@ -123,7 +123,10 @@ export const NAV_GROUPS: NavGroup[] = [
     id: "relatorios",
     label: "Relatórios",
     icon: BarChart3,
-    items: [{ href: "/relatorios", label: "Relatórios e exportação", roles: DONO }],
+    items: [
+      { href: "/relatorios", label: "Relatórios e exportação", roles: DONO },
+      { href: "/relatorios/evolucao", label: "Evolução do negócio", roles: DONO },
+    ],
   },
   {
     id: "canais",
@@ -176,6 +179,7 @@ const GRUPO_ADMIN: NavGroup = {
   items: [
     { href: "/admin/painel", label: "Gestão", roles: DONO },
     { href: "/admin/clientes", label: "Clientes (implantação)", roles: DONO },
+    { href: "/admin/diagnosticos", label: "Diagnósticos", roles: DONO },
     { href: "/admin", label: "Visão geral", roles: DONO },
     { href: "/admin/estudio", label: "Pedidos do Estúdio", roles: DONO },
   ],
@@ -199,6 +203,8 @@ export function navGroupsForRole(role: Role, termos?: Termos, admin = false, per
  */
 export function rotaPermitida(role: Role, pathname: string, permissoes?: unknown): boolean {
   if (role === "dono") return true;
+  // Faturamento do negócio: só o administrador, mesmo para quem consulta relatórios.
+  if (pathname.startsWith("/relatorios/evolucao")) return false;
   const regra = regraDaRota(pathname);
   if (regra) return pode({ role, permissoes }, regra.area, regra.minimo);
   if (pathname === "/ajuda" || pathname === "/perguntas-frequentes" || pathname === "/politicas") return true; // ajuda, FAQ e contrato: todo perfil

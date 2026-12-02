@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { ETAPAS_DIAGNOSTICO, erroDaEtapa, PRIORIDADES, type Respostas } from "@/lib/diagnostico";
 import { gerarESalvarRelatorio } from "@/lib/diagnostico-servidor";
 
-const IDS = new Set(ETAPAS_DIAGNOSTICO.flatMap((e) => e.perguntas.map((p) => p.id)).concat("prioridades"));
+const IDS = new Set(ETAPAS_DIAGNOSTICO.flatMap((e) => e.perguntas.map((p) => p.id)).concat("prioridades", ETAPAS_DIAGNOSTICO.flatMap((e) => e.perguntas.flatMap((p) => (p.tipo === "opcao" && p.exato ? [`${p.id}_exato`] : [])))));
 
 /** Mantém só as perguntas conhecidas, com tamanho limitado. */
 function limpar(r: Respostas): Respostas {

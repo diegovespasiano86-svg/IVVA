@@ -525,6 +525,35 @@ export function emailTesteAcabando(params: { nome: string | null; negocio: strin
   return { assunto, html, texto };
 }
 
+/** Pede ao administrador o preenchimento da Evolução do negócio (marco zero ou revisão). */
+export function emailPedirDiagnostico(params: { nome: string | null; negocio: string }) {
+  const link = `${URL_APP}/relatorios/evolucao`;
+  const pn = primeiroNome(params.nome);
+  const ola = pn ? `Olá, ${pn}!` : "Olá!";
+  const assunto = "Falta o ponto de partida do seu negócio na ivva";
+  const passos = "No sistema, abra Relatórios > Evolução do negócio, preencha os números e salve. Leva cerca de 3 minutos.";
+  const texto = [
+    ola,
+    ``,
+    `Para medirmos o retorno da ivva em ${params.negocio}, precisamos da foto de hoje: faturamento, clientes e atendimentos.`,
+    `Quanto mais precisa for a informação, mais real será o resultado.`,
+    ``,
+    passos,
+    link,
+    ``,
+    `Só o administrador do seu negócio vê esses números, e a equipe da ivva para te acompanhar. Dúvidas? Responda este e-mail.`,
+  ].join("\n");
+  const html = moldura(
+    "O ponto de partida do seu negócio",
+    par(`${esc(ola)} Para medirmos o retorno da ivva em <strong>${esc(params.negocio)}</strong>, precisamos da foto de hoje: faturamento, clientes e atendimentos.`) +
+      par("<strong>Quanto mais precisa for a informação, mais real será o resultado.</strong>") +
+      par(esc(passos)) +
+      botao(link, "Preencher agora") +
+      nota("Só o administrador do seu negócio vê esses números, e a equipe da ivva para te acompanhar. Dúvidas? Responda este e-mail."),
+  );
+  return { assunto, html, texto };
+}
+
 /** IVVA BLACK: convite da lista para criar o acesso pela página /60-dias (60 dias grátis, sem cartão). */
 export function emailParabensLista60(params: { nome: string | null }) {
   const primeiroNome = (params.nome ?? "").trim().split(/\s+/)[0] || "";

@@ -141,7 +141,7 @@ export default function DiagnosticoObrigatorio({
                   entrar em contato para te apoiar. Com essas respostas, a conversa já começa certeira.
                 </p>
                 <ul className="mt-6 grid gap-2 text-[13.5px] text-[#c7c5d1] sm:grid-cols-3">
-                  {["5 etapas curtas", "Salva a cada etapa", "Só o time da ivva vê"].map((t) => (
+                  {["5 etapas curtas", "Salva a cada etapa", "Só você e a ivva veem"].map((t) => (
                     <li key={t} className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2">
                       <Check size={15} className="shrink-0 text-[#2fbf9f]" />
                       {t}
@@ -215,6 +215,12 @@ export default function DiagnosticoObrigatorio({
           </ol>
         )}
 
+        {etapa.perguntas.some((p) => p.tipo === "opcao" && p.exato) && (
+          <p className="mb-5 rounded-2xl bg-[#8b7fe8]/[0.08] px-4 py-3 text-[13px] leading-relaxed text-[#353542]">
+            <strong>Quanto mais precisa for esta foto do seu negócio, mais real será o resultado do seu retorno (ROI).</strong> Só o administrador do seu negócio vê estes números, e a equipe da ivva para te acompanhar.
+          </p>
+        )}
+
         <div className="flex flex-col gap-5">
           {etapa.perguntas.map((p) => (
             <div key={p.id}>
@@ -250,6 +256,16 @@ export default function DiagnosticoObrigatorio({
                     );
                   })}
                 </div>
+              )}
+              {p.tipo === "opcao" && p.exato && (
+                <input
+                  aria-label={`${p.rotulo} (valor exato, opcional)`}
+                  className={`${CAMPO} mt-2`}
+                  inputMode="decimal"
+                  placeholder={`${p.exato} (opcional)`}
+                  value={String(r[`${p.id}_exato`] ?? "")}
+                  onChange={(e) => setTexto(`${p.id}_exato`, e.target.value)}
+                />
               )}
             </div>
           ))}
