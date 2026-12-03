@@ -155,7 +155,7 @@ export default function CalendarView({
   ];
 
   return (
-    <div className={maximizado ? "fixed inset-0 z-50 flex flex-col bg-bg p-4" : ""}>
+    <div id="agenda" className={maximizado ? "fixed inset-0 z-50 flex flex-col bg-bg p-4" : "scroll-mt-20"}>
       {profissionais.length > 1 && (
         <div role="group" aria-label="Ver agenda de" className="mb-3 flex flex-wrap items-center gap-1.5">
           <span className="text-[12.5px] font-bold text-ink-faint">Ver agenda de:</span>

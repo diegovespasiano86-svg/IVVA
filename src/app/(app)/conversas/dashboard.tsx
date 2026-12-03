@@ -1,3 +1,4 @@
+import KpiCard from "@/components/kpi-card";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { CATEGORIA_LABEL, SENTIMENTO_LABEL, type CategoriaResumo, type Sentimento } from "@/lib/resumo-conversas";
@@ -79,34 +80,10 @@ export default async function ConversasDashboard({ desde }: { desde: string }) {
   return (
     <div>
       <div className="grid grid-cols-2 gap-3.5 md:grid-cols-4">
-        <div className="card px-5 py-4">
-          <p className="mb-2.5 text-[11.5px] font-bold uppercase tracking-wide text-ink-faint">
-            Clientes atendidos
-          </p>
-          <p className="font-display text-[26px] font-extrabold">{clientesAtendidos}</p>
-        </div>
-        <div className="card px-5 py-4">
-          <p className="mb-2.5 text-[11.5px] font-bold uppercase tracking-wide text-ink-faint">
-            Conversas
-          </p>
-          <p className="font-display text-[26px] font-extrabold">{totalConversas}</p>
-        </div>
-        <div className="card border-purple/35 px-5 py-4">
-          <p className="mb-2.5 text-[11.5px] font-bold uppercase tracking-wide text-ink-faint">
-            Taxa de fechamento
-          </p>
-          <p className="font-display text-[26px] font-extrabold text-purple">
-            {taxaFechamento}%
-          </p>
-        </div>
-        <div className="card border-coral/35 px-5 py-4">
-          <p className="mb-2.5 text-[11.5px] font-bold uppercase tracking-wide text-ink-faint">
-            Passaram para a equipe
-          </p>
-          <p className="font-display text-[26px] font-extrabold text-coral">
-            {escaladoHumano}
-          </p>
-        </div>
+        <KpiCard label="Clientes atendidos" numero={clientesAtendidos} href="/crm" acao="Abrir CRM" />
+        <KpiCard label="Conversas" numero={totalConversas} href="/conversas" acao="Abrir caixa" />
+        <KpiCard label="Taxa de fechamento" value={`${taxaFechamento}%`} accent href="/tarefas" acao="Recuperar vendas" />
+        <KpiCard label="Passaram para a equipe" numero={Number(escaladoHumano)} href="/conversas/supervisor" acao="Ver equipe" />
       </div>
 
       <div className="mt-4 grid gap-3.5 md:grid-cols-2">

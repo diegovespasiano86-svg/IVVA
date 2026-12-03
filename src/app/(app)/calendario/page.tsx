@@ -10,6 +10,8 @@ import GoogleAgendaAtalho from "./google-agenda-atalho";
 import ProfissionaisCard, { type ProfissionalItem, type ConvitePendenteItem } from "./profissionais-card";
 import { obterEscopo, filtroContatosDoProfissional } from "@/lib/escopo-profissional";
 import { temRecurso } from "@/lib/planos";
+import { carregarTipoNegocio } from "@/lib/tipo-negocio";
+import { ResumoAgenda, SaidasDeProdutos } from "./resumo-agenda";
 
 export default async function CalendarioPage({ searchParams }: { searchParams: Promise<{ pessoa?: string; google?: string }> }) {
   const { pessoa, google } = await searchParams;
@@ -42,6 +44,7 @@ export default async function CalendarioPage({ searchParams }: { searchParams: P
   }
 
   const termos = await carregarTermos(supabase);
+  const { tipo } = await carregarTipoNegocio(supabase);
   const [{ data: profissionais }, { data: contatos }, { data: agendamentos }, { data: usuariosEquipe }, { data: convitesPendentes }, { data: tenantPlano }] =
     await Promise.all([
       consultaProfissionais,
@@ -138,6 +141,8 @@ export default async function CalendarioPage({ searchParams }: { searchParams: P
         texto={"Os horários marcados pela equipe e pelo robô no WhatsApp. O robô só oferece vagas dentro do horário que você definir."}
         passos={[{ titulo: "Defina o horário", texto: "Dias e horários de atendimento, um por um." }, { titulo: "Cadastre quem atende", texto: "Cada pessoa tem a sua agenda e cor." }, { titulo: "Acompanhe", texto: "O que o robô marcar entra aqui sozinho." }]}
       />
+
+      <ResumoAgenda tipo={tipo} />
 
       <GoogleAgendaAtalho aviso={google} />
 
@@ -251,6 +256,7 @@ export default async function CalendarioPage({ searchParams }: { searchParams: P
         </div>
       </details>
 
+      {tipo !== "servicos" && <SaidasDeProdutos />}
       <CalendarView key={pessoa ?? "todos"} pessoaInicial={(profissionais ?? []).some((p) => p.id === pessoa) ? pessoa : null} soDe={mexeEquipe ? null : meuId} eventos={[...eventos, ...doGoogle]} profissionais={profissionais ?? []} termos={{ profissional: termos.profissional, servico: termos.servico }} />
     </div>
   );

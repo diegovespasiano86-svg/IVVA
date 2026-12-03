@@ -251,10 +251,10 @@ async function ResultadoIA({ supabase, desde, periodo }: { supabase: Sb; desde: 
       </section>
 
       <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
-        <KpiCard label="Respostas do robô" numero={respostasRobo ?? 0} icon={Bot} />
-        <KpiCard label="Conversas resolvidas sem humano" numero={semHumano} icon={MessageSquare} hint={`de ${totalConv} conversas`} />
-        <KpiCard label="Tempo economizado (estimado)" value={horas >= 1 ? `${horas.toFixed(1).replace(".", ",")} h` : `${Math.round(minutos)} min`} icon={Clock} hint={`Estimativa de ${MINUTOS_POR_RESPOSTA} min por resposta`} />
-        <KpiCard label="Agendamentos com pagamento" numero={new Set((pagamentos ?? []).map((p) => p.appointment_id)).size} icon={Wallet} />
+        <KpiCard label="Respostas do robô" numero={respostasRobo ?? 0} icon={Bot} href="/conversas/monitor" acao="Ver ao vivo" />
+        <KpiCard label="Conversas resolvidas sem humano" numero={semHumano} icon={MessageSquare} hint={`de ${totalConv} conversas`} href="/base-conhecimento" acao="Melhorar o robô" />
+        <KpiCard label="Tempo economizado (estimado)" value={horas >= 1 ? `${horas.toFixed(1).replace(".", ",")} h` : `${Math.round(minutos)} min`} icon={Clock} hint={`Estimativa de ${MINUTOS_POR_RESPOSTA} min por resposta`} href="/relatorios/evolucao" acao="Ver evolução" />
+        <KpiCard label="Agendamentos com pagamento" numero={new Set((pagamentos ?? []).map((p) => p.appointment_id)).size} icon={Wallet} href="/financeiro" acao="Abrir financeiro" />
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
@@ -325,10 +325,10 @@ async function Atendimento({ supabase, desde }: { supabase: Sb; desde: string })
   return (
     <div className="flex flex-col gap-4">
       <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
-        <KpiCard label="Conversas" numero={total} icon={MessageSquare} />
-        <KpiCard label="Encaminhadas a humano" numero={encaminhadas} icon={Users} hint={total ? `${Math.round((encaminhadas / total) * 100)}% das conversas` : undefined} />
-        <KpiCard label="Primeira resposta (mediana)" value={formatarDuracao(med)} icon={Clock} hint={tempos.length ? `Amostra de ${tempos.length} conversas` : "Sem amostra ainda"} />
-        <KpiCard label="Taxa de fechamento" value={`${taxaFecha}%`} icon={CalendarCheck} hint={`${(resumos ?? []).length} conversas resumidas`} accent />
+        <KpiCard label="Conversas" numero={total} icon={MessageSquare} href="/conversas" acao="Abrir caixa" />
+        <KpiCard label="Encaminhadas a humano" numero={encaminhadas} icon={Users} hint={total ? `${Math.round((encaminhadas / total) * 100)}% das conversas` : undefined} href="/conversas/supervisor" acao="Ver equipe" />
+        <KpiCard label="Primeira resposta (mediana)" value={formatarDuracao(med)} icon={Clock} hint={tempos.length ? `Amostra de ${tempos.length} conversas` : "Sem amostra ainda"} href="/conversas/supervisor" acao="Definir prazo" />
+        <KpiCard label="Taxa de fechamento" value={`${taxaFecha}%`} icon={CalendarCheck} hint={`${(resumos ?? []).length} conversas resumidas`} accent href="/tarefas" acao="Recuperar vendas" />
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
         <Bloco titulo="Situação das conversas">

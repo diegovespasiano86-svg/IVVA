@@ -6,6 +6,7 @@ import EmptyState from "@/components/empty-state";
 import { createClient } from "@/lib/supabase/server";
 import { lerVendas } from "@/lib/vendas";
 import PausaPedidos from "./pausa";
+import { carregarTipoNegocio } from "@/lib/tipo-negocio";
 import FilaPedidos, { type PedidoCard } from "./fila";
 
 export const dynamic = "force-dynamic";
@@ -13,6 +14,7 @@ export const dynamic = "force-dynamic";
 export default async function PedidosPage() {
   const supabase = await createClient();
   const desde = new Date(new Date().valueOf() - 36 * 3600 * 1000).toISOString();
+  const { tipo: tipoNegocio } = await carregarTipoNegocio(supabase);
   const [{ data: pedidos }, { data: bot }] = await Promise.all([
     supabase
       .from("pedidos")
@@ -40,7 +42,7 @@ export default async function PedidosPage() {
       <Guia
         id="pedidos"
         titulo={"Do WhatsApp até a entrega"}
-        texto={"O robô anota, a equipe confirma e o cliente acompanha."}
+        texto={tipoNegocio === "servicos" ? "Orçamentos e pedidos de serviço que o robô anotou. A equipe confirma antes de valer." : tipoNegocio === "ambos" ? "Pedidos de produtos e orçamentos de serviços que o robô anotou. A equipe confirma antes de valer." : "Pedidos de produtos e orçamentos que o robô anotou. A equipe confirma antes de valer."}
         passos={[{ titulo: "Chegou", texto: "O pedido ou orçamento entra na fila com alerta." }, { titulo: "Você aceita", texto: "Confirme, ajuste ou recuse." }, { titulo: "Acompanhe", texto: "Em preparo, pronto e entregue." }]}
         atalhos={[{ href: "/conversas", label: "Abrir conversas" }]}
       />

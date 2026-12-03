@@ -24,6 +24,7 @@ function Tile({
   hint,
   tom = "neutral",
   href,
+  acao,
 }: {
   icon: typeof Bot;
   label: string;
@@ -31,6 +32,7 @@ function Tile({
   hint: string;
   tom?: "neutral" | "danger" | "success" | "warn";
   href?: string;
+  acao?: string;
 }) {
   const cor = { neutral: "bg-[#ece9fc] text-purple", danger: "bg-[#fdece9] text-coral", success: "bg-[#e3f4ef] text-teal", warn: "bg-[#fdf0dc] text-amber" }[tom];
   const corpo = (
@@ -43,6 +45,7 @@ function Tile({
       </div>
       <p className="text-[30px] font-extrabold leading-none">{valor}</p>
       <p className="mt-1.5 text-[12px] text-ink-soft">{hint}</p>
+      {acao && <p className="mt-2 text-[12px] font-bold text-purple">{acao} →</p>}
     </div>
   );
   return href ? <Link href={href}>{corpo}</Link> : corpo;
@@ -122,10 +125,10 @@ export default async function MonitorPage() {
       />
 
       <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
-        <Tile icon={Hand} label="Precisam de você" valor={aguardando ?? 0} hint="Clientes que falaram por último e esperam você" tom={(aguardando ?? 0) > 0 ? "danger" : "neutral"} href="/sac" />
-        <Tile icon={Bot} label="Com o robô" valor={comRobo ?? 0} hint="Conversas em andamento com a IA" tom="success" href="/conversas" />
-        <Tile icon={MessageCircleReply} label="Respostas do robô" valor={respostasRobo ?? 0} hint="Nas últimas 24 horas" />
-        <Tile icon={UserRound} label="Respostas da equipe" valor={respostasHumano ?? 0} hint="Nas últimas 24 horas" />
+        <Tile icon={Hand} label="Precisam de você" valor={aguardando ?? 0} hint="Clientes que falaram por último e esperam você" tom={(aguardando ?? 0) > 0 ? "danger" : "neutral"} href="/conversas" acao="Responder" />
+        <Tile icon={Bot} label="Com o robô" valor={comRobo ?? 0} hint="Conversas em andamento com a IA" tom="success" href="/conversas" acao="Acompanhar" />
+        <Tile icon={MessageCircleReply} label="Respostas do robô" valor={respostasRobo ?? 0} hint="Nas últimas 24 horas" href="/relatorios?aba=robo" acao="Ver desempenho" />
+        <Tile icon={UserRound} label="Respostas da equipe" valor={respostasHumano ?? 0} hint="Nas últimas 24 horas" href="/conversas/supervisor" acao="Ver equipe" />
       </div>
 
       <div className="mt-5 grid gap-4 lg:grid-cols-5">

@@ -12,6 +12,8 @@ import ProdutoForm from "@/components/produto-form";
 import { urlDaMidia } from "@/lib/midias";
 import { LinhaItem, CopiarLista, type ItemCatalogo, type InsumoOpcao } from "./catalogo-client";
 import { pode } from "@/lib/permissoes";
+import BaixarCsv from "@/components/baixar-csv";
+import { CartoesEstoque, Duracao, SaudeCatalogo } from "./saude";
 
 const IDS_FILTRO = ["todos", "servico", "venda", "insumo"] as const;
 
@@ -107,6 +109,9 @@ export default async function CatalogoVisao(props: { searchParams: Promise<{ tip
         passos={noEstoque ? [{ titulo: "Entrou", texto: "Registre a compra como entrada." }, { titulo: "Saiu", texto: "A venda registrada no Checkout dá baixa no item controlado." }, { titulo: "Está acabando", texto: "Item abaixo do mínimo aparece em alerta." }] : [{ titulo: "Nome claro", texto: "Como o cliente pede. Ex.: pacote com 10 unidades." }, { titulo: "Preço atualizado", texto: "Mudou o preço, mude aqui: o robô passa a usar o novo." }, { titulo: "Foto", texto: "Ajuda o cliente a decidir na conversa." }]}
         atalhos={noEstoque ? [{ href: "/catalogo", label: "Abrir o catálogo" }] : [{ href: "/robo/simulador", label: "Testar o robô" }]}
       />
+
+      {!noEstoque && <SaudeCatalogo itens={itens} />}
+      {noEstoque && estoqueLiberado && <CartoesEstoque itens={itens} />}
 
       {noEstoque ? (
         <p className="mb-4 rounded-xl bg-surface-soft px-4 py-2.5 text-[12.5px] text-ink-soft">
@@ -284,13 +289,20 @@ function Analise({
         ))}
       </div>
 
-      <section className="card anim-rise px-5 py-4">
+      <Duracao itens={controlados} saida30={saida30} />
+
+      <section id="comprar" className="card anim-rise scroll-mt-20 px-5 py-4">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-[14.5px] font-extrabold">Lista de compras</h2>
             <p className="text-[12px] text-ink-soft">Itens no mínimo ou abaixo. A sugestão repõe até o dobro do mínimo.</p>
           </div>
-          {compras.length > 0 && <CopiarLista texto={textoCompras} />}
+          {compras.length > 0 && (
+            <div className="flex gap-2">
+              <CopiarLista texto={textoCompras} />
+              <BaixarCsv nome="lista-de-compras.csv" conteudo={["item;saldo;minimo;comprar", ...compras.map((c) => `${c.nome.replace(/;/g, ",")};${c.estoque_atual};${c.estoque_minimo};${c.comprar}`)].join("\r\n")} rotulo="Exportar" className="btn btn-secondary btn-md" />
+            </div>
+          )}
         </div>
         {compras.length === 0 ? (
           <p className="rounded-[12px] bg-surface-soft px-4 py-5 text-center text-[13px] text-teal">Tudo certo: nenhum item abaixo do mínimo.</p>

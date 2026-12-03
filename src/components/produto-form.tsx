@@ -131,11 +131,13 @@ export default function ProdutoForm({ tenantId, estoqueLiberado, termos }: { ten
           <div>
             <label htmlFor="p-nome" className="!mb-1">Nome</label>
             <input id="p-nome" name="nome" required value={campos.nome} onChange={mudar("nome")} maxLength={120} placeholder={tipo === "servico" ? "Ex.: Limpeza de pele" : "Ex.: Espeto de mussarela temperada"} className="input" />
+<p className="mt-1 max-w-[260px] text-[11.5px] leading-snug text-ink-faint">Como o cliente chama o item.</p>
           </div>
           {paraCliente && (
             <div>
               <label htmlFor="p-desc" className="!mb-1">Descrição <span className="font-normal text-ink-faint">(opcional)</span></label>
               <textarea id="p-desc" name="descricao" value={campos.descricao} onChange={mudar("descricao")} maxLength={500} rows={2} placeholder="Peso, sabor, o que vem junto, como preparar" className="input !h-auto w-full !py-2" />
+<p className="mt-1 max-w-[260px] text-[11.5px] leading-snug text-ink-faint">O robô usa este texto para explicar: o que é, o que vem junto e como usar ou se preparar.</p>
             </div>
           )}
           <div className="flex flex-wrap items-end gap-3">
@@ -143,29 +145,34 @@ export default function ProdutoForm({ tenantId, estoqueLiberado, termos }: { ten
               <div>
                 <label htmlFor="p-custo" className="!mb-1">Custo (R$) <span className="font-normal text-ink-faint">se souber</span></label>
                 <input id="p-custo" name="custo" type="number" step="0.01" min="0" placeholder="0,00" className="input w-[140px]" />
+<p className="mt-1 max-w-[260px] text-[11.5px] leading-snug text-ink-faint">Só você vê. Calcula a margem.</p>
               </div>
             )}
             {paraCliente && (
               <div>
                 <label htmlFor="p-preco" className="!mb-1">Valor de venda (R$)</label>
                 <input id="p-preco" name="preco" type="number" step="0.01" min="0" value={campos.preco} onChange={mudar("preco")} placeholder="0,00" className="input w-[140px]" />
+<p className="mt-1 max-w-[260px] text-[11.5px] leading-snug text-ink-faint">É o único preço que o robô informa.</p>
               </div>
             )}
             {tipo === "servico" && (
               <div>
                 <label htmlFor="p-dur" className="!mb-1">Duração (min)</label>
                 <input id="p-dur" name="duracao_minutos" type="number" min="5" step="5" placeholder="60" className="input w-[110px]" />
+<p className="mt-1 max-w-[260px] text-[11.5px] leading-snug text-ink-faint">Tempo que ocupa na agenda.</p>
               </div>
             )}
             <div className="min-w-[130px] flex-1">
               <label htmlFor="p-cat" className="!mb-1">Categoria <span className="font-normal text-ink-faint">(opcional)</span></label>
               <input id="p-cat" name="categoria" placeholder="Ex.: Espetos" className="input" />
+<p className="mt-1 max-w-[260px] text-[11.5px] leading-snug text-ink-faint">Agrupa o catálogo.</p>
             </div>
           </div>
           {paraCliente && (
             <div>
               <label htmlFor="p-promo" className="!mb-1">Promoção ou recado <span className="font-normal text-ink-faint">(opcional, o robô conta ao cliente)</span></label>
               <input id="p-promo" name="promocao" value={campos.promocao} onChange={mudar("promocao")} maxLength={200} placeholder="Ex.: leve 5 e ganhe 1 até sexta" className="input" />
+<p className="mt-1 max-w-[260px] text-[11.5px] leading-snug text-ink-faint">Recado que o robô conta junto com o preço.</p>
             </div>
           )}
           {tipo !== "servico" && estoqueLiberado && (
@@ -179,10 +186,12 @@ export default function ProdutoForm({ tenantId, estoqueLiberado, termos }: { ten
                   <div>
                     <label htmlFor="p-qtd" className="!mb-1">Quantidade atual</label>
                     <input id="p-qtd" name="estoque_atual" type="number" min="0" placeholder="10" className="input w-[110px]" />
+<p className="mt-1 max-w-[260px] text-[11.5px] leading-snug text-ink-faint">Quantas existem agora.</p>
                   </div>
                   <div>
                     <label htmlFor="p-min" className="!mb-1">Avisar quando restar</label>
                     <input id="p-min" name="estoque_minimo" type="number" min="0" placeholder="3" className="input w-[110px]" />
+<p className="mt-1 max-w-[260px] text-[11.5px] leading-snug text-ink-faint">Abaixo disso a ivva avisa.</p>
                   </div>
                 </>
               )}
