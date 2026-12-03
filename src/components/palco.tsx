@@ -26,7 +26,7 @@ export default function Palco({ olho, titulo, realce, fim, texto, children, anel
         )}
         <div>
           <p className="olho">{olho}</p>
-          <h1>
+          <h1 className="no-accent">
             {titulo}
             {realce && <> <span className="serif">{realce}</span></>}
             {fim && <> {fim}</>}

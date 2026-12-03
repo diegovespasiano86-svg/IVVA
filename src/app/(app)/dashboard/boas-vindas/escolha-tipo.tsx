@@ -39,7 +39,7 @@ export function CapaEscolha({ atual, escolhido, negocio, assistente }: { atual: 
         <Image src="/ivva/ivva.webp" alt="Ivva" width={84} height={84} priority />
         <div>
           <p className="olho">Oi! Eu sou a Ivva · primeira escolha</p>
-          <h1>
+          <h1 className="no-accent">
             O que o seu <span className="serif">negócio</span> faz?
           </h1>
           <p className="mt-1 text-[14px] text-white/85">Escolha uma vez. Eu ajusto catálogo, agenda, robô, funil e números para o seu jeito.</p>
