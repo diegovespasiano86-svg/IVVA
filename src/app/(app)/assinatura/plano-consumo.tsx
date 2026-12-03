@@ -133,6 +133,7 @@ export default function PlanoConsumo({ plano, inicial, teste, cartao, compraNoCa
       {sugestao && (
         <p className="mt-4 rounded-[12px] bg-surface-soft px-4 py-3 text-[13px]">
           <b>Vale olhar o plano {sugestao.nome}:</b> {formatarNumero(sugestao.conversas)} conversas por {reais(sugestao.diferenca)} a mais por mês. No ritmo atual, pacotes avulsos custariam {reais(sugestao.custoPacotes)}.
+          {teste ? " Atenção: trocar de plano durante o teste grátis pode encerrar o período grátis e cobrar na hora." : ""}
         </p>
       )}
 

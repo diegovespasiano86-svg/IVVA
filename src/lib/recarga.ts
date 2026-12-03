@@ -47,6 +47,8 @@ export async function cobrarPacoteNoCartao(p: {
     return { ok: true, texto: `Pagamento aprovado: +${PACOTE_AVULSO.conversas} conversas.` };
   } catch (err) {
     console.error("[recarga] falha ao cobrar no cartão", cobrancaId, err);
+    // Recusada fica cancelada; se já tiver sido paga, a Stripe não cancela e a conferência de pendentes credita.
+    if (cobrancaId) await cancelarCobranca(cobrancaId);
     return { ok: false, texto: "Não foi possível cobrar no cartão. Confira em Minha assinatura antes de tentar de novo." };
   }
 }

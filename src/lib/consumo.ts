@@ -45,7 +45,8 @@ export function sugerirPlano(plano: string, r: ResumoUso, p: Previsao, agora = D
   let excedente = r.usado_extra + r.usado_folga;
   if (p.tipo === "acaba") {
     const resta = Math.max(0, Date.parse(r.renova_em) - agora);
-    const ateAcabar = Math.max(DIA, Date.parse(p.em) - agora);
+    // Sem piso de um dia aqui: perto do limite ele escondia o ritmo real e a sugestão sumia.
+    const ateAcabar = Math.max(1, Date.parse(p.em) - agora);
     excedente = Math.max(excedente, Math.ceil(((r.limite - r.usado_plano) / ateAcabar) * (resta - ateAcabar)));
   }
   if (excedente <= 0) return null;
