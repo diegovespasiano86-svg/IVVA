@@ -30,10 +30,14 @@ import { navGroupsForRole, type NavGroup, type Role } from "@/lib/nav";
 import type { Termos } from "@/lib/termos";
 
 const MOBILE_PRIORITY = ["inicio", "conversas", "agenda", "clientes"];
+const FUNDO_MARCA = {
+  boas: "bg-gradient-to-br from-[#f5a524] via-[#ff6b5b] to-[#8b7fe8]",
+  inicio: "bg-gradient-to-br from-[#6d5be0] via-[#3b6fd0] to-[#2fbf9f]",
+};
 
 function isActive(pathname: string, href: string) {
-  // "/robo" é uma aba própria: as outras telas abaixo dele não a deixam marcada.
-  return pathname === href || (href !== "/robo" && pathname.startsWith(href + "/"));
+  // "/robo" e "/dashboard" são abas próprias: as outras telas abaixo delas não as deixam marcadas.
+  return pathname === href || (href !== "/robo" && href !== "/dashboard" && pathname.startsWith(href + "/"));
 }
 
 // "menu fixo": só conveniência, guardada no navegador (funciona sem storage)
@@ -185,13 +189,22 @@ export default function AppShell({
     const rowClass = `relative flex w-full items-center gap-3 rounded-[10px] px-3 py-2.5 text-left text-[13.5px] font-semibold transition-colors ${
       active ? "bg-gradient-to-r from-[#8b7fe8]/20 to-[#8b7fe8]/5 text-purple" : "text-ink-soft hover:bg-surface-soft hover:text-ink"
     }`;
-    const ehEstudio = g.id === "estudio";
-    const inner = ehEstudio ? (
+    const inner = g.marca ? (
       <>
         {active && <span className="absolute -left-3 top-2 h-6 w-[3px] rounded-r bg-purple" />}
-        <span className="relative flex shrink-0 estudio-logo"><LogoMark size={22} /></span>
+        <span className="relative flex shrink-0 estudio-logo">
+          {g.marca === "boas" || g.marca === "inicio" ? (
+            <span className={`flex h-[22px] w-[22px] items-center justify-center rounded-[7px] text-white ${FUNDO_MARCA[g.marca]}`}>
+              <Icon size={13} strokeWidth={2.4} />
+            </span>
+          ) : (
+            <LogoMark size={22} />
+          )}
+          {hasAlert(g) && <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-coral ring-2 ring-white" />}
+        </span>
         <span className={`flex-1 truncate text-[19px] leading-none transition-opacity ${expanded ? "opacity-100" : "opacity-0"}`}>
-          <span className="font-accent text-gradient">ivva Estúdio</span>
+          <span className="font-accent text-gradient">{g.label === "IVVA Estúdio" ? "ivva Estúdio" : g.label}</span>
+          {g.marca === "hoje" && <small className="ml-1.5 text-[9.5px] font-extrabold uppercase tracking-wide text-ink-faint">Painel</small>}
         </span>
         {!single && expanded && (
           <ChevronDown size={15} className={`shrink-0 transition-transform ${isOpen ? "rotate-180" : ""}`} />
@@ -440,7 +453,7 @@ export default function AppShell({
                 <Icon size={22} strokeWidth={active ? 2.2 : 1.8} />
                 {hasAlert(g) && <span className="absolute -right-1 -top-0.5 h-2 w-2 rounded-full bg-coral" />}
               </span>
-              {g.label}
+              {g.curto ?? g.label}
             </Link>
           );
         })}

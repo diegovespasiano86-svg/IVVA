@@ -3,6 +3,7 @@ import {
   Bot,
   CalendarDays,
   Clapperboard,
+  Flag,
   PlayCircle,
   Home,
   Megaphone,
@@ -10,6 +11,7 @@ import {
   Package,
   Plug,
   Settings,
+  Sun,
   ShieldCheck,
   Users,
   Wallet,
@@ -34,6 +36,10 @@ export type NavGroup = {
   bottom?: boolean;
   /** ambiente à parte: aparece depois de um traço separador */
   separado?: boolean;
+  /** item com a marca própria no menu (quadradinho em degradê e nome em serifa) */
+  marca?: "boas" | "inicio" | "hoje" | "estudio";
+  /** nome curto para a barra inferior do celular */
+  curto?: string;
   items: NavLeaf[];
 };
 
@@ -44,15 +50,35 @@ const DONO: Role[] = ["dono"];
 // telas (Campanhas, Canais, Relatórios...) entram aqui quando forem criadas.
 export const NAV_GROUPS: NavGroup[] = [
   {
+    id: "boas-vindas",
+    label: "ivva Boas-vindas",
+    icon: Flag,
+    marca: "boas",
+    items: [
+      { href: "/dashboard/boas-vindas", label: "Boas-vindas", roles: DONO },
+      { href: "/dashboard/primeiros-passos", label: "Primeiros passos", roles: DONO },
+    ],
+  },
+  {
     id: "inicio",
-    label: "Início",
+    label: "ivva Início",
+    curto: "Início",
     icon: Home,
+    marca: "inicio",
     items: [{ href: "/dashboard", label: "Início", roles: AMBOS }],
+  },
+  {
+    id: "hoje",
+    label: "ivva Hoje",
+    icon: Sun,
+    marca: "hoje",
+    items: [{ href: "/dashboard/hoje", label: "ivva Hoje · Painel", roles: AMBOS }],
   },
   {
     id: "conversas",
     label: "Conversas",
     icon: MessageSquare,
+    separado: true,
     items: [
       { href: "/conversas", label: "Caixa de atendimento", roles: AMBOS },
       { href: "/conversas/monitor", label: "Monitor do robô", roles: AMBOS },
@@ -142,6 +168,7 @@ export const NAV_GROUPS: NavGroup[] = [
     label: "IVVA Estúdio",
     icon: Clapperboard,
     separado: true,
+    marca: "estudio",
     items: [
       { href: "/estudio", label: "Vitrine e proposta", roles: DONO },
       { href: "/estudio/projeto", label: "Faça seu projeto", roles: DONO },

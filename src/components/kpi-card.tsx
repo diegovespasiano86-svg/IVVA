@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { LucideIcon } from "lucide-react";
 import CountUp from "@/components/count-up";
 import { Sparkline } from "@/components/sparkline";
@@ -12,6 +13,8 @@ export default function KpiCard({
   accent,
   hint,
   spark,
+  href,
+  acao,
 }: {
   label: string;
   /** texto já formatado (use quando não for um número simples) */
@@ -24,6 +27,10 @@ export default function KpiCard({
   hint?: string;
   /** série curta (ex.: últimos 7–14 dias) para o minigráfico de tendência na base do cartão */
   spark?: number[];
+  /** atalho: o cartão inteiro leva para esta tela */
+  href?: string;
+  /** texto do atalho, ex.: "Abrir CRM" */
+  acao?: string;
 }) {
   const temSpark = !!spark && spark.length > 1;
   return (
@@ -45,6 +52,11 @@ export default function KpiCard({
         <div className="mt-2 opacity-90">
           <Sparkline valores={spark} altura={28} formato={kind === "brl" ? "brl" : "numero"} rotulo={`Tendência de ${label.toLowerCase()}`} />
         </div>
+      )}
+      {href && (
+        <Link href={href} className="mt-2 block text-[12px] font-bold text-purple after:absolute after:inset-0 hover:underline">
+          {acao ?? "Abrir"} →
+        </Link>
       )}
     </div>
   );

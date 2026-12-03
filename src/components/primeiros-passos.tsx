@@ -88,10 +88,10 @@ export async function BoasVindasGuiado({ termos, nome }: { termos: Termos; nome?
 }
 
 /** Checklist de ativação do negócio. Some sozinho quando tudo está pronto. */
-export default async function PrimeirosPassos({ termos }: { termos: Termos }) {
+export default async function PrimeirosPassos({ termos, sempre = false }: { termos: Termos; /** mostra mesmo com tudo concluído (tela própria) */ sempre?: boolean }) {
   const passos = await carregarPassos(termos);
   const feitos = passos.filter((p) => p.feito).length;
-  if (feitos === passos.length) return null;
+  if (feitos === passos.length && !sempre) return null;
   const proximo = passos.find((p) => !p.feito);
 
   return (
@@ -100,7 +100,7 @@ export default async function PrimeirosPassos({ termos }: { termos: Termos }) {
         <div>
           <h2 className="text-[16px] font-extrabold">Primeiros passos</h2>
           <p className="text-[12.5px] text-ink-soft">
-            {feitos} de {passos.length} concluídos. Faltam poucos passos para o robô atender por você.
+            {feitos} de {passos.length} concluídos. {feitos === passos.length ? "Tudo pronto." : "Faltam poucos passos para o robô atender por você."}
           </p>
         </div>
         <div className="flex w-full items-center gap-3 sm:w-[240px]">

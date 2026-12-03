@@ -222,11 +222,11 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       </div>
 
       <div className={`grid grid-cols-2 gap-3.5 ${ehDono ? "md:grid-cols-4" : "md:grid-cols-3"}`}>
-        <KpiCard label="Conversas este mês" numero={conversas ?? 0} icon={MessageSquare} spark={pontosLinha.map((p) => p.valor)} />
-        <KpiCard label="Contatos no CRM" numero={contatos ?? 0} icon={Users} />
-        <KpiCard label={termos.agendamentosFuturos} numero={agendamentos ?? 0} icon={CalendarDays} />
+        <KpiCard label="Conversas este mês" numero={conversas ?? 0} icon={MessageSquare} spark={pontosLinha.map((p) => p.valor)} href={ehDono ? "/conversas/monitor" : "/conversas"} acao="Ver conversas" />
+        <KpiCard label="Contatos no CRM" numero={contatos ?? 0} icon={Users} href="/crm" acao="Abrir CRM" />
+        <KpiCard label={termos.agendamentosFuturos} numero={agendamentos ?? 0} icon={CalendarDays} href="/calendario" acao="Abrir agenda" />
         {/* Valores do negócio são do administrador. */}
-        {ehDono && <KpiCard label="Faturamento do mês" value={money.format(faturamentoMes)} icon={Wallet} accent />}
+        {ehDono && <KpiCard label="Faturamento do mês" value={money.format(faturamentoMes)} icon={Wallet} accent href="/checkout" acao="Abrir financeiro" />}
       </div>
 
       <div className="mt-4 grid gap-3.5 lg:grid-cols-[1.4fr_1fr]">
