@@ -109,6 +109,10 @@ export default async function MonitorPage() {
     .filter((x): x is { c: NonNullable<typeof abertas>[number]; restanteMs: number } => !!x && x.restanteMs > 0 && x.restanteMs < 4 * HORA)
     .sort((a, b) => a.restanteMs - b.restanteMs);
 
+  const recente = (id: string) => ultimaDoCliente.get(id) ?? "";
+  const precisam = (abertas ?? []).filter((c) => c.status === "humano").sort((x, y) => recente(y.id).localeCompare(recente(x.id)));
+  const comRoboLista = (abertas ?? []).filter((c) => c.status === "bot").sort((x, y) => recente(y.id).localeCompare(recente(x.id)));
+
   return (
     <div>
       <AutoRefresh segundos={20} />
@@ -129,6 +133,38 @@ export default async function MonitorPage() {
         <Tile icon={Bot} label="Com o robô" valor={comRobo ?? 0} hint="Conversas em andamento com a IA" tom="success" href="/conversas" acao="Acompanhar" />
         <Tile icon={MessageCircleReply} label="Respostas do robô" valor={respostasRobo ?? 0} hint="Nas últimas 24 horas" href="/relatorios?aba=robo" acao="Ver desempenho" />
         <Tile icon={UserRound} label="Respostas da equipe" valor={respostasHumano ?? 0} hint="Nas últimas 24 horas" href="/conversas/supervisor" acao="Ver equipe" />
+      </div>
+
+      <div className="mt-5 grid gap-4 lg:grid-cols-2">
+        {[
+          { titulo: "🙋 Precisam de você", sub: "O robô passou para a equipe. Comece por aqui.", itens: precisam, vazio: "Ninguém esperando.", acao: "Responder", primario: true },
+          { titulo: "🤖 Com o robô", sub: "Em andamento, sem você. Abra se quiser assumir.", itens: comRoboLista, vazio: "Nenhuma conversa com o robô agora.", acao: "Abrir", primario: false },
+        ].map((b) => (
+          <section key={b.titulo} className="card">
+            <header className="flex items-center justify-between gap-2 border-b border-border px-5 py-3.5">
+              <div>
+                <h2 className="text-[14px] font-extrabold">{b.titulo}</h2>
+                <p className="text-[12px] text-ink-soft">{b.sub}</p>
+              </div>
+              <Link href="/conversas" className="btn btn-secondary btn-sm">Ver todas →</Link>
+            </header>
+            {b.itens.length === 0 ? (
+              <p className="px-5 py-8 text-center text-[13px] text-ink-faint">{b.vazio}</p>
+            ) : (
+              <ul>
+                {b.itens.slice(0, 5).map((c) => (
+                  <li key={c.id} className="flex items-center justify-between gap-3 border-b border-border px-5 py-3 last:border-0">
+                    <div className="min-w-0">
+                      <p className="truncate text-[13px] font-bold">{(c.contacts as unknown as { nome: string } | null)?.nome ?? "Contato"}</p>
+                      <p className="truncate text-[12px] text-ink-soft">{ultimaDoCliente.has(c.id) ? `Última mensagem às ${quando(ultimaDoCliente.get(c.id)!)}` : "Sem mensagem nas últimas 24 h"}</p>
+                    </div>
+                    <Link href={`/conversas/${c.id}`} className={`btn btn-sm shrink-0 ${b.primario ? "btn-primary" : "btn-secondary"}`}>{b.acao}</Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        ))}
       </div>
 
       <div className="mt-5 grid gap-4 lg:grid-cols-5">

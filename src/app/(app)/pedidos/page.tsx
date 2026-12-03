@@ -24,6 +24,36 @@ export default async function PedidosPage() {
       .limit(300),
     supabase.from("bot_settings").select("vendas_config").maybeSingle(),
   ]);
+  const temServ = tipoNegocio !== "produtos";
+  const temProd = tipoNegocio !== "servicos";
+  const { data: servicos, count: totalServicos } = temServ
+    ? await supabase.from("appointments").select("id, data_hora, servico, contacts(nome), professionals(nome)", { count: "exact" }).eq("status", "agendado").gte("data_hora", new Date().toISOString()).order("data_hora").limit(6)
+    : { data: [] as never[], count: 0 };
+  const aguardandoAceite = (pedidos ?? []).filter((p) => p.status === "novo" || p.status === "aguardando_pagamento").length;
+  const fmt = (iso: string) => new Date(iso).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+  const blocoServicos = temServ ? (
+    <section className="card mt-4 px-5 py-4">
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <div>
+          <p className="text-[14px] font-bold">📅 Próximos serviços marcados</p>
+          <p className="text-[12px] text-ink-faint">Pedidos de horário que precisam da equipe chegam em Precisam de você, nas conversas.</p>
+        </div>
+        <Link href="/calendario" className="btn btn-secondary btn-sm">Agenda →</Link>
+      </div>
+      {(servicos ?? []).length === 0 ? (
+        <p className="rounded-[10px] bg-surface-soft px-4 py-5 text-center text-[13px] text-ink-faint">Nenhum serviço marcado.</p>
+      ) : (
+        <ul>
+          {(servicos ?? []).map((a) => (
+            <li key={a.id} className="flex items-center justify-between gap-3 border-b border-border py-2.5 text-[13px] last:border-0">
+              <span className="min-w-0"><b>{(a.contacts as unknown as { nome: string } | null)?.nome ?? "Cliente"}</b> · {a.servico ?? "Serviço"}<span className="block text-[12px] text-ink-faint">{fmt(a.data_hora)} · {(a.professionals as unknown as { nome: string } | null)?.nome ?? "—"}</span></span>
+              <Link href="/calendario#agenda" className="btn btn-secondary btn-sm shrink-0">Detalhes</Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  ) : null;
   const cfg = lerVendas(bot?.vendas_config);
 
   return (
@@ -46,6 +76,21 @@ export default async function PedidosPage() {
         passos={[{ titulo: "Chegou", texto: "O pedido ou orçamento entra na fila com alerta." }, { titulo: "Você aceita", texto: "Confirme, ajuste ou recuse." }, { titulo: "Acompanhe", texto: "Em preparo, pronto e entregue." }]}
         atalhos={[{ href: "/conversas", label: "Abrir conversas" }]}
       />
+      <div className="mb-4 grid gap-3 sm:grid-cols-2">
+        {temProd && (
+          <Link href="/pedidos" className="card flex items-center gap-3 border-purple px-4 py-3.5 shadow-[0_0_0_1px_var(--purple)]">
+            <span aria-hidden className="text-[26px]">📦</span>
+            <span><b className="block text-[14px]">Pedidos de produtos</b><small className="text-[12px] text-ink-soft">{aguardandoAceite} aguardando aceite · entrega ou retirada</small></span>
+          </Link>
+        )}
+        {temServ && (
+          <Link href="/calendario" className="card flex items-center gap-3 px-4 py-3.5">
+            <span aria-hidden className="text-[26px]">📅</span>
+            <span><b className="block text-[14px]">Reservas de serviços</b><small className="text-[12px] text-ink-soft">{totalServicos ?? 0} marcados daqui para frente</small></span>
+          </Link>
+        )}
+      </div>
+      {tipoNegocio === "servicos" && blocoServicos}
       {(pedidos ?? []).length === 0 ? (
         <div className="card">
           <EmptyState
@@ -57,6 +102,7 @@ export default async function PedidosPage() {
         </div>
       ) : null}
       <FilaPedidos pedidos={(pedidos ?? []) as unknown as PedidoCard[]} prazoMin={cfg.prazo_min} tempoPreparo={cfg.tempo_preparo_min} />
+      {tipoNegocio !== "servicos" && blocoServicos}
     </div>
   );
 }
