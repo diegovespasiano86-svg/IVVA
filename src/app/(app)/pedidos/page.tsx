@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 import { lerVendas } from "@/lib/vendas";
 import PausaPedidos from "./pausa";
 import { carregarTipoNegocio } from "@/lib/tipo-negocio";
+import { BotaoConfirmar } from "../calendario/agenda-extra-client";
 import FilaPedidos, { type PedidoCard } from "./fila";
 
 export const dynamic = "force-dynamic";
@@ -27,27 +28,27 @@ export default async function PedidosPage() {
   const temServ = tipoNegocio !== "produtos";
   const temProd = tipoNegocio !== "servicos";
   const { data: servicos, count: totalServicos } = temServ
-    ? await supabase.from("appointments").select("id, data_hora, servico, contacts(nome), professionals(nome)", { count: "exact" }).eq("status", "agendado").gte("data_hora", new Date().toISOString()).order("data_hora").limit(6)
+    ? await supabase.from("appointments").select("id, data_hora, servico, confirmado_em, contacts(nome), professionals(nome)", { count: "exact" }).eq("status", "agendado").is("confirmado_em", null).gte("data_hora", new Date().toISOString()).order("data_hora").limit(6)
     : { data: [] as never[], count: 0 };
   const aguardandoAceite = (pedidos ?? []).filter((p) => p.status === "novo" || p.status === "aguardando_pagamento").length;
   const fmt = (iso: string) => new Date(iso).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
   const blocoServicos = temServ ? (
-    <section className="card mt-4 px-5 py-4">
+    <section id="confirmar" className="card mt-4 scroll-mt-20 px-5 py-4">
       <div className="mb-2 flex items-center justify-between gap-2">
         <div>
-          <p className="text-[14px] font-bold">📅 Próximos serviços marcados</p>
-          <p className="text-[12px] text-ink-faint">Pedidos de horário que precisam da equipe chegam em Precisam de você, nas conversas.</p>
+          <p className="text-[14px] font-bold">✅ Serviços aguardando confirmação</p>
+          <p className="text-[12px] text-ink-faint">Confirmar marca o horário como confirmado e avisa o cliente no WhatsApp (quando ele falou com você nas últimas 24 h).</p>
         </div>
         <Link href="/calendario" className="btn btn-secondary btn-sm">Agenda →</Link>
       </div>
       {(servicos ?? []).length === 0 ? (
-        <p className="rounded-[10px] bg-surface-soft px-4 py-5 text-center text-[13px] text-ink-faint">Nenhum serviço marcado.</p>
+        <p className="rounded-[10px] bg-surface-soft px-4 py-5 text-center text-[13px] text-ink-faint">Tudo confirmado.</p>
       ) : (
         <ul>
           {(servicos ?? []).map((a) => (
             <li key={a.id} className="flex items-center justify-between gap-3 border-b border-border py-2.5 text-[13px] last:border-0">
               <span className="min-w-0"><b>{(a.contacts as unknown as { nome: string } | null)?.nome ?? "Cliente"}</b> · {a.servico ?? "Serviço"}<span className="block text-[12px] text-ink-faint">{fmt(a.data_hora)} · {(a.professionals as unknown as { nome: string } | null)?.nome ?? "—"}</span></span>
-              <Link href="/calendario#agenda" className="btn btn-secondary btn-sm shrink-0">Detalhes</Link>
+              <span className="flex shrink-0 items-start gap-1.5"><BotaoConfirmar id={a.id} /><Link href="/calendario#agenda" className="btn btn-secondary btn-sm">Detalhes</Link></span>
             </li>
           ))}
         </ul>
@@ -86,7 +87,7 @@ export default async function PedidosPage() {
         {temServ && (
           <Link href="/calendario" className="card flex items-center gap-3 px-4 py-3.5">
             <span aria-hidden className="text-[26px]">📅</span>
-            <span><b className="block text-[14px]">Reservas de serviços</b><small className="text-[12px] text-ink-soft">{totalServicos ?? 0} marcados daqui para frente</small></span>
+            <span><b className="block text-[14px]">Reservas de serviços</b><small className="text-[12px] text-ink-soft">{totalServicos ?? 0} a confirmar</small></span>
           </Link>
         )}
       </div>

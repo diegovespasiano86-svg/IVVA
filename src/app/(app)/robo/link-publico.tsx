@@ -21,7 +21,7 @@ export default async function LinkPublico() {
         <div className="min-w-0">
           <p className="text-[14px] font-bold">Link público do robô</p>
           <p className="text-[12.5px] text-ink-soft">
-            Compartilhe no Instagram ou no cartão: o cliente tira dúvidas com o robô sem precisar de login. Ele responde só com a sua base de conhecimento e não agenda nem cobra.
+            Compartilhe no Instagram ou no cartão: o cliente tira dúvidas com o robô sem precisar de login. Ele responde só com a sua base de conhecimento. Com o link ligado, o cliente também pode marcar horário sozinho no endereço terminado em /agendar.
           </p>
           {url && <CopiarLink url={url} />}
         </div>

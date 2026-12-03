@@ -12,6 +12,7 @@ import { obterEscopo, filtroContatosDoProfissional } from "@/lib/escopo-profissi
 import { temRecurso } from "@/lib/planos";
 import { carregarTipoNegocio } from "@/lib/tipo-negocio";
 import { SemanaAgenda } from "./resumo-agenda";
+import { LinkAgenda, ListaEspera } from "./agenda-extra";
 
 export default async function CalendarioPage({ searchParams }: { searchParams: Promise<{ pessoa?: string; google?: string; novo?: string; ver?: string }> }) {
   const { pessoa, google, novo, ver } = await searchParams;
@@ -155,7 +156,7 @@ export default async function CalendarioPage({ searchParams }: { searchParams: P
       >
         {tipo !== "produtos" && <a href="?novo=1#novo" className="btn-claro">＋ Marcar {termos.servico.toLowerCase()}</a>}
         {tipo !== "servicos" && <Link href="/pedidos" className={tipo === "produtos" ? "btn-claro" : "btn-vidro"}>＋ Nova entrega ou retirada</Link>}
-        <Link href="/campanhas/site" className="btn-vidro">Link para o cliente</Link>
+        <a href="#link-cliente" className="btn-vidro">Link para o cliente</a>
       </Palco>
       <Guia
         id="calendario"
@@ -165,6 +166,9 @@ export default async function CalendarioPage({ searchParams }: { searchParams: P
       />
 
       <SemanaAgenda tipo={tipo} ver={ver} pessoa={pessoa} soProf={veEquipe ? null : meuId} profissionais={profissionais ?? []} agora={now.getTime()} />
+
+      {souDono && <LinkAgenda podeLigar />}
+      {tipo !== "produtos" && <ListaEspera contatos={contatos ?? []} profissionais={(profissionais ?? []).map((p) => ({ id: p.id, nome: p.nome }))} />}
 
       <GoogleAgendaAtalho aviso={google} />
 

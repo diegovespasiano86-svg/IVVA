@@ -8,4 +8,6 @@ export async function definirLinkPublico(formData: FormData) {
   const supabase = await createClient();
   await supabase.rpc("robo_publico_definir", { p_ativo: formData.get("ativo") === "1" });
   revalidatePath("/robo");
+  revalidatePath("/calendario");
+  revalidatePath("/campanhas/site");
 }

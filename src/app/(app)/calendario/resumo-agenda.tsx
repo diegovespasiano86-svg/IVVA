@@ -29,20 +29,21 @@ export async function SemanaAgenda({ tipo, ver, pessoa, soProf, profissionais, a
   const temProd = tipo !== "servicos";
   const prof = soProf ?? (pessoa && profissionais.some((p) => p.id === pessoa) ? pessoa : null);
 
-  let ags = supabase.from("appointments").select("id, data_hora, servico, status, origem, professional_id, contacts(nome), professionals(nome)").neq("status", "cancelado").gte("data_hora", `${hoje}T00:00:00-03:00`).lte("data_hora", fim).order("data_hora").limit(300);
+  let ags = supabase.from("appointments").select("id, data_hora, servico, status, origem, confirmado_em, professional_id, contacts(nome), professionals(nome)").neq("status", "cancelado").gte("data_hora", `${hoje}T00:00:00-03:00`).lte("data_hora", fim).order("data_hora").limit(300);
   if (prof) ags = ags.eq("professional_id", prof);
-  const [{ data: agenda }, { data: pedidos }] = await Promise.all([
+  const [{ data: agenda }, { data: pedidos }, { count: naEspera }] = await Promise.all([
     temServ ? ags : Promise.resolve({ data: [] as never[] }),
     temProd && !soProf
       ? supabase.from("pedidos").select("id, numero, status, entrega_tipo, para_quando, criado_em, origem, endereco, contacts(nome)").in("status", ["novo", "em_preparo", "pronto"]).order("criado_em").limit(200)
       : Promise.resolve({ data: [] as never[] }),
+    supabase.from("waitlist").select("id", { count: "exact", head: true }).in("status", ["aguardando", "avisado"]),
   ]);
 
   const todos: Ev[] = [
     ...(agenda ?? []).map((a) => ({
       id: a.id as string, tipo: "servico" as const, dia: diaSP(a.data_hora), hora: horaSP(a.data_hora),
       cliente: (a.contacts as unknown as { nome: string } | null)?.nome ?? "Cliente", item: (a.servico as string | null) ?? "Horário marcado",
-      quem: (a.professionals as unknown as { nome: string } | null)?.nome ?? "—", st: a.status === "concluido" ? "Concluído" : "Confirmado", robo: a.origem === "ia", href: "#agenda",
+      quem: (a.professionals as unknown as { nome: string } | null)?.nome ?? "—", st: a.status === "concluido" ? "Concluído" : a.confirmado_em ? "Confirmado" : "A confirmar", robo: a.origem === "ia", href: "#agenda",
     })),
     ...(pedidos ?? []).map((p) => {
       const quando = (p.para_quando as string | null) ?? (p.criado_em as string);
@@ -105,6 +106,8 @@ export async function SemanaAgenda({ tipo, ver, pessoa, soProf, profissionais, a
         <KpiCard label="📍 Hoje" numero={deHoje.length} hint={prox ? `Próximo às ${prox.hora}` : "Dia livre"} href={link({ ver: "tudo" })} acao="Ver tudo" />
         {temProd && <KpiCard label="🛵 Entregas pendentes" numero={todos.filter((x) => x.tipo === "entrega").length} hint="A sair nos próximos dias" href={link({ ver: "entrega" })} acao="Ver entregas" />}
         {temProd && <KpiCard label="🛍️ Retiradas pendentes" numero={todos.filter((x) => x.tipo === "retirada").length} hint="O cliente vem buscar" href={link({ ver: "retirada" })} acao="Ver retiradas" />}
+        {temServ && <KpiCard label="✅ A confirmar" numero={todos.filter((x) => x.tipo === "servico" && x.st === "A confirmar").length} hint="Sem confirmação do cliente" href="/pedidos#confirmar" acao="Confirmar" />}
+        {temServ && <KpiCard label="🕒 Lista de espera" numero={naEspera ?? 0} hint="Avisados se alguém cancelar" href="#espera" acao="Ver a fila" />}
         <KpiCard label="🤖 Marcados pelo robô" numero={todos.filter((x) => x.robo).length} hint="Nos próximos 6 dias" href="/conversas" acao="Ver conversas" />
       </div>
 
