@@ -6,7 +6,8 @@ import { createClient } from "@/lib/supabase/server";
 import { resumoTarefasCrm } from "@/lib/crm-tarefas";
 import { obterEscopo } from "@/lib/escopo-profissional";
 import { termosDoNegocio } from "@/lib/termos";
-import Destaque, { BOTAO_CLARO, BOTAO_VIDRO } from "@/components/destaque";
+import Palco from "@/components/palco";
+import AbrirIvva from "@/components/abrir-ivva";
 
 export const dynamic = "force-dynamic";
 
@@ -68,11 +69,11 @@ export default async function IvvaHojePage() {
 
   return (
     <div>
-      <Destaque olho={`ivva Hoje · ${tenant?.nome ?? "seu negócio"}`} titulo={`${saudacao}${primeiroNome ? `, ${primeiroNome}` : ""}.`} realce="Seu dia em uma tela" texto={`Hoje o robô já enviou ${respostasRobo ?? 0} resposta(s). Veja o que precisa de você e por onde começar.`}>
-        <Link href="/dashboard" className={BOTAO_CLARO}>Abrir Início</Link>
-        <Link href="/pedidos" className={BOTAO_VIDRO}>Ligar aviso no celular</Link>
-        <Link href="/ajuda" className={BOTAO_VIDRO}>Como usar</Link>
-      </Destaque>
+      <Palco olho={`ivva Hoje · ${tenant?.nome ?? "painel do gestor"}`} titulo="Seu dia em" realce="uma tela" texto={<>{saudacao}{primeiroNome ? `, ${primeiroNome}` : ""}! Hoje o robô já enviou <b>{respostasRobo ?? 0}</b> resposta(s). O que precisa de você e por onde começar.</>}>
+        <AbrirIvva className="btn btn-sm keep-light bg-white text-[#2b2466] hover:bg-white/90" />
+        <Link href="/pedidos" className="btn-vidro">Ver aviso no celular</Link>
+        <Link href="/dashboard" className="btn-vidro">Abrir Início</Link>
+      </Palco>
 
       <div className="grid grid-cols-2 gap-3.5 md:grid-cols-4">
         <KpiCard label="Esperando a equipe" numero={esperando} icon={MessageSquare} href="/conversas" acao="Responder" accent={esperando > 0} />

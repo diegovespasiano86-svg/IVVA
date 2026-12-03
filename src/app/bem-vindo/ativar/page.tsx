@@ -119,5 +119,5 @@ export default async function AtivarPage(props: { searchParams: Promise<{ sessio
     if (errPix) console.error("[ativar] assinatura_pix_vincular falhou", errPix.message);
   }
 
-  redirect("/dashboard?boas-vindas=1");
+  redirect("/dashboard/boas-vindas");
 }

@@ -2,8 +2,8 @@ import { createClient } from "@/lib/supabase/server";
 import { LineAreaChart, HBarList, VBarChart, StatusTile, CardVazio } from "@/components/charts";
 import { FeatureLock } from "@/components/feature-lock";
 import { temRecurso, nomePlano } from "@/lib/planos";
-import PrimeirosPassos, { BoasVindasGuiado } from "@/components/primeiros-passos";
-import BoasVindasVideo from "@/components/ajuda/boas-vindas-video";
+import Palco from "@/components/palco";
+import AbrirIvva from "@/components/abrir-ivva";
 import IvvaEmNumeros from "@/components/ivva-em-numeros";
 import ResultadoEmReais from "@/components/resultado-em-reais";
 import AtendimentoAgora from "@/components/atendimento-agora";
@@ -16,8 +16,7 @@ import { CalendarDays, ClipboardList, MessageSquare, Users, Wallet } from "lucid
 
 const DIAS_SEMANA = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 
-export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ "boas-vindas"?: string }> }) {
-  const boasVindas = (await searchParams)["boas-vindas"] === "1";
+export default async function DashboardPage() {
   const supabase = await createClient();
 
   const {
@@ -34,7 +33,6 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const temSac = temRecurso(plano, "sac_avaliacoes");
   const ehDono = perfil?.role === "dono";
   const primeiroNome = (perfil?.nome ?? "").trim().split(/\s+/)[0] || "";
-  const nomeNegocio = (perfil?.tenants as unknown as { nome: string } | null)?.nome ?? "";
   const hora = Number(new Date().toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", hour12: false }));
   const saudacao = hora < 12 ? "Bom dia" : hora < 18 ? "Boa tarde" : "Boa noite";
 
@@ -173,37 +171,15 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
 
   return (
     <div>
-      <section className="page-hero mb-4">
-        <div className="relative z-10">
-          <p className="text-[12.5px] font-bold uppercase tracking-wider text-white/60">{nomeNegocio || "Seu negócio"}</p>
-          <h1 className="mt-1 font-display text-[26px] font-extrabold text-white">
-            {saudacao}
-            {primeiroNome ? `, ${primeiroNome}` : ""}
-          </h1>
-          <p className="mt-1 max-w-[560px] text-[13.5px] text-white/75">
-            Aqui está o resultado do mês e o que o seu robô fez por você, em linguagem de dono de negócio.
-          </p>
-        </div>
-      </section>
-
-      {ehDono && <BoasVindasGuiado termos={termos} nome={primeiroNome} />}
-
-      {ehDono && <BoasVindasVideo forcar={boasVindas} />}
-
-      {ehDono && <PrimeirosPassos termos={termos} />}
-
-      {ehDono && (
-        <IvvaEmNumeros
-          conversas={conversas ?? 0}
-          intervencoes={intervencoesHumanas ?? 0}
-          agendamentosFuturos={agendamentos ?? 0}
-          faturamento={faturamentoMes}
-          plano={plano}
-          rotuloAgendamentos={termos.agendamentosFuturos}
-        />
-      )}
-
-      {ehDono && <ResultadoEmReais inicioMes={startOfMonth.toISOString()} />}
+      <Palco
+        olho={new Date().toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo", weekday: "long", day: "numeric", month: "long" })}
+        titulo={`${saudacao}${primeiroNome ? `, ${primeiroNome}` : ""}!`}
+        texto={ehDono ? <>Este mês: <b>{money.format(faturamentoMes)}</b> registrados e {conversas ?? 0} conversas. Separei por onde começar.</> : <>Separei por onde começar hoje.</>}
+      >
+        <AbrirIvva className="btn btn-sm keep-light bg-white text-[#2b2466] hover:bg-white/90" />
+        <Link href="/dashboard/hoje" className="btn-vidro">Abrir ivva Hoje</Link>
+        {ehDono && <Link href="/relatorios/evolucao" className="btn-vidro">Ver minha evolução</Link>}
+      </Palco>
 
       <AcoesDoDia tipo={tipo} esperando={temSac ? aguardandoHumano ?? 0 : 0} />
 
@@ -309,6 +285,22 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           <Link href="/financeiro" className="mt-2 inline-block text-[12px] font-bold text-purple">Abrir financeiro →</Link>
         </div>
         )}
+      </div>
+
+      <div className="mt-3.5">
+        {ehDono && (
+        <IvvaEmNumeros
+          conversas={conversas ?? 0}
+          intervencoes={intervencoesHumanas ?? 0}
+          agendamentosFuturos={agendamentos ?? 0}
+          faturamento={faturamentoMes}
+          plano={plano}
+          rotuloAgendamentos={termos.agendamentosFuturos}
+        />
+      )}
+
+        {ehDono && <ResultadoEmReais inicioMes={startOfMonth.toISOString()} />}
+
       </div>
 
       {tipo !== "produtos" && (

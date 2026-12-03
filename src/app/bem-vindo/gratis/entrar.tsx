@@ -66,7 +66,7 @@ export default function Entrar() {
           <br />
           com <strong>{pronto.email}</strong> e a senha que você criou.
         </p>
-        <a href={pronto.novo ? "/dashboard?boas-vindas=1" : "/dashboard"} className={BOTAO}>
+        <a href={pronto.novo ? "/dashboard/boas-vindas" : "/dashboard"} className={BOTAO}>
           Entrar agora
         </a>
       </div>

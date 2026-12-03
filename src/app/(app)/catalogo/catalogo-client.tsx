@@ -225,7 +225,7 @@ export function LinhaItem({ item, tenantId, ehDono, podeEstoque = true, estoqueL
   const baixo = item.controla_estoque && item.estoque_atual <= item.estoque_minimo;
 
   return (
-    <li style={{ "--d": `${Math.min(indice, 12) * 30}ms` } as React.CSSProperties} className={`anim-rise border-b border-border last:border-0 ${item.ativo ? "" : "opacity-55"}`}>
+    <li id={`item-${item.id}`} style={{ "--d": `${Math.min(indice, 12) * 30}ms` } as React.CSSProperties} className={`scroll-mt-24 anim-rise border-b border-border last:border-0 ${item.ativo ? "" : "opacity-55"}`}>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
         {item.tipo !== "insumo" && <MiniaturaProduto tenantId={tenantId} itemId={item.id} nome={item.nome} fotos={item.fotos ?? []} podeEnviar={ehDono && item.ativo} aoAbrir={() => setPainel(painel === "editar" ? null : "editar")} />}
         <div className="min-w-[180px] flex-1">

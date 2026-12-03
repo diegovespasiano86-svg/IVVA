@@ -126,8 +126,13 @@ export default function AjudaFlutuante({ ehDono }: { ehDono: boolean }) {
       setChegou(true);
       window.setTimeout(() => setChegou(false), 1400);
     };
+    const abrir = () => setAberto(true);
     window.addEventListener("ivva:chegou", aoChegar);
-    return () => window.removeEventListener("ivva:chegou", aoChegar);
+    window.addEventListener("ivva:abrir", abrir);
+    return () => {
+      window.removeEventListener("ivva:chegou", aoChegar);
+      window.removeEventListener("ivva:abrir", abrir);
+    };
   }, []);
 
   useEffect(() => {

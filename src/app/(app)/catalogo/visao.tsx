@@ -13,7 +13,8 @@ import { urlDaMidia } from "@/lib/midias";
 import { LinhaItem, CopiarLista, type ItemCatalogo, type InsumoOpcao } from "./catalogo-client";
 import { pode } from "@/lib/permissoes";
 import BaixarCsv from "@/components/baixar-csv";
-import { CartoesEstoque, Duracao, SaudeCatalogo } from "./saude";
+import { CartoesEstoque, Duracao, SaudeCatalogo, Vitrine } from "./saude";
+import Palco from "@/components/palco";
 
 const IDS_FILTRO = ["todos", "servico", "venda", "insumo"] as const;
 
@@ -29,8 +30,9 @@ const ROTULO_MOVIMENTO: Record<string, string> = {
 /** Mesma base de dados em duas telas: "catalogo" (produtos e serviços) e "estoque" (gestão de estoque). */
 export type ModoCatalogo = "catalogo" | "estoque";
 
-export default async function CatalogoVisao(props: { searchParams: Promise<{ tipo?: string; aba?: string }>; modo: ModoCatalogo }) {
-  const { tipo, aba } = await props.searchParams;
+export default async function CatalogoVisao(props: { searchParams: Promise<{ tipo?: string; aba?: string; ver?: string }>; modo: ModoCatalogo }) {
+  const { tipo, aba, ver } = await props.searchParams;
+  const emLista = ver === "lista";
   const noEstoque = props.modo === "estoque";
   const raiz = noEstoque ? "/estoque" : "/catalogo";
   const supabase = await createClient();
@@ -85,7 +87,24 @@ export default async function CatalogoVisao(props: { searchParams: Promise<{ tip
 
   return (
     <div>
-      <PageHeader
+      {!noEstoque && (
+        <Palco
+          variante="cat"
+          olho="Catálogo Prod e Serv"
+          titulo="Sua"
+          realce="vitrine"
+          fim="no WhatsApp"
+          texto={<>Foto, preço e descrição em um lugar só. O robô mostra e vende o que está aqui.{emAlerta > 0 && <> · <b>{emAlerta} em alerta de estoque</b></>}</>}
+          numeros={[{ valor: itens.filter((i) => i.ativo && i.tipo !== "insumo").length, rotulo: "itens à venda" }, { valor: itens.filter((i) => i.ativo && i.tipo === "servico").length, rotulo: "serviços" }]}
+          anel={{ pct: (itens.filter((i) => i.tipo !== "insumo" && (i.fotos?.length ?? 0) > 0).length / Math.max(1, itens.filter((i) => i.tipo !== "insumo").length)) * 100, rotulo: "com foto" }}
+        >
+          {ehDono && <a href="#cadastrar" className="btn-claro">＋ Cadastrar item</a>}
+          {ehDono && <Link href="/catalogo/importar" className="btn-vidro">Importar de planilha</Link>}
+          <Link href="/midias" className="btn-vidro">Fotos e vídeos</Link>
+          <Link href="/estoque" className="btn-vidro">Gestão de estoque</Link>
+        </Palco>
+      )}
+      {noEstoque && <PageHeader
         icon={noEstoque ? Boxes : Package}
         title={noEstoque ? "Gestão de estoque" : "Catálogo Prod e Serv"}
         subtitle={
@@ -101,7 +120,7 @@ export default async function CatalogoVisao(props: { searchParams: Promise<{ tip
             </>
           )
         }
-      />
+      />}
       <Guia
         id={noEstoque ? "estoque" : "catalogo"}
         titulo={noEstoque ? "Como o estoque funciona" : "O catálogo é o que o robô vende"}
@@ -188,12 +207,18 @@ export default async function CatalogoVisao(props: { searchParams: Promise<{ tip
               </Link>
             </div>
           )}
+          {ehDono && !noEstoque && <div id="cadastrar" className="scroll-mt-20" />}
           {ehDono && !noEstoque && <ProdutoForm tenantId={tenantId} estoqueLiberado={estoqueLiberado} termos={termos} />}
 
           {!noEstoque && (
-          <div className="mb-3 flex flex-wrap gap-2">
+          <div className="mb-3 flex flex-wrap items-center gap-2">
+            <span className="mr-1 flex rounded-full border border-border p-0.5" role="group" aria-label="Como ver">
+              {[["vitrine", "Vitrine"], ["lista", "Lista"]].map(([k, t]) => (
+                <Link key={k} href={`${raiz}?${new URLSearchParams({ ...(filtro !== "todos" ? { tipo: filtro } : {}), ...(k === "lista" ? { ver: "lista" } : {}) })}`} aria-pressed={(k === "lista") === emLista} className={`rounded-full px-3 py-1 text-[12.5px] font-bold ${(k === "lista") === emLista ? "bg-ink-deep text-white" : "text-ink-soft"}`}>{t}</Link>
+              ))}
+            </span>
             {FILTROS.map((f) => (
-              <Link key={f.id} href={f.id === "todos" ? raiz : `${raiz}?tipo=${f.id}`} className="tab" aria-selected={filtro === f.id}>
+              <Link key={f.id} href={`${raiz}?${new URLSearchParams({ ...(f.id !== "todos" ? { tipo: f.id } : {}), ...(emLista ? { ver: "lista" } : {}) })}`} className="tab" aria-selected={filtro === f.id}>
                 {f.label} <span className="ml-1 text-ink-faint">{contagem(f.id)}</span>
               </Link>
             ))}
@@ -208,6 +233,8 @@ export default async function CatalogoVisao(props: { searchParams: Promise<{ tip
                 text={noEstoque ? "Ative o controle de estoque nos produtos de venda e nos insumos, direto no Catálogo Prod e Serv." : ehDono ? "Cadastre serviços, produtos de venda e insumos acima. Eles aparecem no Checkout; o controle de estoque é opcional em cada item." : "O administrador ainda não cadastrou itens."}
               />
             </div>
+          ) : !noEstoque && !emLista ? (
+            <Vitrine itens={visiveis} termos={termos} podeEditar={ehDono} filtro={filtro} />
           ) : (
             <ul className="card overflow-hidden">
               {visiveis.map((i, idx) => (

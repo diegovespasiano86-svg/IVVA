@@ -3,6 +3,8 @@ import Barras from "@/components/barras";
 import Janela, { Conversa } from "@/components/janela";
 import KpiCard from "@/components/kpi-card";
 import { CopiarLista, type ItemCatalogo } from "./catalogo-client";
+import { rotuloTipo } from "@/lib/catalogo";
+import type { Termos } from "@/lib/termos";
 
 const brl = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 type Item = ItemCatalogo & { fotos?: { url: string }[] };
@@ -84,5 +86,60 @@ export function Duracao({ itens, saida30 }: { itens: Item[]; saida30: Map<string
       <p className="mb-3 text-[12px] text-ink-soft">Dias estimados no ritmo de saída dos últimos 30 dias. Quanto menor, mais urgente.</p>
       <Barras itens={dados} formato="numero" vazio="Sem saídas suficientes para estimar ainda." />
     </section>
+  );
+}
+
+/** Vitrine aprovada no MVP: cartões grandes com foto, preço e atalhos. */
+export function Vitrine({ itens, termos, podeEditar, filtro }: { itens: Item[]; termos: Termos; podeEditar: boolean; filtro: string }) {
+  const editar = (id: string) => `/catalogo?${new URLSearchParams({ ...(filtro !== "todos" ? { tipo: filtro } : {}), ver: "lista" })}#item-${id}`;
+  return (
+    <div className="vitrine">
+      {itens.map((p, i) => {
+        const foto = p.fotos?.[0]?.url;
+        return (
+          <article key={p.id} className={`vit ${p.ativo ? "" : "arq"}`}>
+            {foto ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img className="arte" src={foto} alt={p.nome} loading="lazy" />
+            ) : p.tipo === "insumo" ? (
+              <span className={`arte h${i % 4}`}><i>{p.nome.slice(0, 1).toUpperCase()}</i></span>
+            ) : (
+              <Link href={editar(p.id)} className="arte vazia"><i>＋</i><span>Sem foto<br /><b>Colocar foto</b></span></Link>
+            )}
+            {p.promocao ? <span className="selo">🏷️ promoção</span> : (p.fotos?.length ?? 0) > 1 ? <span className="selo">📷 {p.fotos!.length} fotos</span> : null}
+            <div className="vit-corpo">
+              <span className="text-[11.5px] text-ink-faint">{rotuloTipo(p.tipo, termos)}{p.categoria ? ` · ${p.categoria}` : ""}</span>
+              <h3>{p.nome}</h3>
+              {p.descricao && <p className="desc text-[12px] text-ink-soft">{p.descricao}</p>}
+              <div className="vit-preco mt-1">
+                <b>{p.tipo === "insumo" ? brl(p.custo) : p.preco > 0 ? brl(p.preco) : "Sem preço"}</b>
+                {p.tipo === "servico" ? (
+                  p.duracao_minutos ? <span className="rounded-full bg-surface-soft px-2 py-0.5 text-[11.5px] font-bold">{p.duracao_minutos} min</span> : null
+                ) : p.controla_estoque ? (
+                  <span className={`rounded-full px-2 py-0.5 text-[11.5px] font-bold ${p.estoque_atual <= p.estoque_minimo ? "bg-coral/10 text-coral" : "bg-surface-soft"}`}>{p.estoque_atual} un.</span>
+                ) : null}
+              </div>
+              {p.tipo !== "insumo" && p.custo > 0 && p.preco > 0 && <p className="text-[11.5px] text-ink-faint">Margem: {Math.round(((p.preco - p.custo) / p.preco) * 100)}%</p>}
+              {p.promocao && <p className="mt-1"><span className="rounded-full bg-amber/10 px-2 py-0.5 text-[11.5px] font-bold text-amber">{p.promocao}</span></p>}
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {podeEditar && <Link href={editar(p.id)} className="btn btn-primary btn-sm">Editar</Link>}
+                {p.tipo !== "insumo" && (
+                  <Janela botao="Ver no WhatsApp" titulo="Como o cliente vê">
+                    {foto && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={foto} alt={p.nome} className="mb-2 max-h-[220px] w-full rounded-xl object-cover" />
+                    )}
+                    <Conversa falas={[{ quem: "Cliente", texto: `Quanto é ${p.nome}?` }, { quem: "Robô", texto: `${p.nome}: ${p.preco > 0 ? brl(p.preco) : "vou confirmar o valor"}. ${p.descricao ?? ""} ${p.promocao ?? ""}`.trim(), nossa: true }]} />
+                  </Janela>
+                )}
+              </div>
+            </div>
+          </article>
+        );
+      })}
+      {podeEditar && (
+        <a href="#cadastrar" className="vit novo"><i>＋</i>Cadastrar item</a>
+      )}
+    </div>
   );
 }

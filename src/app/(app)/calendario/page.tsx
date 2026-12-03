@@ -1,7 +1,7 @@
 import Guia from "@/components/guia";
-import PageHeader from "@/components/page-header";
+import Link from "next/link";
+import Palco from "@/components/palco";
 import { carregarTermos } from "@/lib/termos-servidor";
-import { CalendarDays } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { criarAgendamento } from "./actions";
 import CalendarView, { type EventoAgenda } from "./calendar-view";
@@ -13,8 +13,8 @@ import { temRecurso } from "@/lib/planos";
 import { carregarTipoNegocio } from "@/lib/tipo-negocio";
 import { ResumoAgenda, SaidasDeProdutos } from "./resumo-agenda";
 
-export default async function CalendarioPage({ searchParams }: { searchParams: Promise<{ pessoa?: string; google?: string }> }) {
-  const { pessoa, google } = await searchParams;
+export default async function CalendarioPage({ searchParams }: { searchParams: Promise<{ pessoa?: string; google?: string; novo?: string }> }) {
+  const { pessoa, google, novo } = await searchParams;
   const supabase = await createClient();
 
   // Janela ampla (2 meses pra trás, 6 pra frente) — dá pra navegar bastante
@@ -132,9 +132,31 @@ export default async function CalendarioPage({ searchParams }: { searchParams: P
     };
   });
 
+  const proximo = eventos.filter((e) => e.start.getTime() >= now.getTime() && e.status !== "concluido").sort((a, b) => a.start.getTime() - b.start.getTime())[0];
+
   return (
     <div>
-      <PageHeader icon={CalendarDays} title="Calendário" subtitle={`Agenda de todos os ${termos.profissionais.toLowerCase()} — inclui o que o robô marca sozinho pelo WhatsApp.`} />
+      <Palco
+        variante="ag"
+        olho={`Calendário · ${new Date().toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo", weekday: "long", day: "numeric", month: "long" })}`}
+        titulo={tipo === "produtos" ? "Entregas e" : tipo === "ambos" ? "Serviços e" : "Sua"}
+        realce={tipo === "produtos" ? "retiradas" : tipo === "ambos" ? "entregas" : "agenda"}
+        fim={tipo === "servicos" ? "de hoje" : undefined}
+        texto={tipo === "produtos" ? "O que sai para o cliente e o que ele vem buscar." : tipo === "ambos" ? "Cores e ícones separam o serviço marcado da entrega e da retirada de produto." : "O robô marca e você atende. Tudo o que entra pelo WhatsApp aparece aqui."}
+        lado={proximo ? (
+          <a href="#agenda" className="proximo">
+            <small>Próximo</small>
+            <b>{proximo.start.toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" })}</b>
+            <strong className="text-[14px]">{proximo.contato}</strong>
+            <span>{proximo.servico ?? "Horário marcado"}{proximo.start.toDateString() !== new Date().toDateString() ? ` · ${proximo.start.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit" })}` : ""}</span>
+            <span>com {proximo.profissional}</span>
+          </a>
+        ) : null}
+      >
+        {tipo !== "produtos" && <a href="?novo=1#novo" className="btn-claro">＋ Marcar {termos.servico.toLowerCase()}</a>}
+        {tipo !== "servicos" && <Link href="/pedidos" className={tipo === "produtos" ? "btn-claro" : "btn-vidro"}>＋ Nova entrega ou retirada</Link>}
+        <Link href="/campanhas/site" className="btn-vidro">Link para o cliente</Link>
+      </Palco>
       <Guia
         id="calendario"
         titulo={"O que aparece neste calendário"}
@@ -168,7 +190,7 @@ export default async function CalendarioPage({ searchParams }: { searchParams: P
         />
       )}
 
-      <details className="card group mb-4">
+      <details id="novo" open={novo === "1"} className="card group mb-4 scroll-mt-20">
         <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3.5 [&::-webkit-details-marker]:hidden">
           <span className="text-[13.5px] font-extrabold">Novo agendamento manual</span>
           <span className="btn btn-primary btn-sm pointer-events-none group-open:hidden">Novo agendamento</span>

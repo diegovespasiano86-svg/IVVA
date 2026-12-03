@@ -1,52 +1,108 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Check, Volume2 } from "lucide-react";
+import Image from "next/image";
 import Portal from "@/components/portal";
-import { Conversa } from "@/components/janela";
 import { TIPOS_NEGOCIO, type TipoNegocio } from "@/lib/tipo-negocio-lista";
 import { salvarTipoNegocio } from "./actions";
 
-const ICONE: Record<TipoNegocio, string> = { produtos: "🛍️", servicos: "📅", ambos: "✨" };
+const ARTE: Record<TipoNegocio, string[]> = { produtos: ["🛍️", "📦", "🛵"], servicos: ["📅", "✨", "💬"], ambos: ["🛍️", "🎉", "📅"] };
+const CTA: Record<TipoNegocio, [string, string]> = { produtos: ["Montar meu sistema", "de vendas"], servicos: ["Montar meu sistema", "de serviços"], ambos: ["Montar com", "produtos e serviços"] };
 
-export function EscolhaTipo({ atual, escolhido }: { atual: TipoNegocio; escolhido: boolean }) {
-  const [pedido, setPedido] = useState<TipoNegocio | null>(null);
+function conversa(tipo: TipoNegocio, assistente: string): [("c" | "r" | "f"), string][] {
+  if (tipo === "servicos")
+    return [["c", "Oi, quanto custa e quanto tempo leva?"], ["r", `Oi! Aqui é ${assistente} 😊 Te passo o valor e a duração certinhos do catálogo.`], ["f", "✨"], ["c", "Tem horário quinta?"], ["r", "Tenho 10:00 ou 15:30. Qual prefere?"]];
+  if (tipo === "ambos")
+    return [["c", "Vocês entregam e também fazem atendimento?"], ["r", `Fazemos os dois! Aqui é ${assistente} 🎉`], ["f", "🛍️"], ["c", "Quero levar 2 e marcar para sábado"], ["r", "Anotei o pedido e reservei sábado às 10:00. Confirmo?"]];
+  return [["c", "Oi! O que vocês têm hoje?"], ["r", `Oi! Aqui é ${assistente} 😊 Olha o que separei para você:`], ["f", "🛍️"], ["c", "Quero 2. Entrega no meu bairro?"], ["r", "Entregamos! Te passo o total com a taxa. Confirmo o pedido?"]];
+}
+
+/** Capa das Boas-vindas aprovada no MVP: a Ivva pergunta o que o negócio faz, mostra o que muda e uma conversa de exemplo. */
+export function CapaEscolha({ atual, escolhido, negocio, assistente }: { atual: TipoNegocio; escolhido: boolean; negocio: string; assistente: string }) {
+  const [sel, setSel] = useState<TipoNegocio>(atual);
+  const [confirmar, setConfirmar] = useState(false);
   const [aviso, setAviso] = useState("");
   const [salvando, iniciar] = useTransition();
-  const novo = TIPOS_NEGOCIO.find((t) => t.id === pedido);
+  const t = TIPOS_NEGOCIO.find((x) => x.id === sel)!;
+  const mesmo = escolhido && sel === atual;
+
+  const ouvir = () => {
+    const fala = new SpeechSynthesisUtterance(`Oi! Eu sou a Ivva. Vou deixar a ${negocio} atendendo e vendendo junto com você. Primeiro, me conta: o que o seu negócio faz?`);
+    fala.lang = "pt-BR";
+    speechSynthesis.cancel();
+    speechSynthesis.speak(fala);
+  };
 
   return (
-    <section className="mb-4">
-      <h2 className="text-[16px] font-extrabold">O que o seu negócio vende?</h2>
-      <p className="mb-2 text-[12.5px] text-ink-soft">{escolhido ? "Você pode mudar quando quiser." : "Ainda não confirmado: marcamos o que parece pelo seu cadastro. Toque para confirmar."}</p>
-      <div className="grid gap-3 sm:grid-cols-3">
-        {TIPOS_NEGOCIO.map((t) => {
-          const marcado = t.id === atual;
-          return (
-            <button key={t.id} type="button" aria-pressed={marcado} onClick={() => { setAviso(""); setPedido(t.id); }} className={`card card-lift px-4 py-3.5 text-left ${marcado ? "border-purple shadow-[0_0_0_1px_var(--purple)]" : ""}`}>
-              <span className="flex items-center justify-between">
-                <span aria-hidden className="text-[24px]">{ICONE[t.id]}</span>
-                {marcado && <span className="flex items-center gap-1 rounded-full bg-purple/15 px-2 py-0.5 text-[11px] font-bold text-purple"><Check size={11} /> {escolhido ? "Atual" : "Sugerido"}</span>}
-              </span>
-              <span className="mt-1 block text-[14px] font-extrabold">{t.nome}</span>
-              <span className="block text-[12.5px] text-ink-soft">{t.texto}</span>
-            </button>
-          );
-        })}
+    <section className="capa-esc">
+      <div className="capa-topo">
+        <Image src="/ivva/ivva.webp" alt="Ivva" width={84} height={84} priority />
+        <div>
+          <p className="olho">Oi! Eu sou a Ivva · primeira escolha</p>
+          <h1>
+            O que o seu <span className="serif">negócio</span> faz?
+          </h1>
+          <p className="mt-1 text-[14px] text-white/85">Escolha uma vez. Eu ajusto catálogo, agenda, robô, funil e números para o seu jeito.</p>
+        </div>
+        <button type="button" className="btn-vidro" onClick={ouvir}>🔊 Ouvir a Ivva</button>
       </div>
-      {novo && (
+
+      <div className="seletor">
+        <div className="sel-lado">
+          <div className="sel-cartoes" role="radiogroup" aria-label="O que o seu negócio faz">
+            {TIPOS_NEGOCIO.map((x) => (
+              <button key={x.id} type="button" role="radio" aria-checked={sel === x.id} className="sel-card" onClick={() => setSel(x.id)}>
+                <span className="sel-arte" aria-hidden>
+                  {ARTE[x.id].map((e, i) => <i key={e} style={{ "--i": i } as React.CSSProperties}>{e}</i>)}
+                </span>
+                <span className="sel-marca" aria-hidden>{sel === x.id ? "✓" : ""}</span>
+                <b>{x.nome}</b>
+                <small>{x.texto}</small>
+              </button>
+            ))}
+          </div>
+          <div className="sel-muda">
+            <p className="olho">O que muda no seu sistema</p>
+            <ul>{t.muda.map((m) => <li key={m}>{m}</li>)}</ul>
+            <button
+              type="button"
+              className="bt-grande"
+              onClick={() => {
+                if (mesmo) document.getElementById("caminho")?.scrollIntoView({ behavior: "smooth" });
+                else { setAviso(""); setConfirmar(true); }
+              }}
+            >
+              {mesmo ? <>Continuar <em>meu caminho</em></> : <>{CTA[sel][0]} <em>{CTA[sel][1]}</em></>} →
+            </button>
+            <p className="sel-nota">{escolhido ? `Hoje: ${TIPOS_NEGOCIO.find((x) => x.id === atual)?.nome}. Dá para trocar quando quiser.` : "Marcamos o que parece pelo seu cadastro. Confirme para personalizar."}</p>
+          </div>
+        </div>
+        <div className="fone" aria-label="Conversa de exemplo">
+          <div className="fone-topo">
+            <i aria-hidden>{ARTE[sel][0]}</i>
+            <span><b>{negocio}</b><small>robô respondendo agora</small></span>
+          </div>
+          <div className="fone-tela" key={sel}>
+            {conversa(sel, assistente).map(([de, texto], i) => (
+              <div key={i} className={`fb ${de === "f" ? "r foto" : de}`} style={{ "--i": i } as React.CSSProperties}>{texto}</div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {confirmar && (
         <Portal>
           <div className="fixed inset-0 z-[70] flex items-center justify-center px-4" role="dialog" aria-modal="true" aria-label="Confirme a escolha">
-            <button type="button" aria-label="Voltar" className="absolute inset-0 bg-ink-deep/60" onClick={() => setPedido(null)} />
+            <button type="button" aria-label="Voltar" className="absolute inset-0 bg-ink-deep/60" onClick={() => setConfirmar(false)} />
             <div className="relative w-full max-w-[440px] rounded-2xl bg-surface p-6 text-ink">
               <p className="text-[11.5px] font-bold uppercase tracking-wide text-purple">Confirme a escolha</p>
-              <h3 className="mt-1 text-[19px] font-extrabold">{novo.nome}?</h3>
+              <h3 className="mt-1 text-[19px] font-extrabold">{t.nome}?</h3>
               <p className="mt-2 text-[13.5px] text-ink-soft">Essa escolha muda a personalização do sistema inteiro:</p>
-              <ul className="mt-2 flex list-disc flex-col gap-1 pl-5 text-[13px]">{novo.muda.map((m) => <li key={m}>{m}</li>)}</ul>
+              <ul className="mt-2 flex list-disc flex-col gap-1 pl-5 text-[13px]">{t.muda.map((m) => <li key={m}>{m}</li>)}</ul>
               <p className="mt-2 text-[12.5px] text-ink-faint">Nada que você já cadastrou é apagado.</p>
               {aviso && <p role="alert" className="mt-2 text-[12.5px] font-semibold text-coral">{aviso}</p>}
               <div className="mt-5 flex flex-wrap justify-end gap-2">
-                <button type="button" className="btn btn-secondary btn-md" onClick={() => setPedido(null)}>Voltar</button>
+                <button type="button" className="btn btn-secondary btn-md" onClick={() => setConfirmar(false)}>Voltar</button>
                 <button
                   type="button"
                   autoFocus
@@ -54,9 +110,10 @@ export function EscolhaTipo({ atual, escolhido }: { atual: TipoNegocio; escolhid
                   className={`btn btn-primary btn-md ${salvando ? "btn-loading" : ""}`}
                   onClick={() =>
                     iniciar(async () => {
-                      const r = await salvarTipoNegocio(novo.id);
+                      const r = await salvarTipoNegocio(sel);
                       if (r.erro) return setAviso(r.erro);
-                      setPedido(null);
+                      setConfirmar(false);
+                      document.getElementById("caminho")?.scrollIntoView({ behavior: "smooth" });
                     })
                   }
                 >
@@ -67,39 +124,6 @@ export function EscolhaTipo({ atual, escolhido }: { atual: TipoNegocio; escolhid
           </div>
         </Portal>
       )}
-    </section>
-  );
-}
-
-export function PreviaCelular({ negocio, assistente, tipo }: { negocio: string; assistente: string; tipo: TipoNegocio }) {
-  const pergunta = tipo === "servicos" ? "Oi! Quero saber sobre um horário." : tipo === "produtos" ? "Oi! O que vocês têm hoje?" : "Oi! Vocês fazem entrega e atendimento?";
-  const resposta = `Oi! Aqui é ${assistente}, da ${negocio}. ${tipo === "servicos" ? "Posso te explicar os serviços e ver um horário." : tipo === "produtos" ? "Posso te mostrar os produtos e anotar o seu pedido." : "Posso mostrar os produtos, anotar pedidos e ver horários."}`;
-  return (
-    <section className="card mb-4 grid items-center gap-4 px-5 py-4 md:grid-cols-[1fr_320px]">
-      <div>
-        <p className="text-[15px] font-extrabold">Como o seu cliente vai ser recebido</p>
-        <p className="mt-1 text-[13px] text-ink-soft">Uma amostra do jeito de atender. Para conversar de verdade com o robô, use o simulador.</p>
-        <div className="mt-3 flex flex-wrap gap-2">
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm"
-            onClick={() => {
-              const fala = new SpeechSynthesisUtterance(resposta);
-              fala.lang = "pt-BR";
-              speechSynthesis.cancel();
-              speechSynthesis.speak(fala);
-            }}
-          >
-            <Volume2 size={13} /> Ouvir a saudação
-          </button>
-          <a href="/robo/simulador" className="btn btn-primary btn-sm">Testar o robô</a>
-          <a href="/robo" className="btn btn-ghost btn-sm">Mudar o jeito de atender</a>
-        </div>
-      </div>
-      <div className="rounded-[26px] border-[6px] border-ink-deep bg-surface-soft p-1.5">
-        <p className="py-1 text-center text-[11.5px] font-bold">{negocio}</p>
-        <Conversa falas={[{ quem: "Cliente", texto: pergunta }, { quem: assistente, texto: resposta, nossa: true }]} />
-      </div>
     </section>
   );
 }
