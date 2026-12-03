@@ -31,5 +31,5 @@ export default function Destaque({ olho, titulo, realce, texto, children, motivo
   );
 }
 
-export const BOTAO_CLARO = "btn btn-sm bg-white text-[#2b2466] hover:bg-white/90";
+export const BOTAO_CLARO = "btn btn-sm keep-light bg-white text-[#2b2466] hover:bg-white/90";
 export const BOTAO_VIDRO = "btn btn-sm border border-white/30 bg-white/10 text-white hover:bg-white/20";

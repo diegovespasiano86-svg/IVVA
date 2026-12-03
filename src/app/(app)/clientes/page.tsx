@@ -5,6 +5,7 @@ import PageHeader from "@/components/page-header";
 import { carregarTermos } from "@/lib/termos-servidor";
 import EmptyState from "@/components/empty-state";
 import { ESTILO_ETIQUETA, SEGMENTOS_RFV, formatarTelefone, rotuloSegmento, type CorEtiqueta } from "@/lib/clientes";
+import OrganizacaoCard from "./organizacao-card";
 import AdicionarALista from "./adicionar-a-lista";
 import EstrelaFavorito from "@/components/estrela-favorito";
 import { estadoRobo, rotuloEstadoRobo } from "@/lib/robo-atendimento";
@@ -285,6 +286,8 @@ export default async function ClientesPage({ searchParams }: { searchParams: Pro
           </div>
         )}
       </div>
+
+      {perfil?.role === "dono" && <OrganizacaoCard base={base} etiquetas={etiquetas ?? []} />}
     </div>
   );
 }

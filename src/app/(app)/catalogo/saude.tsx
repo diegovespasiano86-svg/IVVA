@@ -51,7 +51,7 @@ export function SaudeCatalogo({ itens }: { itens: Item[] }) {
         <p className="mt-1 text-[13px]">Recado: leve 5 pacotes e a entrega é por nossa conta.</p>
         <p className="mt-2 text-[12px] text-ink-faint">Exemplo ilustrativo: nome claro, foto, descrição que responde as dúvidas, preço e um recado.</p>
       </Janela>
-      {venda.length > 0 && <CopiarLista texto={lista} />}
+      {venda.length > 0 && <CopiarLista texto={lista} rotulo="📋 Copiar lista de preços" />}
       <Link href="/estoque" className="btn btn-ghost btn-sm">Insumos e estoque →</Link>
     </section>
   );

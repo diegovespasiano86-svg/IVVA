@@ -291,7 +291,7 @@ export function LinhaItem({ item, tenantId, ehDono, podeEstoque = true, estoqueL
   );
 }
 
-export function CopiarLista({ texto }: { texto: string }) {
+export function CopiarLista({ texto, rotulo = "Copiar lista de compras" }: { texto: string; rotulo?: string }) {
   const [copiado, setCopiado] = useState(false);
   return (
     <button
@@ -307,7 +307,7 @@ export function CopiarLista({ texto }: { texto: string }) {
       }}
       className="btn btn-secondary btn-md"
     >
-      {copiado ? "Copiado!" : "Copiar lista de compras"}
+      {copiado ? "Copiado!" : rotulo}
     </button>
   );
 }
