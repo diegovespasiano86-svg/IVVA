@@ -1,3 +1,4 @@
+import Guia from "@/components/guia";
 import Link from "next/link";
 import { Boxes, Package, Upload } from "lucide-react";
 import PageHeader from "@/components/page-header";
@@ -98,6 +99,13 @@ export default async function CatalogoVisao(props: { searchParams: Promise<{ tip
             </>
           )
         }
+      />
+      <Guia
+        id={noEstoque ? "estoque" : "catalogo"}
+        titulo={noEstoque ? "Como o estoque funciona" : "O catálogo é o que o robô vende"}
+        texto={noEstoque ? "Ligue o controle nos itens que quiser acompanhar e defina um mínimo para ser avisado." : "O robô só informa o preço que estiver aqui. Capriche no nome, na descrição e na foto."}
+        passos={noEstoque ? [{ titulo: "Entrou", texto: "Registre a compra como entrada." }, { titulo: "Saiu", texto: "A venda registrada no Checkout dá baixa no item controlado." }, { titulo: "Está acabando", texto: "Item abaixo do mínimo aparece em alerta." }] : [{ titulo: "Nome claro", texto: "Como o cliente pede. Ex.: pacote com 10 unidades." }, { titulo: "Preço atualizado", texto: "Mudou o preço, mude aqui: o robô passa a usar o novo." }, { titulo: "Foto", texto: "Ajuda o cliente a decidir na conversa." }]}
+        atalhos={noEstoque ? [{ href: "/catalogo", label: "Abrir o catálogo" }] : [{ href: "/robo/simulador", label: "Testar o robô" }]}
       />
 
       {noEstoque ? (

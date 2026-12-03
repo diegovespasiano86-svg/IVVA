@@ -1,3 +1,4 @@
+import Guia from "@/components/guia";
 import EmptyState from "@/components/empty-state";
 import PageHeader from "@/components/page-header";
 import { Wallet } from "lucide-react";
@@ -114,6 +115,13 @@ export default async function CheckoutPage(props: {
             )}
           </div>
         }
+      />
+      <Guia
+        id="checkout"
+        titulo="Registre toda venda: é daqui que saem os seus números"
+        texto="Faturamento, comissão, estoque e relatórios dependem do que é registrado aqui. Venda fora do sistema deixa o resultado errado."
+        passos={[{ titulo: "Escolha o atendimento", texto: "Ou registre uma venda direta." }, { titulo: "Receba", texto: "Dinheiro, Pix, cartão ou link de cobrança." }, { titulo: "Pronto", texto: "Estoque controlado e relatórios atualizam na hora." }]}
+        atalhos={ehDono ? [{ href: "/relatorios/importar", label: "Importar vendas antigas por planilha" }, { href: "/integracoes", label: "Conectar cobrança" }] : []}
       />
 
       {aguardandoCheckout.length > 0 && (

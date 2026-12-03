@@ -1,3 +1,4 @@
+import Guia from "@/components/guia";
 import EmptyState from "@/components/empty-state";
 import PageHeader from "@/components/page-header";
 import { ListChecks } from "lucide-react";
@@ -100,6 +101,14 @@ export default async function TarefasPage() {
             + Nova tarefa
           </button>
         </form></>} />
+
+      <Guia
+        id="oportunidades"
+        titulo={"Vender mais para quem já confia em você"}
+        texto={"Chamar quem já comprou costuma ser mais barato do que buscar gente nova. Escolha o cliente, o motivo e escreva a mensagem."}
+        passos={[{ titulo: "Upsell", texto: "Oferecer uma versão maior ou melhor do que a pessoa já compra." }, { titulo: "Cross-sell", texto: "Oferecer um item que combina com o que a pessoa já compra." }, { titulo: "Retorno", texto: "Chamar quem já deveria ter comprado ou voltado." }]}
+        atalhos={[{ href: "/crm", label: "Abrir o CRM" }, { href: "/conversas", label: "Ver conversas" }]}
+      />
 
       <div className="mb-5 grid grid-cols-1 gap-3.5 sm:grid-cols-3">
         <div className="card px-5 py-4">

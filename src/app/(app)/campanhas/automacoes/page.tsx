@@ -1,3 +1,4 @@
+import Guia from "@/components/guia";
 import Link from "next/link";
 import { ArrowLeft, Bell, Cake, Clock, HeartHandshake, MessageCircleHeart, Mic, RefreshCw, Star, Users, Zap, type LucideIcon } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
@@ -75,6 +76,13 @@ export default async function AutomacoesPage() {
             Configurar no robô
           </Link>
         }
+      />
+      <Guia
+        id="automacoes"
+        titulo={"Automação ou campanha?"}
+        texto={"Campanha é um envio que você decide agora. Automação repete sozinha quando algo acontece."}
+        passos={[{ titulo: "Algo acontece", texto: "Ex.: o atendimento terminou ou o cliente sumiu." }, { titulo: "A ivva espera", texto: "O tempo que você configurar." }, { titulo: "A ivva age", texto: "Manda a mensagem ou cria a tarefa." }]}
+        atalhos={[{ href: "/campanhas", label: "Ver disparos" }]}
       />
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {lista.map((a) => {

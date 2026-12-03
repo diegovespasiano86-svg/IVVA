@@ -1,3 +1,4 @@
+import Guia from "@/components/guia";
 import Link from "next/link";
 import PageHeader from "@/components/page-header";
 import { Bot, CalendarCheck, Clock, Hand, MessageCircleReply, UserRound, Activity } from "lucide-react";
@@ -111,6 +112,14 @@ export default async function MonitorPage() {
       <PageHeader icon={Activity} title="Monitor do robô" subtitle="O que a IA está fazendo agora. Atualiza sozinho a cada 20 segundos." actions={<><span className="badge badge-success">
           <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-teal" /> Ao vivo
         </span></>} />
+
+      <Guia
+        id="monitor"
+        titulo={"Como usar o Monitor"}
+        texto={"Mostra o que o robô está fazendo e onde a equipe precisa entrar."}
+        passos={[{ titulo: "Precisam de você", texto: "Comece por aqui: são clientes esperando a equipe." }, { titulo: "Com o robô", texto: "Conversas em andamento. Dá para abrir e acompanhar." }, { titulo: "Atividade recente", texto: "As últimas respostas do robô e da equipe." }]}
+        atalhos={[{ href: "/conversas", label: "Abrir a caixa de atendimento" }, { href: "/conversas/desempenho", label: "Ver desempenho" }, { href: "/robo/simulador", label: "Testar o robô" }]}
+      />
 
       <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
         <Tile icon={Hand} label="Precisam de você" valor={aguardando ?? 0} hint="Clientes que falaram por último e esperam você" tom={(aguardando ?? 0) > 0 ? "danger" : "neutral"} href="/sac" />

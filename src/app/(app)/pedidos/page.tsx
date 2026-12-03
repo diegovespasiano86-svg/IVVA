@@ -1,3 +1,4 @@
+import Guia from "@/components/guia";
 import Link from "next/link";
 import { ClipboardList } from "lucide-react";
 import PageHeader from "@/components/page-header";
@@ -35,6 +36,13 @@ export default async function PedidosPage() {
             <Link href="/robo/vendas" className="btn btn-secondary btn-sm">Configurar</Link>
           </div>
         }
+      />
+      <Guia
+        id="pedidos"
+        titulo={"Do WhatsApp até a entrega"}
+        texto={"O robô anota, a equipe confirma e o cliente acompanha."}
+        passos={[{ titulo: "Chegou", texto: "O pedido ou orçamento entra na fila com alerta." }, { titulo: "Você aceita", texto: "Confirme, ajuste ou recuse." }, { titulo: "Acompanhe", texto: "Em preparo, pronto e entregue." }]}
+        atalhos={[{ href: "/conversas", label: "Abrir conversas" }]}
       />
       {(pedidos ?? []).length === 0 ? (
         <div className="card">

@@ -1,3 +1,4 @@
+import Guia from "@/components/guia";
 import PageHeader from "@/components/page-header";
 import { carregarTermos } from "@/lib/termos-servidor";
 import { CalendarDays } from "lucide-react";
@@ -131,6 +132,12 @@ export default async function CalendarioPage({ searchParams }: { searchParams: P
   return (
     <div>
       <PageHeader icon={CalendarDays} title="Calendário" subtitle={`Agenda de todos os ${termos.profissionais.toLowerCase()} — inclui o que o robô marca sozinho pelo WhatsApp.`} />
+      <Guia
+        id="calendario"
+        titulo={"O que aparece neste calendário"}
+        texto={"Os horários marcados pela equipe e pelo robô no WhatsApp. O robô só oferece vagas dentro do horário que você definir."}
+        passos={[{ titulo: "Defina o horário", texto: "Dias e horários de atendimento, um por um." }, { titulo: "Cadastre quem atende", texto: "Cada pessoa tem a sua agenda e cor." }, { titulo: "Acompanhe", texto: "O que o robô marcar entra aqui sozinho." }]}
+      />
 
       <GoogleAgendaAtalho aviso={google} />
 
