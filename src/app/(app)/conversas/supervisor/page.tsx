@@ -24,6 +24,20 @@ function Dica({ texto }: { texto: string }) {
   );
 }
 
+function Selecao({ nome, rotulo, dica, sufixo, valor }: { nome: keyof typeof OPCOES; rotulo: string; dica: string; sufixo: string; valor: number }) {
+  return (
+    <label className="block text-[12.5px] font-semibold">
+      {rotulo}
+      <Dica texto={dica} />
+      <select name={nome} defaultValue={valor} className="select mt-1 w-full">
+        {[...new Set([...OPCOES[nome], valor])].sort((a, b) => a - b).map((n) => (
+          <option key={n} value={n}>{n} {sufixo}</option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
 export default async function SupervisorPage() {
   const supabase = await createClient();
   const {
@@ -75,18 +89,6 @@ export default async function SupervisorPage() {
   for (const c of conversas ?? []) horas[Number(new Date(c.created_at).toLocaleString("en-US", { timeZone: "America/Sao_Paulo", hour: "2-digit", hourCycle: "h23" }))]++;
   const faixas = [8, 10, 12, 14, 16, 18, 20].map((h) => ({ h, v: horas[h] + horas[h + 1] }));
   const maior = Math.max(...faixas.map((f) => f.v), 1);
-
-  const Selecao = ({ nome, rotulo, dica, sufixo }: { nome: keyof typeof OPCOES; rotulo: string; dica: string; sufixo: string }) => (
-    <label className="block text-[12.5px] font-semibold">
-      {rotulo}
-      <Dica texto={dica} />
-      <select name={nome} defaultValue={regras[nome]} className="select mt-1 w-full">
-        {[...new Set([...OPCOES[nome], regras[nome]])].sort((a, b) => a - b).map((n) => (
-          <option key={n} value={n}>{n} {sufixo}</option>
-        ))}
-      </select>
-    </label>
-  );
 
   return (
     <div>
@@ -161,9 +163,9 @@ export default async function SupervisorPage() {
 
         <form action={salvarRegrasEquipe} className="card flex flex-col gap-3 px-5 py-4">
           <p className="text-[14px] font-bold">Regras de acompanhamento</p>
-          <Selecao nome="resposta_min" rotulo="Prazo para a equipe responder" dica="Usado para calcular quantas conversas foram respondidas no prazo." sufixo="min" />
-          {negocio.temProdutos && <Selecao nome="pedido_min" rotulo="Destacar pedido sem aceite depois de" dica="Pedidos parados além desse tempo aparecem em destaque aqui." sufixo="min" />}
-          {negocio.temServicos && <Selecao nome="confirmar_horas" rotulo="Confirmar horário com antecedência de" dica="Referência para a equipe confirmar os horários marcados." sufixo="horas" />}
+          <Selecao nome="resposta_min" valor={regras.resposta_min} rotulo="Prazo para a equipe responder" dica="Usado para calcular quantas conversas foram respondidas no prazo." sufixo="min" />
+          {negocio.temProdutos && <Selecao nome="pedido_min" valor={regras.pedido_min} rotulo="Destacar pedido sem aceite depois de" dica="Pedidos parados além desse tempo aparecem em destaque aqui." sufixo="min" />}
+          {negocio.temServicos && <Selecao nome="confirmar_horas" valor={regras.confirmar_horas} rotulo="Confirmar horário com antecedência de" dica="Referência para a equipe confirmar os horários marcados." sufixo="horas" />}
           {!negocio.temProdutos && <input type="hidden" name="pedido_min" value={regras.pedido_min} />}
           {!negocio.temServicos && <input type="hidden" name="confirmar_horas" value={regras.confirmar_horas} />}
           <button className="btn btn-primary btn-md self-start">Salvar regras</button>

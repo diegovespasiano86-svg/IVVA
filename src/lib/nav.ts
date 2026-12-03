@@ -105,6 +105,10 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { href: "/campanhas", label: "Disparos", roles: DONO },
       { href: "/campanhas/automacoes", label: "Automações", roles: DONO },
+      { href: "/campanhas/cadencias", label: "Cadências e envio", roles: DONO },
+      { href: "/campanhas/posts", label: "Calendário de posts", roles: DONO },
+      { href: "/campanhas/site", label: "Site, chat e blog", roles: DONO },
+      { href: "/campanhas/trafego", label: "Tráfego pago", roles: DONO },
     ],
   },
   {
@@ -235,6 +239,8 @@ export function rotaPermitida(role: Role, pathname: string, permissoes?: unknown
   if (role === "dono") return true;
   // Faturamento do negócio: só o administrador, mesmo para quem consulta relatórios.
   if (pathname.startsWith("/relatorios/evolucao")) return false;
+  // Planejamento de divulgação: só o administrador, mesmo para quem consulta disparos.
+  if (["/campanhas/cadencias", "/campanhas/posts", "/campanhas/site", "/campanhas/trafego"].some((r) => pathname.startsWith(r))) return false;
   const regra = regraDaRota(pathname);
   if (regra) return pode({ role, permissoes }, regra.area, regra.minimo);
   if (pathname === "/ajuda" || pathname === "/perguntas-frequentes" || pathname === "/politicas") return true; // ajuda, FAQ e contrato: todo perfil
