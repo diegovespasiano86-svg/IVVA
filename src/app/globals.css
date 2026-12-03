@@ -1325,3 +1325,4 @@ html[data-density="compact"] main .card table thead th {
 .vit.novo{border:2px dashed color-mix(in srgb,var(--purple) 55%,transparent);background:color-mix(in srgb,var(--purple) 7%,transparent);align-items:center;justify-content:center;min-height:250px;color:var(--purple);font-weight:800}
 .vit.novo i{font-style:normal;font-size:44px}
 @media(max-width:700px){.palco.capa-cat,.palco.capa-ag{padding:18px}.proximo{max-width:none;flex:1}}
+.palco.palco-fin{background:linear-gradient(120deg,#07352c,#0a7f69 50%,#4b3bb0 110%);background-size:180% 180%}

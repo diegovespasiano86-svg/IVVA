@@ -11,10 +11,10 @@ import ProfissionaisCard, { type ProfissionalItem, type ConvitePendenteItem } fr
 import { obterEscopo, filtroContatosDoProfissional } from "@/lib/escopo-profissional";
 import { temRecurso } from "@/lib/planos";
 import { carregarTipoNegocio } from "@/lib/tipo-negocio";
-import { ResumoAgenda, SaidasDeProdutos } from "./resumo-agenda";
+import { SemanaAgenda } from "./resumo-agenda";
 
-export default async function CalendarioPage({ searchParams }: { searchParams: Promise<{ pessoa?: string; google?: string; novo?: string }> }) {
-  const { pessoa, google, novo } = await searchParams;
+export default async function CalendarioPage({ searchParams }: { searchParams: Promise<{ pessoa?: string; google?: string; novo?: string; ver?: string }> }) {
+  const { pessoa, google, novo, ver } = await searchParams;
   const supabase = await createClient();
 
   // Janela ampla (2 meses pra trás, 6 pra frente) — dá pra navegar bastante
@@ -164,7 +164,7 @@ export default async function CalendarioPage({ searchParams }: { searchParams: P
         passos={[{ titulo: "Defina o horário", texto: "Dias e horários de atendimento, um por um." }, { titulo: "Cadastre quem atende", texto: "Cada pessoa tem a sua agenda e cor." }, { titulo: "Acompanhe", texto: "O que o robô marcar entra aqui sozinho." }]}
       />
 
-      <ResumoAgenda tipo={tipo} />
+      <SemanaAgenda tipo={tipo} ver={ver} pessoa={pessoa} soProf={veEquipe ? null : meuId} profissionais={profissionais ?? []} agora={now.getTime()} />
 
       <GoogleAgendaAtalho aviso={google} />
 
@@ -278,7 +278,6 @@ export default async function CalendarioPage({ searchParams }: { searchParams: P
         </div>
       </details>
 
-      {tipo !== "servicos" && <SaidasDeProdutos />}
       <CalendarView key={pessoa ?? "todos"} pessoaInicial={(profissionais ?? []).some((p) => p.id === pessoa) ? pessoa : null} soDe={mexeEquipe ? null : meuId} eventos={[...eventos, ...doGoogle]} profissionais={profissionais ?? []} termos={{ profissional: termos.profissional, servico: termos.servico }} />
     </div>
   );
