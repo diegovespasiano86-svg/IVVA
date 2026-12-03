@@ -21,7 +21,7 @@ export default function TourDaTela() {
     // Fecha o balão ao trocar de tela e decide, no navegador, se esta tela ainda não foi vista.
     // eslint-disable-next-line react-hooks/set-state-in-effect -- lê localStorage só no navegador
     setVisivel(null);
-    if (pathname === "/dashboard" || pathname.startsWith("/ajuda")) return;
+    if (pathname === "/dashboard" || pathname.startsWith("/dashboard/") || pathname.startsWith("/ajuda")) return;
     const guia = guiaDaRota(pathname, GUIAS);
     if (!guia || guia.passos.length === 0) return;
     try {
