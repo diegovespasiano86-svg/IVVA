@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { loadStripe, type StripeEmbeddedCheckout } from "@stripe/stripe-js";
 import { iniciarCadastro, iniciarCadastroPix, situacaoPix, type CadastroPixState, type CadastroState } from "./actions";
 import { SEGMENTOS } from "@/lib/segmentos";
+import ConfirmaNegocio from "@/components/confirma-negocio";
 import { CONVITE_60, diasDeTeste } from "@/lib/planos";
 
 const stripePromise = loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY ?? "");
@@ -151,6 +152,7 @@ function CadastroPanel({
   const formAction = pix ? formActionPix : formActionCartao;
   const pending = pix ? pendingPix : pendingCartao;
   const [origem] = useState(lerOrigem);
+  const [aConfirmar, setAConfirmar] = useState("");
   const dias = convite60 ? CONVITE_60.dias : diasDeTeste();
   const [v, setV] = useState({ nome: "", email: "", telefone: "", nome_negocio: "", segmento: "", cpf_cnpj: "", aceite: false, whatsapp: false });
   const set = (k: keyof typeof v) => (e: { target: { value: string; checked?: boolean; type?: string } }) =>
@@ -215,7 +217,7 @@ function CadastroPanel({
           </div>
           <div>
             <label htmlFor="cad-segmento" className={ROTULO}>Tipo de negócio</label>
-            <select id="cad-segmento" name="segmento" required className={CAMPO} defaultValue={v.segmento} onChange={set("segmento")}>
+            <select id="cad-segmento" name="segmento" required className={CAMPO} defaultValue={v.segmento} onChange={(e) => { set("segmento")(e); setAConfirmar(e.target.value); }}>
               <option value="" disabled>Escolha o seu tipo de negócio</option>
               {SEGMENTOS.map((s) => (
                 <option key={s.id} value={s.id}>{s.nome}</option>
@@ -223,6 +225,20 @@ function CadastroPanel({
             </select>
             <p className="mt-1 text-[11.5px] text-[#8a8896]">Com isso já deixamos o robô com um modelo pronto para o seu nicho.</p>
           </div>
+          {aConfirmar && (
+            <ConfirmaNegocio
+              segmento={aConfirmar}
+              onConfirmar={() => setAConfirmar("")}
+              onVoltar={() => {
+                const campo = document.getElementById("cad-segmento") as HTMLSelectElement | null;
+                if (campo) {
+                  campo.value = "";
+                  set("segmento")({ target: campo } as unknown as React.ChangeEvent<HTMLSelectElement>);
+                }
+                setAConfirmar("");
+              }}
+            />
+          )}
           {pix && (
             <div>
               <label htmlFor="cad-doc" className={ROTULO}>CPF ou CNPJ</label>

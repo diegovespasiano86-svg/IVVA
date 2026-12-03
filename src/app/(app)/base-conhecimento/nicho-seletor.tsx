@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useRef, useState } from "react";
+import ConfirmaNegocio from "@/components/confirma-negocio";
 import { Building2, CheckCircle2, Dumbbell, Flower2, PawPrint, Scale, Scissors, Shapes, Smile, Sparkles, Store, UtensilsCrossed, Wrench, type LucideIcon } from "lucide-react";
 import { SEGMENTOS } from "@/lib/segmentos";
 import { aplicarModeloNicho } from "./blocos-actions";
@@ -25,6 +26,9 @@ export default function NichoSeletor({ segmentoAtual, totalItens }: { segmentoAt
   const [escolhido, setEscolhido] = useState<string | null>(segmentoAtual);
   const [aberto, setAberto] = useState(!segmentoAtual || totalItens === 0);
   const [estado, formAction, pendente] = useActionState(aplicarModeloNicho, undefined);
+
+  const [confirmando, setConfirmando] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
 
   const atual = SEGMENTOS.find((s) => s.id === (segmentoAtual ?? ""));
 
@@ -57,7 +61,7 @@ export default function NichoSeletor({ segmentoAtual, totalItens }: { segmentoAt
           A gente preenche os blocos com um modelo pronto do seu segmento (serviços, preços, horários, políticas). Depois é só ajustar os valores. Nada que você já escreveu é apagado.
         </p>
       </header>
-      <form action={formAction} className="px-5 py-5">
+      <form ref={formRef} action={formAction} className="px-5 py-5">
         <input type="hidden" name="segmento_id" value={escolhido ?? ""} />
         <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
           {SEGMENTOS.map((s) => {
@@ -88,7 +92,7 @@ export default function NichoSeletor({ segmentoAtual, totalItens }: { segmentoAt
         </div>
 
         <div className="mt-5 flex flex-wrap items-center gap-3">
-          <button type="submit" disabled={!escolhido || pendente} className={`btn btn-primary btn-lg ${pendente ? "btn-loading" : ""}`}>
+          <button type="button" onClick={() => setConfirmando(true)} disabled={!escolhido || pendente} className={`btn btn-primary btn-lg ${pendente ? "btn-loading" : ""}`}>
             <Sparkles size={16} /> Preencher meus blocos
           </button>
           {atual && (
@@ -106,6 +110,16 @@ export default function NichoSeletor({ segmentoAtual, totalItens }: { segmentoAt
           {estado?.erro && <p className="text-[12.5px] font-semibold text-coral">{estado.erro}</p>}
         </div>
       </form>
+      {confirmando && escolhido && (
+        <ConfirmaNegocio
+          segmento={escolhido}
+          onVoltar={() => setConfirmando(false)}
+          onConfirmar={() => {
+            setConfirmando(false);
+            formRef.current?.requestSubmit();
+          }}
+        />
+      )}
     </section>
   );
 }

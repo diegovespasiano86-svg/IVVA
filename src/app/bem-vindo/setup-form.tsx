@@ -4,6 +4,7 @@ import { useState, useActionState } from "react";
 import { finalizarCadastro } from "./actions";
 import ConfirmarEmail from "./confirmar-email";
 import { SEGMENTOS, getSegmento } from "@/lib/segmentos";
+import ConfirmaNegocio from "@/components/confirma-negocio";
 
 const CAMPO =
   "w-full rounded-xl border border-[rgba(14,14,19,0.16)] bg-white keep-light px-4 py-2.5 text-[14px] text-[#0e0e13] outline-none placeholder:text-[#8a8896] focus:ring-2 focus:ring-[#2fbf9f]";
@@ -23,6 +24,7 @@ export default function SetupForm({
   // O tipo de negócio já foi escolhido antes do pagamento; só perguntamos de novo em links antigos sem essa informação.
   const segmentoConhecido = segmentoInicial && getSegmento(segmentoInicial) ? segmentoInicial : null;
   const [segmento, setSegmento] = useState<string>(segmentoConhecido ?? "");
+  const [aConfirmar, setAConfirmar] = useState("");
   const [senha, setSenha] = useState("");
   const [senha2, setSenha2] = useState("");
   const senhasIguais = senha.length >= 8 && senha === senha2;
@@ -48,13 +50,24 @@ export default function SetupForm({
       {!segmentoConhecido && (
         <div>
           <label htmlFor="seg" className={ROTULO}>Tipo de negócio</label>
-          <select id="seg" required className={CAMPO} value={segmento} onChange={(e) => setSegmento(e.target.value)}>
+          <select id="seg" required className={CAMPO} value={segmento} onChange={(e) => setAConfirmar(e.target.value)}>
             <option value="" disabled>Escolha o seu tipo de negócio</option>
             {SEGMENTOS.map((s) => (
               <option key={s.id} value={s.id}>{s.nome}</option>
             ))}
           </select>
         </div>
+      )}
+
+      {aConfirmar && (
+        <ConfirmaNegocio
+          segmento={aConfirmar}
+          onVoltar={() => setAConfirmar("")}
+          onConfirmar={() => {
+            setSegmento(aConfirmar);
+            setAConfirmar("");
+          }}
+        />
       )}
 
       <div>
