@@ -71,7 +71,7 @@ const SITUACOES: Situacao[] = [
 const ANTES = [
   "Um perfil do Facebook que seja administrador da empresa (ou crie a empresa na própria janela da Meta).",
   "O número do negócio à mão, capaz de receber SMS ou ligação.",
-  "Um cartão para cadastrar na Meta: ela cobra direto de você as mensagens de divulgação. Responder cliente em até 24 horas não tem custo da Meta.",
+  "Um cartão para cadastrar na Meta, que cobra direto de você. Cada número tem 1.000 respostas grátis por mês; depois, cada uma custa cerca de R$ 0,035. Divulgação é cobrada à parte, por mensagem. Sem cartão, a Meta para de entregar as respostas quando as grátis acabam.",
   "O nome que vai aparecer para o cliente igual ao nome do seu negócio (a Meta confere).",
 ];
 

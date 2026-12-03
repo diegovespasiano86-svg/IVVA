@@ -1,11 +1,15 @@
 import { CreditCard } from "lucide-react";
 import PageHeader from "@/components/page-header";
-import ComprarCreditosButton from "@/components/comprar-creditos-button";
 import Alert from "@/components/alert";
 import { createClient } from "@/lib/supabase/server";
 import { sincronizarPlanoTenant } from "@/lib/sincronizar-plano";
-import { CONVERSAS_POR_PLANO, PACOTE_AVULSO, RESPOSTAS_POR_CONVERSA_MEDIA, formatarNumero } from "@/lib/planos";
-import { estadoDoUso, obterResumoUso, reconciliarCreditos } from "@/lib/uso-ia";
+import { CONVERSAS_POR_PLANO, formatarNumero } from "@/lib/planos";
+import { obterResumoUso, reconciliarCreditos } from "@/lib/uso-ia";
+import { recargaPeloCartaoLigada } from "@/lib/recarga";
+import { cartaoSalvo } from "@/lib/stripe-cartao";
+import { lerTesteGratis } from "@/lib/teste-gratis";
+import type { Serie } from "@/lib/consumo";
+import PlanoConsumo from "./plano-consumo";
 import ApagarConta from "../conta/apagar-conta";
 import Pagamento from "./pagamento";
 
@@ -93,7 +97,11 @@ export default async function AssinaturaPage(props: { searchParams: Promise<{ er
   // Voltou do pagamento de créditos: confere na Stripe e credita antes de ler o saldo.
   const creditadas = creditos === "ok" ? await reconciliarCreditos(supabase) : 0;
   const resumoUso = await obterResumoUso(supabase);
-  const estadoUso = resumoUso ? estadoDoUso(resumoUso) : null;
+  const { data: serieDados, error: serieErro } = await supabase.rpc("consumo_serie");
+  const serie = serieErro ? null : (serieDados as Serie | null);
+  const teste = await lerTesteGratis(supabase, perfil.tenant_id);
+  // O cartão salvo só é consultado quando a compra por ele está ligada.
+  const cartao = recargaPeloCartaoLigada() && assinatura?.stripe_customer_id ? await cartaoSalvo(assinatura.stripe_customer_id).catch(() => null) : null;
   const { data: chamados } = await supabase.from("help_requests").select("id, assunto, status, created_at").order("created_at", { ascending: false }).limit(5);
 
   return (
@@ -117,50 +125,13 @@ export default async function AssinaturaPage(props: { searchParams: Promise<{ er
       <Pagamento erro={erro} ok={ok} />
 
       {resumoUso && (
-        <div className="card mb-4 px-5 py-4">
-          <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <p className="text-[14px] font-bold">Conversas com a IA neste mês</p>
-              <p className="text-[12.5px] text-ink-soft">
-                Cada conversa reúne todas as respostas da IA para um mesmo cliente em até 24 horas (em média{" "}
-                {RESPOSTAS_POR_CONVERSA_MEDIA} respostas). Renova em{" "}
-                {new Date(resumoUso.renova_em).toLocaleDateString("pt-BR", {
-                  timeZone: "America/Sao_Paulo",
-                  day: "2-digit",
-                  month: "2-digit",
-                })}
-                .
-              </p>
-            </div>
-            <ComprarCreditosButton />
-          </div>
-          <div
-            className="h-3 w-full overflow-hidden rounded-full bg-surface-soft"
-            role="progressbar"
-            aria-valuenow={Math.min(resumoUso.percentual, 100)}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-label="Conversas da IA usadas no mês"
-          >
-            <div
-              className={`h-full rounded-full ${
-                estadoUso === "ok" || estadoUso === "aviso80" ? "bg-teal" : estadoUso === "aviso90" ? "bg-amber" : "bg-coral"
-              }`}
-              style={{ width: `${Math.min(resumoUso.percentual, 100)}%` }}
-            />
-          </div>
-          <p className="mt-2 text-[13px] font-semibold">
-            {formatarNumero(resumoUso.usado_plano)} de {formatarNumero(resumoUso.limite)} conversas do plano ({Math.min(resumoUso.percentual, 100)}%)
-          </p>
-          <p className="mt-1 text-[12.5px] text-ink-soft">
-            {resumoUso.saldo_extra > 0
-              ? `Créditos avulsos: ${formatarNumero(resumoUso.saldo_extra)} conversas (não expiram). `
-              : "Créditos avulsos: nenhum. "}
-            Passou do limite? Compre +{PACOTE_AVULSO.conversas} conversas por R${" "}
-            {(PACOTE_AVULSO.valorCentavos / 100).toLocaleString("pt-BR")}: elas entram na hora e a IA continua
-            atendendo.
-          </p>
-        </div>
+        <PlanoConsumo
+          plano={tenant?.plano ?? "essencial"}
+          inicial={{ resumo: resumoUso, serie, lidoEm: new Date().toISOString() }}
+          teste={teste ? { fim: teste.fim, temCartao: !!teste.cartao_em } : null}
+          cartao={cartao}
+          compraNoCartao={recargaPeloCartaoLigada()}
+        />
       )}
 
       <details className="card mb-4 px-5 py-4">

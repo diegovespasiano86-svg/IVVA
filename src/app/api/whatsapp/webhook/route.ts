@@ -88,7 +88,7 @@ type WhatsAppWebhookBody = {
           document?: { caption?: string };
         }[];
         // Avisos de entrega e leitura das mensagens que a gente enviou.
-        statuses?: { id?: string; status?: string }[];
+        statuses?: { id?: string; status?: string; pricing?: { category?: string; type?: string }; errors?: { code?: number }[] }[];
         // account_update (Coexistência): evento de conexão/desconexão da
         // conta — não tem metadata.phone_number_id, o número vem direto
         // no campo phone_number.
@@ -209,6 +209,19 @@ export async function POST(request: NextRequest) {
 
       const phoneNumberId = value?.metadata?.phone_number_id;
       if (!phoneNumberId) continue;
+
+      // Preço de cada mensagem (franquia da Meta) e recusa por falta de pagamento (erro 131042).
+      const cobradas = (value?.statuses ?? []).filter((st) => st.id && st.pricing?.category).map((st) => ({ id: st.id, categoria: st.pricing?.category, tipo: st.pricing?.type }));
+      const semPagamento = (value?.statuses ?? []).some((st) => st.status === "failed" && st.errors?.some((e) => e.code === 131042));
+      if (cobradas.length > 0 || semPagamento) {
+        try {
+          const supabase = createClient(supabaseUrl, anonKey);
+          const { error } = await supabase.rpc("meta_registrar", { p_secret: internalSecret, p_phone_number_id: phoneNumberId, p_itens: cobradas, p_falha: semPagamento ? 131042 : null });
+          if (error) console.error("[whatsapp webhook] falha ao registrar preço da Meta:", error.message);
+        } catch (err) {
+          console.error("[whatsapp webhook] falha ao registrar preço da Meta", err);
+        }
+      }
 
       // Entregue/lido: só interessa para as campanhas (a função ignora ids que não são de campanha).
       const avisos = (value?.statuses ?? [])

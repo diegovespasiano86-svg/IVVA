@@ -6,6 +6,8 @@ import {
   RESPOSTAS_POR_CONVERSA_MAX,
 } from "./planos";
 import { getCheckoutSession } from "./stripe";
+import { lerCobranca } from "./stripe-cartao";
+import { tentarRecargaAutomatica } from "./recarga";
 
 // Limite mensal de conversas da IA por cliente (tenant). A contagem e as regras
 // vivem no banco (ia_consumir_conversa); aqui ficam as chamadas e os textos de estado.
@@ -31,14 +33,23 @@ export async function consumirConversaIA(
   tenantId: string,
   contactId: string,
 ): Promise<ResultadoConsumo> {
-  const { data, error } = await supabase.rpc("ia_consumir_conversa", {
-    p_secret: internalSecret,
-    p_tenant_id: tenantId,
-    p_contact_id: contactId,
-    p_limites: CONVERSAS_POR_PLANO,
-    p_folga_pct: FOLGA_PERCENTUAL,
-    p_max_respostas: RESPOSTAS_POR_CONVERSA_MAX,
-  });
+  const consumir = () =>
+    supabase.rpc("ia_consumir_conversa", {
+      p_secret: internalSecret,
+      p_tenant_id: tenantId,
+      p_contact_id: contactId,
+      p_limites: CONVERSAS_POR_PLANO,
+      p_folga_pct: FOLGA_PERCENTUAL,
+      p_max_respostas: RESPOSTAS_POR_CONVERSA_MAX,
+    });
+  let { data, error } = await consumir();
+
+  // Plano e créditos no fim: tenta a recarga automática (só para quem ligou) e, se estava bloqueado, conta de novo.
+  const u = data as { permitido?: boolean; motivo?: string; usado_plano?: number; limite?: number; saldo_extra?: number } | null;
+  if (u && u.limite !== undefined && (u.usado_plano ?? 0) >= u.limite && (u.saldo_extra ?? 0) <= 0) {
+    const creditou = await tentarRecargaAutomatica(supabase, internalSecret, tenantId).catch(() => false);
+    if (creditou && u.permitido === false && u.motivo === "limite_mes") ({ data, error } = await consumir());
+  }
 
   if (error || !data) {
     console.error("[uso-ia] falha ao contar conversa — deixando a IA responder", error);
@@ -116,10 +127,13 @@ export async function reconciliarCreditos(supabase: SupabaseClient): Promise<num
 
   for (const id of ids) {
     try {
-      const sessao = await getCheckoutSession(id);
-      const ehNosso = sessao.metadata?.tipo === "creditos_conversas";
-      const valorCerto = sessao.amount_total === PACOTE_AVULSO.valorCentavos;
-      if (sessao.payment_status !== "paid" || !ehNosso || !valorCerto) continue;
+      // "pi_" = cobrança direta no cartão salvo; o resto é página de pagamento.
+      const direta = id.startsWith("pi_") ? await lerCobranca(id) : null;
+      const sessao = direta ? null : await getCheckoutSession(id);
+      const pago = direta ? direta.status === "succeeded" : sessao?.payment_status === "paid";
+      const ehNosso = (direta ?? sessao)?.metadata?.tipo === "creditos_conversas";
+      const valorCerto = (direta ? direta.amount_received : sessao?.amount_total) === PACOTE_AVULSO.valorCentavos;
+      if (!pago || !ehNosso || !valorCerto) continue;
 
       const { data } = await supabase.rpc("ia_creditos_confirmar", {
         p_secret: secret,

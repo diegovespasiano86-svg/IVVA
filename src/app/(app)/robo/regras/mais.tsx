@@ -209,7 +209,7 @@ export function Resgate({ v, mudar }: Props) {
   const proposta = v.resgate_escopo === "proposta" ? "o horário de sexta às 15h" : null;
   const emHoras = v.resgate_min >= 60 && v.resgate_min % 60 === 0;
   return (
-    <Secao titulo="6. Cliente sumiu sem finalizar" sobre="O robô retoma a conversa sozinho, sempre dentro das 24 horas do WhatsApp (sem custo extra).">
+    <Secao titulo="6. Cliente sumiu sem finalizar" sobre="O robô retoma a conversa sozinho, sempre dentro das 24 horas do WhatsApp (sem modelo pago; conta nas 1.000 mensagens grátis da Meta por mês).">
       <div className="flex flex-col gap-2">
         <Escolha titulo="Enviar mensagem de resgate" marcada={v.resgate_ativo} onChange={(m) => mudar({ resgate_ativo: m })} />
         {v.resgate_ativo && (
