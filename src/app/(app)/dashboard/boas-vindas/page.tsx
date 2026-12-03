@@ -3,6 +3,8 @@ import { redirect } from "next/navigation";
 import { BookOpen, Bot, CalendarDays, MessageCircle, Package, PlayCircle } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { termosDoNegocio } from "@/lib/termos";
+import { carregarTipoNegocio } from "@/lib/tipo-negocio";
+import { EscolhaTipo, PreviaCelular } from "./escolha-tipo";
 
 export const dynamic = "force-dynamic";
 
@@ -11,9 +13,10 @@ export default async function BoasVindasPage() {
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  const { data: perfil } = await supabase.from("users").select("nome, role, tenants(nome, segmento, termos)").eq("id", user?.id ?? "").maybeSingle();
+  const { data: perfil } = await supabase.from("users").select("nome, role, tenants(nome, segmento, termos, identidade_assistente)").eq("id", user?.id ?? "").maybeSingle();
   if (perfil?.role !== "dono") redirect("/dashboard");
-  const negocio = perfil.tenants as unknown as { nome: string; segmento: string | null; termos: unknown } | null;
+  const negocio = perfil.tenants as unknown as { nome: string; segmento: string | null; termos: unknown; identidade_assistente: { nome_assistente?: string } | null } | null;
+  const { tipo, escolhido } = await carregarTipoNegocio(supabase);
   const termos = termosDoNegocio(negocio?.segmento, negocio?.termos);
   const nome = (perfil.nome ?? "").trim().split(/\s+/)[0];
 
@@ -53,6 +56,9 @@ export default async function BoasVindasPage() {
           </div>
         </div>
       </section>
+
+      <EscolhaTipo atual={tipo} escolhido={escolhido} />
+      <PreviaCelular negocio={negocio?.nome ?? "sua loja"} assistente={negocio?.identidade_assistente?.nome_assistente || "a assistente"} tipo={tipo} />
 
       <h2 className="mb-2 text-[16px] font-extrabold">Seu caminho, em 5 passos</h2>
       <ol className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-5">

@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { resumoTarefasCrm } from "@/lib/crm-tarefas";
 import { obterEscopo } from "@/lib/escopo-profissional";
 import { termosDoNegocio } from "@/lib/termos";
+import Destaque, { BOTAO_CLARO, BOTAO_VIDRO } from "@/components/destaque";
 
 export const dynamic = "force-dynamic";
 
@@ -27,7 +28,8 @@ export default async function IvvaHojePage() {
   const saudacao = horaAgora < 12 ? "Bom dia" : horaAgora < 18 ? "Boa tarde" : "Boa noite";
   const primeiroNome = (escopo?.nome ?? "").trim().split(/\s+/)[0];
 
-  const [{ data: humano }, { data: pedidos, count: totalPedidos }, { data: agenda }, tarefas] = await Promise.all([
+  const ehDono = escopo?.role === "dono";
+  const [{ data: humano }, { data: pedidos, count: totalPedidos }, { data: agenda }, tarefas, { count: respostasRobo }, { data: aCobrar }, { data: perguntas, count: totalPerguntas }] = await Promise.all([
     supabase.rpc("conversas_humano_resumo", { p_tenant: escopo?.tenantId }),
     supabase.from("pedidos").select("id, numero, tipo, valor, contacts(nome)", { count: "exact" }).eq("status", "novo").order("criado_em", { ascending: true }).limit(5),
     supabase
@@ -39,6 +41,9 @@ export default async function IvvaHojePage() {
       .lte("data_hora", `${dia}T23:59:59-03:00`)
       .order("data_hora", { ascending: true }),
     resumoTarefasCrm(supabase),
+    supabase.from("messages").select("id", { count: "exact", head: true }).eq("remetente", "bot").gte("created_at", `${dia}T00:00:00-03:00`),
+    ehDono ? supabase.from("fin_contas").select("valor").eq("tipo", "receber").is("pago_em", null).lte("vencimento", dia) : Promise.resolve({ data: [] as { valor: number }[] }),
+    ehDono ? supabase.from("knowledge_base_sugestoes").select("id, pergunta_cliente", { count: "exact" }).eq("confirmado", false).order("created_at", { ascending: false }).limit(1) : Promise.resolve({ data: [] as { id: string; pergunta_cliente: string | null }[], count: 0 }),
   ]);
 
   const esperando = Number((humano as { precisam?: number } | null)?.precisam ?? 0);
@@ -46,6 +51,13 @@ export default async function IvvaHojePage() {
   const hoje = agenda ?? [];
   const proximo = hoje.find((a) => new Date(a.data_hora) >= agora);
   const pendentes = tarefas.hoje + tarefas.atrasadas;
+  const cobrar = (aCobrar ?? []).reduce((s, c) => s + Number(c.valor), 0);
+  const pergunta = perguntas?.[0]?.pergunta_cliente;
+  const sugestoes = [
+    ...(totalPerguntas ? [{ texto: `${totalPerguntas} pergunta(s) para ensinar ao robô.`, href: "/base-conhecimento", acao: "Ensinar" }] : []),
+    { texto: "Planeje o que postar nos próximos dias.", href: "/campanhas/posts", acao: "Abrir calendário" },
+    { texto: "Chame quem já comprou e está há tempo sem voltar.", href: "/tarefas", acao: "Criar oportunidade" },
+  ];
   const nomeDe = (c: unknown) => (c as { nome: string } | null)?.nome ?? "Contato";
 
   const comecar = [
@@ -56,16 +68,11 @@ export default async function IvvaHojePage() {
 
   return (
     <div>
-      <section className="page-hero mb-4">
-        <div className="relative z-10">
-          <p className="text-[12.5px] font-bold uppercase tracking-wider text-white/60">ivva Hoje · {tenant?.nome ?? "seu negócio"}</p>
-          <h1 className="mt-1 font-display text-[26px] font-extrabold text-white">
-            {saudacao}
-            {primeiroNome ? `, ${primeiroNome}` : ""}
-          </h1>
-          <p className="mt-1 max-w-[560px] text-[13.5px] text-white/75">Seu dia em uma tela: o que precisa de você e por onde começar.</p>
-        </div>
-      </section>
+      <Destaque olho={`ivva Hoje · ${tenant?.nome ?? "seu negócio"}`} titulo={`${saudacao}${primeiroNome ? `, ${primeiroNome}` : ""}.`} realce="Seu dia em uma tela" texto={`Hoje o robô já enviou ${respostasRobo ?? 0} resposta(s). Veja o que precisa de você e por onde começar.`}>
+        <Link href="/dashboard" className={BOTAO_CLARO}>Abrir Início</Link>
+        <Link href="/pedidos" className={BOTAO_VIDRO}>Ligar aviso no celular</Link>
+        <Link href="/ajuda" className={BOTAO_VIDRO}>Como usar</Link>
+      </Destaque>
 
       <div className="grid grid-cols-2 gap-3.5 md:grid-cols-4">
         <KpiCard label="Esperando a equipe" numero={esperando} icon={MessageSquare} href="/conversas" acao="Responder" accent={esperando > 0} />
@@ -112,6 +119,30 @@ export default async function IvvaHojePage() {
           )}
         </section>
       </div>
+
+      {ehDono && (
+        <div className="mt-3.5 grid gap-3.5 lg:grid-cols-3">
+          <section className="card px-5 py-4">
+            <p className="text-[14px] font-bold">💰 Cobrar hoje</p>
+            <p className="mt-1 font-display text-[24px] font-extrabold tabular-nums">{cobrar.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</p>
+            <p className="text-[12.5px] text-ink-soft">{(aCobrar ?? []).length} vencido(s) ou vencendo</p>
+            <Link href="/financeiro?aba=cobranca" className="mt-2 inline-block text-[12.5px] font-bold text-purple">Abrir cobrança →</Link>
+          </section>
+          <section className="card px-5 py-4">
+            <p className="text-[14px] font-bold">❓ Pergunta do dia</p>
+            <p className="mt-1 text-[13px] leading-snug">{pergunta ? `“${pergunta}”` : "Nenhuma pergunta esperando resposta."}</p>
+            <Link href="/base-conhecimento" className="mt-2 inline-block text-[12.5px] font-bold text-purple">Ensinar o robô →</Link>
+          </section>
+          <section className="card px-5 py-4">
+            <p className="mb-1.5 text-[14px] font-bold">✨ Sugestões da semana</p>
+            <ul className="flex flex-col gap-1.5">
+              {sugestoes.map((s) => (
+                <li key={s.href} className="text-[12.5px] leading-snug">{s.texto} <Link href={s.href} className="font-bold text-purple">{s.acao} →</Link></li>
+              ))}
+            </ul>
+          </section>
+        </div>
+      )}
 
       <div className="mt-3.5">
         <AtendimentoAgora />

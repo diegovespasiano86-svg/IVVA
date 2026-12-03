@@ -9,7 +9,10 @@ import ResultadoEmReais from "@/components/resultado-em-reais";
 import AtendimentoAgora from "@/components/atendimento-agora";
 import { termosDoNegocio } from "@/lib/termos";
 import KpiCard from "@/components/kpi-card";
-import { CalendarDays, MessageSquare, Users, Wallet } from "lucide-react";
+import Link from "next/link";
+import GraficosDoNegocio, { AcoesDoDia } from "@/components/inicio-negocio";
+import { carregarTipoNegocio } from "@/lib/tipo-negocio";
+import { CalendarDays, ClipboardList, MessageSquare, Users, Wallet } from "lucide-react";
 
 const DIAS_SEMANA = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 
@@ -51,7 +54,6 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     { data: pagamentos },
     { data: proximos },
     { data: conversasRecentes },
-    { data: servicosData },
     { data: funnelStages },
     { data: contatosFunil },
     { count: chamadosAbertos },
@@ -84,11 +86,6 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       .from("conversations")
       .select("created_at")
       .gte("created_at", inicio14dias.toISOString()),
-    supabase
-      .from("appointments")
-      .select("servico")
-      .neq("status", "cancelado")
-      .not("servico", "is", null),
     supabase.from("funnel_stages").select("key, label, posicao").order("posicao"),
     supabase.from("contacts").select("status_funil"),
     // Central de SAC e avaliações são recurso do plano Profissional+ — no
@@ -141,17 +138,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     valor,
   }));
 
-  // Serviços mais pedidos — top 5.
-  const contagemServicos = new Map<string, number>();
-  for (const a of servicosData ?? []) {
-    const nome = a.servico?.trim();
-    if (!nome) continue;
-    contagemServicos.set(nome, (contagemServicos.get(nome) ?? 0) + 1);
-  }
-  const topServicos = [...contagemServicos.entries()]
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 5)
-    .map(([rotulo, valor]) => ({ rotulo, valor }));
+  const { tipo } = await carregarTipoNegocio(supabase);
+  const { count: pedidos30 } = await supabase.from("pedidos").select("id", { count: "exact", head: true }).gte("criado_em", new Date(now.valueOf() - 30 * 86400000).toISOString()).neq("tipo", "orcamento").not("status", "in", "(cancelado,recusado)");
 
   // Funil do CRM — na ordem configurada pelo dono, contando quantos
   // contatos estão em cada etapa agora.
@@ -217,16 +205,19 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
 
       {ehDono && <ResultadoEmReais inicioMes={startOfMonth.toISOString()} />}
 
+      <AcoesDoDia tipo={tipo} esperando={temSac ? aguardandoHumano ?? 0 : 0} />
+
       <div className="mb-4">
         <AtendimentoAgora />
       </div>
 
-      <div className={`grid grid-cols-2 gap-3.5 ${ehDono ? "md:grid-cols-4" : "md:grid-cols-3"}`}>
-        <KpiCard label="Conversas este mês" numero={conversas ?? 0} icon={MessageSquare} spark={pontosLinha.map((p) => p.valor)} href={ehDono ? "/conversas/monitor" : "/conversas"} acao="Ver conversas" />
+      <div className="grid grid-cols-2 gap-3.5 md:grid-cols-[repeat(auto-fit,minmax(190px,1fr))]">
+        <KpiCard label="Conversas este mês" numero={conversas ?? 0} icon={MessageSquare} spark={pontosLinha.map((p) => p.valor)} href={ehDono ? "/conversas/desempenho" : "/conversas"} acao="Ver desempenho" />
         <KpiCard label="Contatos no CRM" numero={contatos ?? 0} icon={Users} href="/crm" acao="Abrir CRM" />
-        <KpiCard label={termos.agendamentosFuturos} numero={agendamentos ?? 0} icon={CalendarDays} href="/calendario" acao="Abrir agenda" />
+        {tipo !== "produtos" && <KpiCard label={termos.agendamentosFuturos} numero={agendamentos ?? 0} icon={CalendarDays} href="/calendario" acao="Abrir agenda" />}
+        {tipo !== "servicos" && <KpiCard label="Pedidos em 30 dias" numero={pedidos30 ?? 0} icon={ClipboardList} href="/pedidos" acao="Ver pedidos" />}
         {/* Valores do negócio são do administrador. */}
-        {ehDono && <KpiCard label="Faturamento do mês" value={money.format(faturamentoMes)} icon={Wallet} accent href="/checkout" acao="Abrir financeiro" />}
+        {ehDono && <KpiCard label="Faturamento do mês" value={money.format(faturamentoMes)} icon={Wallet} accent href="/financeiro" acao="Abrir financeiro" />}
       </div>
 
       <div className="mt-4 grid gap-3.5 lg:grid-cols-[1.4fr_1fr]">
@@ -237,14 +228,17 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         </div>
 
         <div className="card px-5 py-4">
-          <p className="mb-0.5 text-[14px] font-bold">Serviços mais pedidos</p>
-          <p className="mb-3 text-[12px] text-ink-faint">Por número de agendamentos</p>
-          <HBarList itens={topServicos} />
+          <p className="mb-0.5 text-[14px] font-bold">Atendimentos por dia da semana</p>
+          <p className="mb-3 text-[12px] text-ink-faint">Últimas 4 semanas</p>
+          <VBarChart itens={itensDiaSemana} />
         </div>
       </div>
 
-      <div className="mt-3.5 grid gap-3.5 lg:grid-cols-[1fr_1.1fr]">
+      <GraficosDoNegocio tipo={tipo} ehDono={ehDono} />
+
+      <div className="mt-3.5">
         <div className="card px-5 py-4">
+          <Link href="/crm" className="btn btn-secondary btn-sm float-right">Abrir CRM →</Link>
           <p className="mb-0.5 text-[14px] font-bold">Funil do CRM</p>
           <p className="mb-3 text-[12px] text-ink-faint">Contatos por etapa agora</p>
           {etapasFunil.length === 0 ? (
@@ -254,11 +248,6 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           )}
         </div>
 
-        <div className="card px-5 py-4">
-          <p className="mb-0.5 text-[14px] font-bold">Atendimentos por dia da semana</p>
-          <p className="mb-3 text-[12px] text-ink-faint">Últimas 4 semanas</p>
-          <VBarChart itens={itensDiaSemana} />
-        </div>
       </div>
 
       <div className="mt-3.5 grid gap-3.5 md:grid-cols-3">
@@ -270,28 +259,31 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           className="px-5 py-4.5"
         >
           <div className="card h-full px-5 py-4">
-          <p className="mb-3 text-[13px] font-bold">Central de atendimento</p>
+          <div className="mb-3 flex items-center justify-between gap-2">
+              <p className="text-[13px] font-bold">Central de atendimento</p>
+              <Link href="/sac" className="text-[12px] font-bold text-purple">Abrir SAC →</Link>
+            </div>
           <div className="grid grid-cols-2 gap-4">
-            <StatusTile
+            <Link href="/sac" className="rounded-lg hover:bg-surface-soft"><StatusTile
               label="Chamados abertos"
               valor={chamadosAbertos ?? 0}
               tom={(chamadosAbertos ?? 0) > 0 ? "critico" : "bom"}
-            />
-            <StatusTile
+            /></Link>
+            <Link href="/conversas" className="rounded-lg hover:bg-surface-soft"><StatusTile
               label="Esperam sua resposta"
               valor={aguardandoHumano ?? 0}
               tom={(aguardandoHumano ?? 0) > 0 ? "atencao" : "bom"}
-            />
-            <StatusTile
+            /></Link>
+            <Link href="/conversas/desempenho" className="rounded-lg hover:bg-surface-soft"><StatusTile
               label="Intervenções humanas (mês)"
               valor={intervencoesHumanas ?? 0}
               tom="neutro"
-            />
-            <StatusTile
+            /></Link>
+            <Link href="/base-conhecimento" className="rounded-lg hover:bg-surface-soft"><StatusTile
               label="% não atendido pelo robô"
               valor={`${percentualNaoAtendido}%`}
               tom={percentualNaoAtendido > 20 ? "atencao" : "bom"}
-            />
+            /></Link>
           </div>
           </div>
         </FeatureLock>
@@ -307,17 +299,21 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
             <p className="mt-1.5 text-[11.5px] text-ink-faint">
               {notas.length} {notas.length === 1 ? "avaliação recebida" : "avaliações recebidas"}
             </p>
+            <Link href="/sac" className="mt-2 inline-block text-[12px] font-bold text-purple">Ver avaliações →</Link>
           </div>
         </FeatureLock>
         {ehDono && (
         <div className="card h-full px-5 py-4">
           <StatusTile label="Faturamento do mês" valor={money.format(faturamentoMes)} tom="bom" />
-          <p className="mt-1.5 text-[11.5px] text-ink-faint">Somando todos os profissionais</p>
+          <p className="mt-1.5 text-[11.5px] text-ink-faint">Somando toda a equipe</p>
+          <Link href="/financeiro" className="mt-2 inline-block text-[12px] font-bold text-purple">Abrir financeiro →</Link>
         </div>
         )}
       </div>
 
+      {tipo !== "produtos" && (
       <div className="card mt-3.5 px-5 py-4">
+        <Link href="/calendario" className="btn btn-secondary btn-sm float-right">Agenda →</Link>
         <p className="mb-1 text-[14px] font-bold">Próximos agendamentos</p>
         <p className="mb-4 text-[12px] text-ink-faint">
           Os 6 mais próximos, de todos os profissionais.
@@ -352,6 +348,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           </ul>
         )}
       </div>
+      )}
     </div>
   );
 }

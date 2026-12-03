@@ -43,11 +43,12 @@ export default async function SitePage() {
     s.supabase.rpc("robo_publico_estado"),
     carregarTipoNegocio(s.supabase),
     origemDoApp(),
-    s.supabase.from("bot_settings").select("*").maybeSingle(),
+    s.supabase.from("tenants").select("identidade_assistente").maybeSingle(),
   ]);
   const publico = estado as { ativo: boolean; codigo: string | null } | null;
   const url = publico?.ativo && publico.codigo ? `${origem}/r/${publico.codigo}` : null;
-  const saudacao = (assistente as { saudacao?: string | null } | null)?.saudacao || "Oi! Posso ajudar?";
+  const nomeAssistente = (assistente?.identidade_assistente as { nome_assistente?: string } | null)?.nome_assistente;
+  const saudacao = nomeAssistente ? `Oi! Aqui é ${nomeAssistente}. Posso ajudar?` : "Oi! Posso ajudar?";
 
   return (
     <div>
