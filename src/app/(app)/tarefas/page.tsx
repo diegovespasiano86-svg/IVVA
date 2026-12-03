@@ -3,14 +3,12 @@ import EmptyState from "@/components/empty-state";
 import PageHeader from "@/components/page-header";
 import { ListChecks } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
-import { criarTarefa } from "./actions";
+import AssistenteOportunidade from "./assistente";
+import { carregarTipoNegocio } from "@/lib/tipo-negocio";
+import { explicacoesOp, MOTIVOS_OP } from "@/lib/oportunidades";
 import StatusSelect from "./status-select";
 
-const MOTIVOS: Record<string, string> = {
-  upsell: "Upsell",
-  cross_sell: "Cross-sell",
-  prazo_vencido: "Prazo vencido",
-};
+const MOTIVOS: Record<string, string> = MOTIVOS_OP;
 
 export default async function TarefasPage() {
   const supabase = await createClient();
@@ -20,8 +18,11 @@ export default async function TarefasPage() {
       .from("outreach_tasks")
       .select("id, motivo, mensagem_enviada, status, created_at, contacts(nome)")
       .order("created_at", { ascending: false }),
-    supabase.from("contacts").select("id, nome").order("nome"),
+    supabase.from("contacts").select("id, nome, telefone").order("nome").limit(2000),
   ]);
+
+  const { tipo } = await carregarTipoNegocio(supabase);
+  const tipos = explicacoesOp(tipo);
 
   const pendentes = (tarefas ?? []).filter((t) => t.status === "pendente");
 
@@ -43,72 +44,22 @@ export default async function TarefasPage() {
 
   return (
     <div>
-      <PageHeader icon={ListChecks} title="Oportunidades de venda" subtitle={<>{pendentes.length} pendentes de {tarefas?.length ?? 0} no total.</>} actions={<><form
-          action={criarTarefa}
-          className="card flex flex-wrap items-end gap-2 px-3.5 py-3"
-        >
-          <div>
-            <label htmlFor="contact_id" className="!mb-1">
-              Cliente
-            </label>
-            <select
-              id="contact_id"
-              name="contact_id"
-              required
-              className="select w-[150px]"
-            >
-              <option value="">Selecione…</option>
-              {(contatos ?? []).map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.nome}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label htmlFor="motivo" className="!mb-1">
-              Motivo
-            </label>
-            <select
-              id="motivo"
-              name="motivo"
-              required
-              className="select w-[130px]"
-            >
-              <option value="">Selecione…</option>
-              {Object.entries(MOTIVOS).map(([key, label]) => (
-                <option key={key} value={key}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label htmlFor="mensagem_enviada" className="!mb-1">
-              Mensagem (opcional)
-            </label>
-            <input
-              id="mensagem_enviada"
-              name="mensagem_enviada"
-              placeholder="Oferecer assinatura mensal"
-              className="input w-[200px]"
-            />
-          </div>
-          <button
-            type="submit"
-            className="btn bg-ink px-4 py-2 text-[12.5px] text-white"
-          >
-            + Nova tarefa
-          </button>
-        </form></>} />
+      <PageHeader icon={ListChecks} title="Oportunidades de venda" subtitle={<>{pendentes.length} pendentes de {tarefas?.length ?? 0} no total.</>} />
 
       <Guia
         id="oportunidades"
-        titulo={"Vender mais para quem já confia em você"}
-        texto={"Chamar quem já comprou costuma ser mais barato do que buscar gente nova. Escolha o cliente, o motivo e escreva a mensagem."}
-        passos={[{ titulo: "Upsell", texto: "Oferecer uma versão maior ou melhor do que a pessoa já compra." }, { titulo: "Cross-sell", texto: "Oferecer um item que combina com o que a pessoa já compra." }, { titulo: "Retorno", texto: "Chamar quem já deveria ter comprado ou voltado." }]}
+        titulo="Vender mais para quem já confia em você"
+        texto="Chamar quem já comprou costuma ser mais barato do que buscar gente nova. A ivva olha o histórico e ajuda a escrever a mensagem."
+        passos={tipos.map((t) => ({ titulo: t.nome, texto: `${t.texto} Exemplo: ${t.exemplo}` }))}
         atalhos={[{ href: "/crm", label: "Abrir o CRM" }, { href: "/conversas", label: "Ver conversas" }]}
       />
+      <AssistenteOportunidade contatos={contatos ?? []} tipos={tipos} />
+      <section className="card mb-4 px-5 py-4">
+        <p className="text-[14px] font-bold">O resultado que isso pode gerar</p>
+        <p className="mt-1 text-[13px] leading-snug text-ink-soft">
+          Se você chamar <b>20 clientes</b> por semana, <b>4</b> aceitarem a sugestão e cada um gastar <b>R$ 180</b> a mais, são cerca de <b>R$ 2.880 por mês</b>. É um exemplo para entender a conta: o seu resultado depende da base e da oferta.
+        </p>
+      </section>
 
       <div className="mb-5 grid grid-cols-1 gap-3.5 sm:grid-cols-3">
         <div className="card px-5 py-4">

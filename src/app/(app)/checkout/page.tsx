@@ -1,4 +1,9 @@
 import Guia from "@/components/guia";
+import Link from "next/link";
+import Destaque, { BOTAO_CLARO, BOTAO_VIDRO } from "@/components/destaque";
+import BaixarCsv from "@/components/baixar-csv";
+import TrazerLancamentos from "../financeiro/trazer";
+import { MODELO_LANCAMENTOS } from "@/lib/financeiro";
 import EmptyState from "@/components/empty-state";
 import PageHeader from "@/components/page-header";
 import { Wallet } from "lucide-react";
@@ -116,6 +121,13 @@ export default async function CheckoutPage(props: {
           </div>
         }
       />
+      <Destaque olho="Financeiro" titulo="Venda registrada é" realce="decisão certa" texto="Um financeiro assertivo começa aqui: cada venda lançada alimenta caixa, estoque, comissão e relatórios. Venda que fica de fora vira número errado." motivos={[{ icone: "👀", forte: "Enxergar", texto: "quanto entrou de verdade" }, { icone: "⏰", forte: "Prever", texto: "o aperto antes dele chegar" }, { icone: "🎯", forte: "Decidir", texto: "preço, compra e investimento" }]}>
+        <a href="#registrar" className={BOTAO_CLARO}>＋ Registrar venda</a>
+        {ehDono && <BaixarCsv nome="modelo-financeiro-ivva.csv" conteudo={MODELO_LANCAMENTOS} rotulo="Planilha modelo" className={BOTAO_VIDRO} />}
+        {ehDono && <Link href="/financeiro" className={BOTAO_VIDRO}>Ver fluxo de caixa</Link>}
+      </Destaque>
+      {ehDono && <TrazerLancamentos />}
+      <span id="registrar" className="block scroll-mt-20" />
       <Guia
         id="checkout"
         titulo="Registre toda venda: é daqui que saem os seus números"

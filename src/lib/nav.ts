@@ -84,6 +84,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: "/conversas/monitor", label: "Monitor do robô", roles: AMBOS },
       { href: "/pedidos", label: "Pedidos e orçamentos", roles: AMBOS },
       { href: "/sac", label: "SAC", roles: AMBOS },
+      { href: "/conversas/supervisor", label: "Supervisor", roles: DONO },
     ],
   },
   {
@@ -113,6 +114,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { href: "/calendario", label: "Calendário", roles: AMBOS },
       { href: "/tarefas", label: "Oportunidades", roles: DONO },
+      { href: "/calendario/tarefas", label: "Avisos e tarefas", roles: AMBOS },
     ],
   },
   {
@@ -121,6 +123,7 @@ export const NAV_GROUPS: NavGroup[] = [
     icon: Wallet,
     items: [
       { href: "/checkout", label: "Checkout", roles: AMBOS },
+      { href: "/financeiro", label: "Fluxo de caixa e contas", roles: DONO },
     ],
   },
   {
