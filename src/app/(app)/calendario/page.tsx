@@ -135,6 +135,15 @@ export default async function CalendarioPage({ searchParams }: { searchParams: P
 
   const proximo = eventos.filter((e) => e.start.getTime() >= now.getTime() && e.status !== "concluido").sort((a, b) => a.start.getTime() - b.start.getTime())[0];
 
+  const donoNaAgenda = itensEquipe.some((p) => p.ehDono);
+  const cartaoEquipe = (
+    <ProfissionaisCard
+      profissionais={itensEquipe}
+      convites={itensConvites}
+      mostrarComissao={temRecurso(tenantPlano?.plano, "comissao_automatica")}
+    />
+  );
+
   return (
     <div>
       <Palco
@@ -165,6 +174,9 @@ export default async function CalendarioPage({ searchParams }: { searchParams: P
         passos={[{ titulo: "Defina o horário", texto: "Dias e horários de atendimento, um por um." }, { titulo: "Cadastre quem atende", texto: "Cada pessoa tem a sua agenda e cor." }, { titulo: "Acompanhe", texto: "O que o robô marcar entra aqui sozinho." }]}
       />
 
+      {/* Sem o dono na agenda o robô não marca com ele: o quadro sobe para o topo até ele entrar. */}
+      {souDono && !donoNaAgenda && cartaoEquipe}
+
       <SemanaAgenda tipo={tipo} ver={ver} pessoa={pessoa} soProf={veEquipe ? null : meuId} profissionais={profissionais ?? []} agora={now.getTime()} />
 
       {souDono && <LinkAgenda podeLigar />}
@@ -186,13 +198,7 @@ export default async function CalendarioPage({ searchParams }: { searchParams: P
         />
       )}
 
-      {souDono && (
-        <ProfissionaisCard
-          profissionais={itensEquipe}
-          convites={itensConvites}
-          mostrarComissao={temRecurso(tenantPlano?.plano, "comissao_automatica")}
-        />
-      )}
+      {souDono && donoNaAgenda && cartaoEquipe}
 
       <details id="novo" open={novo === "1"} className="card group mb-4 scroll-mt-20">
         <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3.5 [&::-webkit-details-marker]:hidden">

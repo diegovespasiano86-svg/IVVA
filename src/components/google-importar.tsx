@@ -31,7 +31,10 @@ export default function GoogleImportar({ escolha, naAgenda }: { escolha: string;
         {atual.valor !== "nao" && " Atualiza a cada 5 minutos. A equipe vê apenas “Ocupado”; o nome do compromisso só você vê."}
       </p>
       {atual.valor === "bloquear" && !naAgenda && (
-        <p className="mt-1 text-[12px] font-semibold text-coral">Para bloquear, você precisa estar na agenda: clique em “Eu também atendo” no Calendário.</p>
+        <p className="mt-1 text-[12px] font-semibold text-coral">
+          Para bloquear, você precisa estar na agenda.{" "}
+          <a href="/calendario" className="underline underline-offset-2">Clique aqui e depois em “Eu também atendo clientes”</a>.
+        </p>
       )}
     </div>
   );

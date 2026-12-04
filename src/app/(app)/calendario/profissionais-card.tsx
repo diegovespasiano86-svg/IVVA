@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import { UserPlus } from "lucide-react";
+import { CalendarCheck, UserPlus } from "lucide-react";
 import InviteForm from "../conta/invite-form";
 import { revogarConvite } from "../conta/actions";
 import { euTambemAtendo, type EuAtendoState } from "./actions";
@@ -24,17 +24,28 @@ export type ConvitePendenteItem = {
 
 const ESTADO_INICIAL: EuAtendoState = { erro: null };
 
+/** Destaque: sem o dono na agenda, o robô não enxerga horários para ele e não marca nada com ele. */
 function EuTambemAtendo() {
   const [estado, formAction, pending] = useActionState(euTambemAtendo, ESTADO_INICIAL);
   return (
-    <form action={formAction} className="flex flex-wrap items-center gap-2">
-      <button type="submit" disabled={pending} className="btn btn-secondary btn-sm disabled:opacity-60">
-        {pending ? "Cadastrando…" : "Eu também atendo clientes"}
-      </button>
-      <span className="text-[11.5px] text-ink-faint">
-        Coloca você na agenda, para o robô poder marcar horário com você.
+    <form
+      action={formAction}
+      className="mb-4 flex flex-col gap-3 rounded-[14px] border-2 border-purple/40 bg-purple/[0.07] px-4 py-4 sm:flex-row sm:items-center"
+    >
+      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-purple text-white" aria-hidden>
+        <CalendarCheck size={20} />
       </span>
-      {estado.erro && <span className="w-full text-[12px] font-semibold text-coral">{estado.erro}</span>}
+      <div className="min-w-0 flex-1">
+        <p className="text-[14px] font-extrabold text-purple">Você também atende clientes? Entre na agenda.</p>
+        <p className="mt-0.5 text-[12.5px] text-ink-soft">
+          Sem isso o robô <strong>não enxerga a sua agenda</strong> e não marca horário com você. Também é preciso para
+          bloquear seus compromissos do Google Agenda.
+        </p>
+        {estado.erro && <p className="mt-1 text-[12px] font-semibold text-coral">{estado.erro}</p>}
+      </div>
+      <button type="submit" disabled={pending} className={`btn btn-primary btn-md shrink-0 self-start sm:self-center ${pending ? "btn-loading" : ""}`}>
+        <CalendarCheck size={15} /> {pending ? "Colocando na agenda…" : "Eu também atendo clientes"}
+      </button>
     </form>
   );
 }
@@ -65,6 +76,8 @@ export default function ProfissionaisCard({
           Definir o que cada pessoa pode fazer
         </a>
       </div>
+
+      {!donoJaAtende && <EuTambemAtendo />}
 
       {vazio && (
         <div className="mb-3 rounded-[12px] border border-amber/30 bg-[#fdf0dc] px-3.5 py-3 text-[12.5px] font-semibold text-[#7a4a00]">
@@ -130,12 +143,6 @@ export default function ProfissionaisCard({
           <InviteForm rotuloBotao="Enviar convite" />
         </div>
       </details>
-
-      {!donoJaAtende && (
-        <div className="mt-3">
-          <EuTambemAtendo />
-        </div>
-      )}
     </section>
   );
 }
