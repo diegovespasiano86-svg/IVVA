@@ -44,6 +44,8 @@ export default function TemaApp({ semTema = false }: { semTema?: boolean }) {
     const ctx = cv?.getContext("2d");
     if (!cv || !ctx) return;
     const reduzir = window.matchMedia("(prefers-reduced-motion: reduce)");
+    // No celular a rede do fundo é desenhada uma vez e fica parada (poupa bateria e deixa a rolagem leve).
+    const celular = window.matchMedia("(max-width: 767px)");
     const html = document.documentElement;
 
     type Ponto = { x: number; y: number; vx: number; vy: number; r: number };
@@ -112,7 +114,7 @@ export default function TemaApp({ semTema = false }: { semTema?: boolean }) {
     const iniciar = () => {
       cancelAnimationFrame(raf);
       lerCor();
-      if (reduzir.matches || document.hidden) {
+      if (reduzir.matches || celular.matches || document.hidden) {
         desenhar(false);
         return;
       }

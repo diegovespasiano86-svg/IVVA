@@ -409,3 +409,23 @@ html body :is(.card, .page-hero, .tela-rise, .tela-pre, .stagger > * > *):has(.f
   transform: none;
   filter: none;
 }
+
+/* ================= celular (até 767 px): visual leve ================= */
+/* No computador nada muda. No celular, o vidro deixa de desfocar o que está atrás (mantém as mesmas cores
+   e transparências) e o fundo animado fica parado: rolagem leve e menos bateria em celular simples. */
+@media (max-width: 767px) {
+  html body *,
+  html body *::before,
+  html body *::after {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+  html body .fx-blob,
+  html body .fx-marca,
+  html body .fx-marca path {
+    animation: none !important;
+  }
+  html body .fx-marca { opacity: 0.1; }
+  html body .fx-marca path { stroke-dashoffset: 0; }
+  html body .fx-blob { will-change: auto; }
+}
