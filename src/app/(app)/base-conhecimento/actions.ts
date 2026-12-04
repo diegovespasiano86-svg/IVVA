@@ -58,6 +58,8 @@ export async function editarEntrada(formData: FormData) {
   if (!id || !conteudo) return;
 
   const supabase = await createClient();
+  // Frase do modelo do nicho que o dono editou passa a ser dele: o robô só usa o que o dono escreveu ou aprovou.
+  await supabase.from("knowledge_base").update({ conteudo, tipo: "texto" }).eq("id", id).eq("tipo", "template");
   await supabase.from("knowledge_base").update({ conteudo }).eq("id", id);
 
   revalidatePath("/base-conhecimento");
