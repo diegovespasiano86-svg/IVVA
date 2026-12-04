@@ -809,6 +809,25 @@ async function processarMensagemAdmin(params: {
   await enviar(resposta);
 }
 
+/** Tempo para o cliente terminar de digitar antes de o robô responder. */
+const ESPERA_MENSAGENS_SEGUIDAS_MS = 5000;
+
+async function chegouMensagemNova(supabase: SupabaseClient, internalSecret: string, conversationId: string, waMessageId: string | null) {
+  if (!waMessageId) return false;
+  await new Promise((r) => setTimeout(r, ESPERA_MENSAGENS_SEGUIDAS_MS));
+  const { data, error } = await supabase.rpc("ia_chegou_mensagem_nova", {
+    p_secret: internalSecret,
+    p_conversation_id: conversationId,
+    p_wa_message_id: waMessageId,
+  });
+  if (error) {
+    // Na dúvida, responde (melhor repetir do que deixar o cliente sem resposta).
+    console.error("[whatsapp webhook] falha ao checar mensagens seguidas", error);
+    return false;
+  }
+  return data === true;
+}
+
 async function processarMensagem(params: {
   supabaseUrl: string;
   anonKey: string;
@@ -1009,6 +1028,11 @@ async function processarMensagem(params: {
   }
   // "Preciso remarcar" cai direto no fluxo normal da IA (ela já sabe
   // remarcar), então não precisa de atalho — só segue pro código abaixo.
+
+  // Cliente que manda várias mensagens seguidas ("Oi" + "Boa noite" + a pergunta) recebe UMA resposta completa:
+  // espera ele terminar de digitar; se chegou outra mensagem nesse tempo, quem responde é a mais recente,
+  // que já enxerga todas no histórico. Vale para todos os negócios.
+  if (await chegouMensagemNova(supabase, internalSecret, resultado.conversation_id, waMessageId)) return;
 
   // Limite mensal de conversas da IA deste negócio (por plano). Só chega aqui o que
   // realmente vai gastar IA: opt-out, botão de confirmar e conversa com humano ficam de fora.
