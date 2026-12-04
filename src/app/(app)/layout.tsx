@@ -80,127 +80,109 @@ export default async function AppLayout({
   // Só o dono pode agir sobre isso (reconectar em /conta, ver chamados) —
   // não vale a pena mostrar/consultar pra profissional, que não tem o que
   // fazer com o aviso.
-  let whatsappEmErro = false;
-  let automacoesPausadasAte: string | null = null;
-  let chamadosAbertos = 0;
-  let sugestoesPendentes = 0;
-  let testeSemCartao = null as TesteGratis | null;
-  let roboStatus: "ativo" | "pausado" | "sem-whatsapp" | null = null;
-  let resumoUso: ResumoUso | null = null;
-  let diasDeTeste: number | null = null;
-  if (role === "dono") {
-    const [{ data: conta }, { count }, { count: sugestoesCount }, { data: botCfg }] = await Promise.all([
-      supabase
-        .from("whatsapp_accounts")
-        .select("status, automacoes_pausadas_ate")
-        .eq("tenant_id", perfil.tenant_id)
-        .maybeSingle(),
-      supabase
-        .from("help_requests")
-        .select("id", { count: "exact", head: true })
-        .eq("tenant_id", perfil.tenant_id)
-        .neq("status", "resolvido"),
-      supabase
-        .from("knowledge_base_sugestoes")
-        .select("id", { count: "exact", head: true })
-        .eq("tenant_id", perfil.tenant_id)
-        .eq("confirmado", false),
-      supabase
-        .from("bot_settings")
-        .select("bot_pausado")
-        .eq("tenant_id", perfil.tenant_id)
-        .maybeSingle(),
-    ]);
-    roboStatus =
-      !conta || conta.status !== "ativo" ? "sem-whatsapp" : botCfg?.bot_pausado ? "pausado" : "ativo";
-    whatsappEmErro = conta?.status === "erro";
-    if (conta?.automacoes_pausadas_ate && new Date(conta.automacoes_pausadas_ate) > new Date()) {
-      automacoesPausadasAte = conta.automacoes_pausadas_ate;
-    }
-    chamadosAbertos = count ?? 0;
-
-    // Dias que faltam do teste grátis. Falha aqui nunca derruba a tela.
+  // Tudo o que o topo da tela precisa (avisos, sino, créditos, teste grátis) é buscado AO MESMO TEMPO:
+  // antes eram ~15 consultas em fila. Cada parte falha sozinha, sem derrubar a tela.
+  const tenantId = perfil.tenant_id;
+  const ehDono = role === "dono";
+  const seguro = async <T,>(rotulo: string, fn: () => Promise<T>, padrao: T): Promise<T> => {
     try {
-      testeSemCartao = await lerTesteGratis(supabase, perfil.tenant_id);
-      const { data: assinatura } = await supabase
-        .from("subscriptions")
-        .select("status, created_at, stripe_customer_id")
-        .eq("tenant_id", perfil.tenant_id)
-        .maybeSingle();
-      if (!testeSemCartao?.cartao_em && testeSemCartao) {
-        // Sem cartão: o aviso próprio, logo abaixo, cuida da contagem.
-      } else if (assinatura && (assinatura.status === "trial" || assinatura.status === "trialing") && assinatura.created_at) {
-        let fim = new Date(assinatura.created_at).getTime() + 14 * 24 * 60 * 60 * 1000;
-        // Data real da Stripe (vale também para teste estendido); se falhar, fica a conta de 14 dias.
-        try {
-          if (assinatura.stripe_customer_id) fim = (await getFimDoTeste(assinatura.stripe_customer_id)) ?? fim;
-        } catch {}
-        const dias = Math.ceil((fim - Date.now()) / (24 * 60 * 60 * 1000));
-        if (dias >= 0 && dias <= 60) diasDeTeste = dias;
-      }
+      return await fn();
     } catch (err) {
-      console.error("[layout] falha ao ler o teste grátis", err);
+      console.error(`[layout] falha ao ler ${rotulo}`, err);
+      return padrao;
     }
-    sugestoesPendentes = sugestoesCount ?? 0;
+  };
 
-    // Consumo das conversas da IA no mês (avisos de 80/90/100%). Antes, credita
-    // compras de crédito já pagas que ainda não foram confirmadas (cliente que
-    // fechou a aba do pagamento antes de voltar). Falha aqui nunca derruba a tela.
-    try {
-      await reconciliarCreditos(supabase);
-      resumoUso = await obterResumoUso(supabase);
-    } catch (err) {
-      console.error("[layout] falha ao ler o uso da IA", err);
-    }
-  }
+  type Assinatura = { status: string | null; created_at: string | null; stripe_customer_id: string | null } | null;
+  const [
+    conta,
+    chamadosAbertos,
+    sugestoesPendentes,
+    botCfg,
+    teste,
+    resumoUso,
+    resumoHumano,
+    pedidosParaAprovar,
+    tarefasCrm,
+    diagnosticoBruto,
+    evolucaoBruta,
+  ] = await Promise.all([
+    ehDono
+      ? seguro("whatsapp", async () => (await supabase.from("whatsapp_accounts").select("status, automacoes_pausadas_ate").eq("tenant_id", tenantId).maybeSingle()).data, null)
+      : null,
+    ehDono
+      ? seguro("chamados", async () => (await supabase.from("help_requests").select("id", { count: "exact", head: true }).eq("tenant_id", tenantId).neq("status", "resolvido")).count ?? 0, 0)
+      : 0,
+    ehDono
+      ? seguro("sugestões", async () => (await supabase.from("knowledge_base_sugestoes").select("id", { count: "exact", head: true }).eq("tenant_id", tenantId).eq("confirmado", false)).count ?? 0, 0)
+      : 0,
+    seguro("robô", async () => (await supabase.from("bot_settings").select("bot_pausado, banner_precisam").eq("tenant_id", tenantId).maybeSingle()).data, null),
+    ehDono
+      ? seguro(
+          "o teste grátis",
+          async () => {
+            const [testeSemCartao, { data: assinatura }] = await Promise.all([
+              lerTesteGratis(supabase, tenantId),
+              supabase.from("subscriptions").select("status, created_at, stripe_customer_id").eq("tenant_id", tenantId).maybeSingle(),
+            ]);
+            let diasDeTeste: number | null = null;
+            const a = assinatura as Assinatura;
+            if (!testeSemCartao?.cartao_em && testeSemCartao) {
+              // Sem cartão: o aviso próprio, logo abaixo, cuida da contagem.
+            } else if (a && (a.status === "trial" || a.status === "trialing") && a.created_at) {
+              let fim = new Date(a.created_at).getTime() + 14 * 24 * 60 * 60 * 1000;
+              // Data real da Stripe (guardada por 10 minutos); se falhar, fica a conta de 14 dias.
+              try {
+                if (a.stripe_customer_id) fim = (await getFimDoTeste(a.stripe_customer_id)) ?? fim;
+              } catch {}
+              const dias = Math.ceil((fim - Date.now()) / (24 * 60 * 60 * 1000));
+              if (dias >= 0 && dias <= 60) diasDeTeste = dias;
+            }
+            return { testeSemCartao, diasDeTeste };
+          },
+          { testeSemCartao: null as TesteGratis | null, diasDeTeste: null as number | null },
+        )
+      : { testeSemCartao: null as TesteGratis | null, diasDeTeste: null as number | null },
+    // Consumo das conversas da IA no mês (avisos de 80/90/100%). Antes, credita compras de crédito já pagas
+    // que ainda não foram confirmadas (cliente que fechou a aba do pagamento antes de voltar).
+    ehDono
+      ? seguro("o uso da IA", async () => {
+          await reconciliarCreditos(supabase);
+          return await obterResumoUso(supabase);
+        }, null as ResumoUso | null)
+      : null,
+    // "Precisam de você" = cliente (ou robô pedindo ajuda) falou por último. Vale para dono e profissional.
+    seguro("conversas aguardando", async () => (await supabase.rpc("conversas_humano_resumo", { p_tenant: tenantId })).data, null),
+    // Pedidos esperando a aprovação da equipe.
+    seguro("pedidos", async () => (await supabase.from("pedidos").select("id", { count: "exact", head: true }).eq("tenant_id", tenantId).eq("status", "novo")).count ?? 0, 0),
+    // Tarefas e lembretes do CRM de hoje ou atrasados. A RLS limita o que cada usuário vê.
+    seguro("tarefas do CRM", () => resumoTarefasCrm(supabase), { hoje: 0, atrasadas: 0, mes: 0 }),
+    // Diagnóstico obrigatório do 1º acesso: só o dono responde.
+    ehDono ? seguro("o diagnóstico", async () => (await supabase.rpc("diagnostico_meu")).data, null) : null,
+    // Aviso de evolução (ponto de partida ou revisão de 6 meses): só vale quando não há diagnóstico pendente.
+    ehDono ? seguro("a evolução", async () => (await supabase.rpc("evolucao_pendencia")).data, null) : null,
+  ]);
 
-  // Intervenção humana pendente é o alerta mais crítico do app — cliente
-  // real esperando resposta agora — então vale tanto pro dono quanto pro
-  // profissional (os dois têm acesso a SAC) e nunca fica atrás de plano:
-  // segurança/reputação do negócio do cliente não é feature paga.
-  // "Precisam de você" = cliente (ou robô pedindo ajuda) falou por último. Conversa em que a equipe já
-  // respondeu (inclusive pelo celular) espera o cliente e não entra no alarme.
-  const { data: resumoHumano } = await supabase.rpc("conversas_humano_resumo", { p_tenant: perfil.tenant_id });
-  const { data: cfgBanner } = await supabase.from("bot_settings").select("banner_precisam").eq("tenant_id", perfil.tenant_id).maybeSingle();
-  const aguardandoHumano = cfgBanner?.banner_precisam === false ? 0 : Number((resumoHumano as { precisam?: number } | null)?.precisam ?? 0);
+  const roboStatus: "ativo" | "pausado" | "sem-whatsapp" | null = ehDono
+    ? !conta || conta.status !== "ativo"
+      ? "sem-whatsapp"
+      : botCfg?.bot_pausado
+        ? "pausado"
+        : "ativo"
+    : null;
+  const whatsappEmErro = ehDono && conta?.status === "erro";
+  const automacoesPausadasAte: string | null =
+    ehDono && conta?.automacoes_pausadas_ate && new Date(conta.automacoes_pausadas_ate) > new Date()
+      ? conta.automacoes_pausadas_ate
+      : null;
+  const testeSemCartao = teste.testeSemCartao;
+  const diasDeTeste = teste.diasDeTeste;
+  const aguardandoHumano = botCfg?.banner_precisam === false ? 0 : Number((resumoHumano as { precisam?: number } | null)?.precisam ?? 0);
 
-  // Pedidos esperando a aprovação da equipe (a tabela só tem linhas em negócios que vendem pelo robô).
-  let pedidosParaAprovar = 0;
-  try {
-    const { count } = await supabase.from("pedidos").select("id", { count: "exact", head: true }).eq("tenant_id", perfil.tenant_id).eq("status", "novo");
-    pedidosParaAprovar = count ?? 0;
-  } catch (err) {
-    console.error("[layout] falha ao contar pedidos", err);
-  }
-
-  // Tarefas e lembretes do CRM marcados para hoje (ou atrasados): sobem como aviso no topo e no sino.
-  // A RLS já limita: administrador vê as do negócio, usuário só as dele. Falha aqui nunca derruba a tela.
-  let tarefasCrm = { hoje: 0, atrasadas: 0, mes: 0 };
-  try {
-    tarefasCrm = await resumoTarefasCrm(supabase);
-  } catch (err) {
-    console.error("[layout] falha ao ler tarefas do CRM", err);
-  }
-
-  // Diagnóstico obrigatório do 1º acesso (negócios criados a partir de 24/11/2026): só o dono responde.
-  // Falha aqui nunca derruba a tela nem bloqueia o acesso.
   type DiagnosticoMeu = { obrigatorio: boolean; respostas: Respostas; etapa: number };
-  let diagnostico = null as DiagnosticoMeu | null;
-  if (role === "dono") {
-    try {
-      const { data } = await supabase.rpc("diagnostico_meu");
-      if (data && (data as { obrigatorio?: boolean }).obrigatorio) diagnostico = data as DiagnosticoMeu;
-    } catch (err) {
-      console.error("[layout] falha ao ler o diagnóstico", err);
-    }
-  }
-
-  // Aviso para o administrador: falta o ponto de partida ou a revisão de 6 meses venceu.
-  let evolucaoPendente: string | null = null;
-  if (role === "dono" && !diagnostico) {
-    const { data } = await supabase.rpc("evolucao_pendencia");
-    evolucaoPendente = (data as string | null) ?? null;
-  }
+  const diagnostico =
+    diagnosticoBruto && (diagnosticoBruto as { obrigatorio?: boolean }).obrigatorio ? (diagnosticoBruto as DiagnosticoMeu) : null;
+  const evolucaoPendente: string | null = !diagnostico ? ((evolucaoBruta as string | null) ?? null) : null;
 
   const diasSemCartao = testeSemCartao ? Math.max(0, Math.ceil((Date.parse(testeSemCartao.fim) - Date.now()) / 86400000)) : 0;
 
