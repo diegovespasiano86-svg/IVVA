@@ -11,6 +11,7 @@ import {
   baixarMidiaWhatsApp,
   erroDeContaWhatsApp,
   type WhatsAppCreds,
+  mostrarDigitando,
 } from "@/lib/whatsapp";
 import { buscarFontesDaResposta } from "@/lib/fontes-resposta";
 import { sincronizarGoogleAgenda } from "@/lib/google-agenda";
@@ -810,7 +811,7 @@ async function processarMensagemAdmin(params: {
 }
 
 /** Tempo para o cliente terminar de digitar antes de o robô responder. */
-const ESPERA_MENSAGENS_SEGUIDAS_MS = 5000;
+const ESPERA_MENSAGENS_SEGUIDAS_MS = 3000;
 
 async function chegouMensagemNova(supabase: SupabaseClient, internalSecret: string, conversationId: string, waMessageId: string | null) {
   if (!waMessageId) return false;
@@ -1032,6 +1033,17 @@ async function processarMensagem(params: {
   // Cliente que manda várias mensagens seguidas ("Oi" + "Boa noite" + a pergunta) recebe UMA resposta completa:
   // espera ele terminar de digitar; se chegou outra mensagem nesse tempo, quem responde é a mais recente,
   // que já enxerga todas no histórico. Vale para todos os negócios.
+  // Enquanto espera, já busca o que a IA vai precisar (horário, empresa, cadastro, modo sugerir), tudo ao mesmo tempo.
+  // Só com o robô respondendo direto (fora do modo "sugerir e aprovar") o cliente vê "digitando…" na hora.
+  const contextoIA = Promise.all([
+    supabase.rpc("ia_horario_texto", { p_secret: internalSecret, p_tenant_id: resultado.tenant_id }),
+    supabase.rpc("ia_usa_empresa", { p_secret: internalSecret, p_tenant_id: resultado.tenant_id }),
+    supabase.rpc("ia_regras_cadastro", { p_secret: internalSecret, p_tenant_id: resultado.tenant_id, p_contact_id: resultado.contact_id }),
+  ]);
+  const { data: modoSugerir } = await supabase.rpc("bot_modo_sugerir", { p_secret: internalSecret, p_tenant_id: resultado.tenant_id });
+  if (waMessageId && modoSugerir !== true) {
+    void mostrarDigitando({ phoneNumberId: resultado.whatsapp_phone_number_id, token: resultado.whatsapp_access_token }, waMessageId);
+  }
   if (await chegouMensagemNova(supabase, internalSecret, resultado.conversation_id, waMessageId)) return;
 
   // Limite mensal de conversas da IA deste negócio (por plano). Só chega aqui o que
@@ -1067,10 +1079,7 @@ async function processarMensagem(params: {
     return;
   }
 
-  const { data: horarioTexto } = await supabase.rpc("ia_horario_texto", { p_secret: internalSecret, p_tenant_id: resultado.tenant_id });
-  const { data: usaEmpresa } = await supabase.rpc("ia_usa_empresa", { p_secret: internalSecret, p_tenant_id: resultado.tenant_id });
-
-  const { data: cadastro } = await supabase.rpc("ia_regras_cadastro", { p_secret: internalSecret, p_tenant_id: resultado.tenant_id, p_contact_id: resultado.contact_id });
+  const [{ data: horarioTexto }, { data: usaEmpresa }, { data: cadastro }] = await contextoIA;
 
   const ctx: ContextoConversa = {
     tenantId: resultado.tenant_id,
@@ -1100,6 +1109,11 @@ async function processarMensagem(params: {
   let opcoesHorario: ResultadoIA["opcoesHorario"];
   let midias: ResultadoIA["midias"];
   let iaRespondeu = false;
+  // Fonte da resposta (itens da base ligados à pergunta): busca AO MESMO TEMPO que a IA pensa, para não atrasar o envio.
+  const ultimaDoCliente = [...resultado.historico].reverse().find((m) => m.remetente === "contato")?.conteudo ?? "";
+  const fontesPromise = buscarFontesDaResposta({ url: supabaseUrl, anon: anonKey, secret: internalSecret, tenantId: resultado.tenant_id, pergunta: ultimaDoCliente }).catch(
+    () => [] as Awaited<ReturnType<typeof buscarFontesDaResposta>>,
+  );
   try {
     const resultadoIA = await gerarRespostaWhatsApp(ctx, internalSecret, supabaseUrl, anonKey, imagemAnexada);
     resposta = resultadoIA.resposta;
@@ -1133,16 +1147,12 @@ async function processarMensagem(params: {
   }
 
   // Fonte da resposta (itens da base ligados à pergunta). Só quando a IA respondeu de fato; falha não trava o envio.
-  const ultimaDoCliente = [...resultado.historico].reverse().find((m) => m.remetente === "contato")?.conteudo ?? "";
-  const fontes = resposta.startsWith("Peço desculpa, tive um probleminha")
-    ? []
-    : await buscarFontesDaResposta({ url: supabaseUrl, anon: anonKey, secret: internalSecret, tenantId: resultado.tenant_id, pergunta: ultimaDoCliente });
+  const fontes = resposta.startsWith("Peço desculpa, tive um probleminha") ? [] : await fontesPromise;
 
   // Modo "sugerir e aprovar": o texto vira rascunho para o dono aprovar na conversa; nada sai para o cliente agora.
   // (Agendar e cancelar o robô já fez acima; o que passa por aprovação é a mensagem.)
   if (iaRespondeu) {
-    const { data: sugerir } = await supabase.rpc("bot_modo_sugerir", { p_secret: internalSecret, p_tenant_id: resultado.tenant_id });
-    if (sugerir === true) {
+    if (modoSugerir === true) {
       const { error } = await supabase.rpc("rascunho_registrar", {
         p_secret: internalSecret,
         p_conversation_id: resultado.conversation_id,

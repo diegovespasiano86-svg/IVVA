@@ -86,6 +86,25 @@ export function erroDeContaWhatsApp(err: unknown): boolean {
 // Mensagem de texto livre — só funciona dentro da janela de 24h desde a
 // última mensagem do cliente (regra da própria Meta). Usada quando um
 // humano assume a conversa.
+/**
+ * Marca a mensagem do cliente como lida e mostra "digitando…" no WhatsApp dele (some sozinho quando a
+ * resposta chega ou depois de ~25 s). Nunca trava o atendimento: qualquer falha é ignorada.
+ */
+export async function mostrarDigitando(creds: WhatsAppCreds, messageId: string) {
+  try {
+    await fetch(`https://graph.facebook.com/${GRAPH_API_VERSION}/${creds.phoneNumberId}/messages`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${creds.token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        messaging_product: "whatsapp",
+        status: "read",
+        message_id: messageId,
+        typing_indicator: { type: "text" },
+      }),
+    });
+  } catch {}
+}
+
 export async function sendWhatsAppText(
   creds: WhatsAppCreds,
   to: string,
