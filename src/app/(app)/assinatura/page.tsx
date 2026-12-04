@@ -29,6 +29,7 @@ const PLANOS = [
       "1 acesso (o seu)",
       "Dashboard básico",
       "Base de conhecimento pronta pro seu nicho",
+      "Central de SAC + avaliações",
     ],
   },
   {
@@ -41,7 +42,6 @@ const PLANOS = [
       "Tudo do Essencial",
       "Calendários múltiplos + comissão automática",
       "2 acessos, cada um com a sua agenda",
-      "Central de SAC + avaliações",
       "Reengajamento e recall automático",
       "Fila de espera inteligente",
       "Controle de estoque",

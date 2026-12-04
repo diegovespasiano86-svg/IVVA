@@ -5,6 +5,8 @@ import "./whats.css";
 import { estadoRobo } from "@/lib/robo-atendimento";
 
 const JANELA_MS = 24 * 60 * 60 * 1000;
+// Motivos em que a conversa foi para uma pessoa sem o robô pedir ajuda: não é chamado de SAC.
+const NAO_E_SAC = /^(administrador (atendeu|respondeu)|assumida pelo|atendimento só humano|silenciado|fora do horário)/i;
 
 export default async function InboxLayout({ children }: { children: React.ReactNode }) {
   const supabase = await createClient();
@@ -62,7 +64,8 @@ export default async function InboxLayout({ children }: { children: React.ReactN
       nome: contato?.nome ?? "Contato",
       telefone: contato?.telefone ?? null,
       status: c.status as InboxItem["status"],
-      sac: !!c.handoff_motivo,
+      // SAC = o robô pediu ajuda. Dono/equipe que respondeu (celular ou app) não é SAC.
+      sac: !!c.handoff_motivo && !NAO_E_SAC.test(c.handoff_motivo),
       previa: u?.conteudo ?? null,
       autor: u?.remetente ?? null,
       quando: u?.created_at ?? c.updated_at ?? c.created_at,

@@ -29,7 +29,8 @@ export type Recurso =
 const RECURSO_PLANO_MINIMO: Record<Recurso, PlanoId> = {
   calendarios_multiplos: "profissional",
   comissao_automatica: "profissional",
-  sac_avaliacoes: "profissional",
+  // SAC é de todos os planos (decisão do Vespa, 03/12): cliente esperando atendimento não fica atrás de plano.
+  sac_avaliacoes: "essencial",
   reengajamento_automatico: "profissional",
   fila_espera: "profissional",
   cancelamento_pelo_chat: "profissional",
