@@ -132,7 +132,7 @@ export default async function IvvaHojePage() {
           <section className="card px-5 py-4">
             <p className="text-[14px] font-bold">❓ Pergunta do dia</p>
             <p className="mt-1 text-[13px] leading-snug">{pergunta ? `“${pergunta}”` : "Nenhuma pergunta esperando resposta."}</p>
-            <Link href="/base-conhecimento" className="mt-2 inline-block text-[12.5px] font-bold text-purple">Ensinar o robô →</Link>
+            <Link href="/base-conhecimento" className="mt-2 inline-block text-[12.5px] font-bold text-purple">Abrir a Base de conhecimento →</Link>
           </section>
           <section className="card px-5 py-4">
             <p className="mb-1.5 text-[14px] font-bold">✨ Sugestões da semana</p>

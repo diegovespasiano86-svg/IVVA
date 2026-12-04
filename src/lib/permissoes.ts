@@ -44,7 +44,7 @@ export const AREAS: { id: Area; nome: string; explica: string; padrao: Nivel; op
   {
     id: "robo",
     nome: "Robô e base de conhecimento",
-    explica: "Ensinar o robô, jeito de atender, regras, automações, fotos e vídeos e o simulador.",
+    explica: "Base de conhecimento, jeito de atender, regras, automações, fotos e vídeos e o simulador.",
     padrao: "ver",
     opcoes: NAO_VER_MEXER,
   },

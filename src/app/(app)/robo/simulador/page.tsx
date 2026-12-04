@@ -23,7 +23,7 @@ export default async function SimuladorPage() {
           <span className="font-bold text-ink">Modo teste seguro.</span> Nada é enviado por WhatsApp, nenhum agendamento é criado e nenhuma cobrança é gerada. Os horários e preços que ela
           consulta são os reais. Respostas erradas? Ajuste em{" "}
           <Link href="/base-conhecimento" className="font-bold text-purple underline-offset-2 hover:underline">
-            Ensinar
+            Base de conhecimento
           </Link>{" "}
           ou{" "}
           <Link href="/robo" className="font-bold text-purple underline-offset-2 hover:underline">

@@ -3,7 +3,7 @@ import { Bot, FlaskConical, GraduationCap, Images, MessageCircle, ShoppingBag, S
 import PageHeader from "@/components/page-header";
 
 const ABAS = [
-  { href: "/base-conhecimento", rotulo: "Ensinar", icone: GraduationCap, sobre: "Tudo o que o robô sabe sobre o seu negócio." },
+  { href: "/base-conhecimento", rotulo: "Base de conhecimento", icone: GraduationCap, sobre: "Tudo o que o robô sabe sobre o seu negócio." },
   { href: "/midias", rotulo: "Fotos e vídeos", icone: Images, sobre: "O que o robô mostra no WhatsApp, e quando." },
   { href: "/robo", rotulo: "Jeito de atender", icone: MessageCircle, sobre: "Como ele se apresenta e conversa com seus clientes." },
   { href: "/robo/regras", rotulo: "Regras do robô", icone: SlidersHorizontal, sobre: "Quando atende, chama você, pergunta, vende, resgata e encerra." },
