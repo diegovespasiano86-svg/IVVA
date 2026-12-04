@@ -27,7 +27,7 @@ export async function POST(request: NextRequest) {
   const pergunta = typeof corpo.pergunta === "string" ? corpo.pergunta.slice(0, 300) : "";
   if (!caminhoDoNegocio(fonte, tenantId) || indice < 0) return erro("Pedido inválido.");
 
-  // Proteção contra uso automatizado; folgada para materiais grandes.
+  // Só conta o uso: organizar a base não tem limite (a função do banco sempre libera este tipo).
   const { data: liberado } = await supabase.rpc("ia_registrar_uso", { p_tipo: "organizar_informacoes", p_limite: 2000 });
   if (liberado !== true) return erro("Você atingiu o limite diário desta função. Tente amanhã.", 429);
 
