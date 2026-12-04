@@ -26,9 +26,10 @@ export async function updateSession(request: NextRequest) {
     },
   );
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // getClaims confere a assinatura do login aqui mesmo (chaves assimétricas do Supabase), sem ir ao
+  // servidor de autenticação a cada clique; renova a sessão quando o token vence, como o getUser fazia.
+  const { data: claimsData } = await supabase.auth.getClaims();
+  const user = claimsData?.claims?.sub ? { id: claimsData.claims.sub as string } : null;
 
   const { pathname } = request.nextUrl;
 
