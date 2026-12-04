@@ -2,14 +2,12 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { organizarInformacoes } from "@/lib/organizador";
-import { chaveTexto, ehExemploGenerico, MAX_TEXTO_ORGANIZAR, normalizarPlano, totalDoPlano, type Plano } from "@/lib/organizador-plano";
+import { chaveTexto, dividirEmPartes, ehExemploGenerico, normalizarPlano, PARTES_POR_LOTE } from "@/lib/organizador-plano";
+import { caminhoDoNegocio, nomeSeguro } from "@/lib/leitura-base";
 import { bloqueioNovoProfissional } from "@/lib/limite-profissionais";
 import { importarItens } from "../catalogo/importar-actions";
 import { pode } from "@/lib/permissoes";
 
-// Limite do envio de formulário (ver next.config.ts) com folga para o restante do formulário.
-const TAMANHO_MAX = 4 * 1024 * 1024 - 50_000;
 
 type Sb = Awaited<ReturnType<typeof createClient>>;
 
@@ -49,73 +47,76 @@ async function arquivarTextoCorrido(supabase: Sb, tenantId: string, id: string):
   return apagado.error ? falhou : null;
 }
 
-export type LeituraState = { plano: Plano | null; erro: string | null; aviso: string | null; arquivoId: string | null };
+export type Envio = { caminho: string; token: string } | { erro: string };
 
-const falha = (erro: string): LeituraState => ({ plano: null, erro, aviso: null, arquivoId: null });
-
-/** Lê texto e/ou arquivo e devolve o que entendeu PARA REVISÃO. Não altera nada na configuração. */
-export async function lerInformacoes(formData: FormData): Promise<LeituraState> {
+/** Endereço para o navegador mandar o arquivo DIRETO ao armazenamento (sem passar pelo limite do servidor). */
+export async function iniciarEnvio(nome: string): Promise<Envio> {
   const supabase = await createClient();
   const tenantId = await dono(supabase);
-  if (!tenantId) return falha("Só o dono do negócio pode configurar o robô.");
+  if (!tenantId) return { erro: "Só o dono do negócio pode configurar o robô." };
+  const caminho = `${tenantId}/${crypto.randomUUID()}-${nomeSeguro(nome)}`;
+  const { data, error } = await supabase.storage.from("base-conhecimento").createSignedUploadUrl(caminho);
+  if (error || !data) {
+    console.error("[organizar] envio", error?.message);
+    return { erro: "Não consegui preparar o envio. Tente de novo." };
+  }
+  return { caminho, token: data.token };
+}
 
-  let texto = String(formData.get("texto") ?? "").trim();
-  const pergunta = String(formData.get("pergunta") ?? "").slice(0, 300);
-  const arquivo = formData.get("arquivo");
-  const temArquivo = arquivo instanceof File && arquivo.size > 0;
-  if (!texto && !temArquivo) return falha("Cole um texto ou escolha um arquivo.");
+export type Preparo = { erro: string | null; fonte: string | null; pdf: boolean; lotes: number; arquivoId: string | null };
 
-  let pdfBase64: string | undefined;
-  let arquivoId: string | null = null;
+const falhaPreparo = (erro: string): Preparo => ({ erro, fonte: null, pdf: false, lotes: 0, arquivoId: null });
+
+/**
+ * O arquivo já está guardado: extrai o texto, registra em Arquivos enviados (histórico do cliente)
+ * e diz em quantos lotes a Ivva vai ler. Não altera nada na configuração do robô.
+ */
+export async function prepararLeitura(entrada: { caminho: string; nome: string; registrar: boolean }): Promise<Preparo> {
+  const supabase = await createClient();
+  const tenantId = await dono(supabase);
+  if (!tenantId) return falhaPreparo("Só o dono do negócio pode configurar o robô.");
+  if (!caminhoDoNegocio(entrada.caminho, tenantId)) return falhaPreparo("Arquivo inválido.");
+
+  const nome = entrada.nome.toLowerCase();
+  if (nome.endsWith(".doc")) return falhaPreparo("Arquivo .doc (Word antigo) não é aceito. Salve como .docx ou PDF e envie de novo.");
+  const ehPdf = nome.endsWith(".pdf");
+  if (!ehPdf && !/\.(docx|txt|csv|md)$/.test(nome)) return falhaPreparo("Formato não aceito. Envie PDF, Word (.docx), .txt ou .csv.");
+
   try {
-    if (temArquivo) {
-      if (arquivo.size > TAMANHO_MAX) return falha("Arquivo grande demais (máximo 4 MB). Divida em partes ou cole o texto.");
-      const nome = arquivo.name.toLowerCase();
-      if (nome.endsWith(".doc")) return falha("Arquivo .doc (Word antigo) não é aceito. Salve como .docx ou PDF e envie de novo.");
-      const buffer = Buffer.from(await arquivo.arrayBuffer());
+    const baixado = await supabase.storage.from("base-conhecimento").download(entrada.caminho);
+    if (baixado.error || !baixado.data) return falhaPreparo("Não encontrei o arquivo enviado. Envie de novo.");
+    const buffer = Buffer.from(await baixado.data.arrayBuffer());
 
-      if (nome.endsWith(".pdf")) pdfBase64 = buffer.toString("base64");
-      else if (nome.endsWith(".docx")) {
-        const mammoth = await import("mammoth");
-        texto = [texto, (await mammoth.extractRawText({ buffer })).value].filter(Boolean).join("\n\n");
-      } else if (nome.endsWith(".txt") || nome.endsWith(".csv") || nome.endsWith(".md")) {
-        texto = [texto, buffer.toString("utf-8")].filter(Boolean).join("\n\n");
-      } else return falha("Formato não aceito. Envie PDF, Word (.docx), .txt ou .csv.");
-
-      // O arquivo original fica na lista de enviados, mesmo que a leitura falhe depois.
-      const storagePath = `${tenantId}/${crypto.randomUUID()}-${arquivo.name.replace(/[^\w.\-]+/g, "_")}`;
-      await supabase.storage.from("base-conhecimento").upload(storagePath, buffer, { contentType: arquivo.type || "application/octet-stream" });
+    let arquivoId: string | null = null;
+    if (entrada.registrar) {
       const { data } = await supabase
         .from("knowledge_files")
-        .insert({ tenant_id: tenantId, nome_arquivo: arquivo.name, storage_path: storagePath, tamanho_bytes: arquivo.size, status: "processado", erro: null })
+        .insert({ tenant_id: tenantId, nome_arquivo: entrada.nome, storage_path: entrada.caminho, tamanho_bytes: buffer.length, status: "processado", erro: null })
         .select("id")
         .single();
       arquivoId = data?.id ?? null;
     }
 
-    if (texto.length > MAX_TEXTO_ORGANIZAR) {
-      return falha(`Texto muito grande (${texto.length.toLocaleString("pt-BR")} caracteres). Envie em partes de até ${MAX_TEXTO_ORGANIZAR.toLocaleString("pt-BR")}.`);
-    }
+    // PDF: a Ivva lê o próprio arquivo (inclusive digitalizado).
+    if (ehPdf) return { erro: null, fonte: entrada.caminho, pdf: true, lotes: 1, arquivoId };
 
-    const { data: liberado } = await supabase.rpc("ia_registrar_uso", { p_tipo: "organizar_informacoes", p_limite: 40 });
-    if (liberado !== true) return falha("Você atingiu o limite diário desta função. Tente amanhã.");
+    let texto: string;
+    let fonte = entrada.caminho;
+    if (nome.endsWith(".docx")) {
+      const mammoth = await import("mammoth");
+      texto = (await mammoth.extractRawText({ buffer })).value;
+      // O texto extraído fica guardado ao lado, para cada lote não reabrir o Word.
+      fonte = `${tenantId}/leitura/${crypto.randomUUID()}.txt`;
+      const copia = await supabase.storage.from("base-conhecimento").upload(fonte, Buffer.from(texto, "utf-8"), { contentType: "text/plain" });
+      if (copia.error) return falhaPreparo("Não consegui preparar a leitura do arquivo. Tente de novo.");
+    } else texto = buffer.toString("utf-8");
 
-    const { plano, truncado } = await organizarInformacoes({ texto, pdfBase64, pergunta: pergunta || undefined });
-    if (totalDoPlano(plano) === 0) {
-      return {
-        ...falha("Não encontrei informações do negócio nesse conteúdo. Escreva com um pouco mais de detalhe."),
-        plano: plano.naoPreenchido.length ? plano : null,
-      };
-    }
-    return {
-      plano,
-      erro: null,
-      aviso: truncado ? "O conteúdo era muito longo e a leitura parou antes do fim. Revise e envie o que faltou separado." : null,
-      arquivoId,
-    };
+    const lotes = Math.ceil(dividirEmPartes(texto.trim()).length / PARTES_POR_LOTE);
+    if (lotes === 0) return { ...falhaPreparo("O arquivo está vazio ou não tem texto."), arquivoId };
+    return { erro: null, fonte, pdf: false, lotes, arquivoId };
   } catch (e) {
-    console.error("[organizar] falha na leitura", tenantId, e);
-    return falha("Não consegui ler agora. Seu texto continua aí: tente de novo em instantes.");
+    console.error("[organizar] preparo", tenantId, e);
+    return falhaPreparo("Não consegui abrir o arquivo agora. Tente de novo em instantes.");
   }
 }
 
@@ -200,14 +201,21 @@ export async function aplicarInformacoes(bruto: unknown, opcoes: OpcoesAplicacao
   // 3. Catálogo: só entra com preço definido (item sem preço o robô cotaria como R$ 0).
   const comPreco = p.itens.filter((i) => i.preco !== null);
   if (comPreco.length) {
-    const r = await importarItens(
-      comPreco.map((i) => ({ nome: i.nome, tipo: i.tipo === "servico" ? "servico" : "venda", categoria: i.categoria, preco: String(i.preco), duracao: i.duracao ? String(i.duracao) : "" })),
-    );
-    if (!r.ok) problemas.push(r.erro ?? "Não consegui cadastrar o catálogo.");
-    else {
-      if (r.inseridos) feitos.push(plural(r.inseridos, "item no catálogo", "itens no catálogo"));
-      if (r.jaExistiam) feitos.push(plural(r.jaExistiam, "item que já estava no catálogo", "itens que já estavam no catálogo"));
+    // O importador aceita até 500 por vez: catálogo grande vai em partes.
+    let inseridos = 0;
+    let jaExistiam = 0;
+    for (let i = 0; i < comPreco.length; i += 500) {
+      const r = await importarItens(
+        comPreco.slice(i, i + 500).map((i) => ({ nome: i.nome, tipo: i.tipo === "servico" ? "servico" : "venda", categoria: i.categoria, preco: String(i.preco), duracao: i.duracao ? String(i.duracao) : "" })),
+      );
+      if (!r.ok) problemas.push(r.erro ?? "Não consegui cadastrar o catálogo.");
+      else {
+        inseridos += r.inseridos ?? 0;
+        jaExistiam += r.jaExistiam ?? 0;
+      }
     }
+    if (inseridos) feitos.push(plural(inseridos, "item no catálogo", "itens no catálogo"));
+    if (jaExistiam) feitos.push(plural(jaExistiam, "item que já estava no catálogo", "itens que já estavam no catálogo"));
   }
 
   // Preços que o dono mandou trocar na auditoria.
@@ -245,13 +253,16 @@ export async function aplicarInformacoes(bruto: unknown, opcoes: OpcoesAplicacao
   ];
   let baseSalva = true;
   if (novosFatos.length) {
-    const { data: existentes } = await supabase.from("knowledge_base").select("conteudo").limit(5000);
+    const { data: existentes } = await supabase.from("knowledge_base").select("conteudo").limit(20000);
     const jaTem = new Set((existentes ?? []).map((e) => chaveTexto(e.conteudo)));
     const novos = novosFatos.filter((f) => !jaTem.has(chaveTexto(f.texto)));
     if (novos.length) {
-      const { error } = await supabase
-        .from("knowledge_base")
-        .insert(novos.map((f) => ({ tenant_id: tenantId, tipo: opcoes.arquivoId ? "arquivo" : "texto", conteudo: f.texto, categoria: f.categoria })));
+      let error: { message: string } | null = null;
+      for (let i = 0; i < novos.length && !error; i += 500) {
+        ({ error } = await supabase
+          .from("knowledge_base")
+          .insert(novos.slice(i, i + 500).map((f) => ({ tenant_id: tenantId, tipo: opcoes.arquivoId ? "arquivo" : "texto", conteudo: f.texto, categoria: f.categoria }))));
+      }
       if (error) {
         console.error("[organizar] base", error.message);
         baseSalva = false;

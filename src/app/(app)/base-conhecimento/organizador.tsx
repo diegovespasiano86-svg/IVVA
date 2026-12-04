@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
-import { CheckCircle2, FileUp, Wand2 } from "lucide-react";
+import { CheckCircle2, FileUp, Wand2, X } from "lucide-react";
 import { CATEGORIAS } from "@/lib/blocos-conhecimento";
-import { MAX_TEXTO_ORGANIZAR, totalDoPlano, type Plano } from "@/lib/organizador-plano";
-import { aplicarInformacoes, lerInformacoes, type OpcoesAplicacao, type ResultadoAplicacao } from "./organizar-actions";
+import { juntarPlanos, totalDoPlano, type Plano } from "@/lib/organizador-plano";
+import { createClient } from "@/lib/supabase/client";
+import { aplicarInformacoes, iniciarEnvio, prepararLeitura, type OpcoesAplicacao, type Preparo, type ResultadoAplicacao } from "./organizar-actions";
 import { paresDoPlano, type DadosAtuais, type Par } from "@/lib/duplicados";
 import { carregarParaAuditoria } from "./auditoria-actions";
 import { conjuntoDispensados, dispensar } from "./dispensados";
@@ -12,6 +13,8 @@ import PopupDuplicados, { type Decisao } from "./popup-duplicados";
 import { CHAVE_TEXTO_COLADO, EVENTO_ORGANIZAR, type PedidoOrganizar } from "./evento-organizar";
 
 const DIAS = ["Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo"];
+/** Lotes lidos ao mesmo tempo: rápido em material grande sem sobrecarregar. */
+const LEITURAS_AO_MESMO_TEMPO = 3;
 const CAMPO = "w-full rounded-[8px] border border-border bg-surface px-2.5 py-1.5 text-[12.5px]";
 
 type Props = {
@@ -53,34 +56,109 @@ export default function Organizador({ pergunta, placeholder, linhas = 6, permiti
   const [resultado, setResultado] = useState<ResultadoAplicacao | null>(null);
   const [ids, setIds] = useState<{ arquivoId: string | null; substituirId: string | null }>({ arquivoId: null, substituirId: null });
   const [lendo, iniciarLeitura] = useTransition();
+  const [progresso, setProgresso] = useState<{ feitos: number; total: number } | null>(null);
   const [salvando, iniciarSalvar] = useTransition();
   const [revisao, setRevisao] = useState<{ pares: Par[]; plano: Plano; atuais: DadosAtuais; substituirId: string | null } | null>(null);
   // O texto corrido que está sendo organizado: vale também se a leitura for repetida pelo botão.
   const origem = useRef<PedidoOrganizar | null>(null);
   const caixa = useRef<HTMLDivElement>(null);
   const seletor = useRef<HTMLInputElement>(null);
+  const enviados = useRef(new WeakMap<File, Preparo>());
+
+  async function enviar(blob: Blob, nome: string, registrar: boolean) {
+    const envio = await iniciarEnvio(nome);
+    if ("erro" in envio) throw new Error(envio.erro);
+    const subida = await createClient().storage.from("base-conhecimento").uploadToSignedUrl(envio.caminho, envio.token, blob, {
+      contentType: blob.type || "application/octet-stream",
+    });
+    if (subida.error) throw new Error("Não consegui enviar o arquivo. Confira a internet e tente de novo.");
+    const preparo = await prepararLeitura({ caminho: envio.caminho, nome, registrar });
+    if (preparo.erro || !preparo.fonte) throw new Error(preparo.erro ?? "Não consegui abrir o arquivo.");
+    return preparo;
+  }
 
   function ler(conteudo: string, anexo: File | null, substituirId: string | null) {
     setErro(null);
     setAviso(null);
     setResultado(null);
     setPlano(null);
+    setProgresso(null);
     iniciarLeitura(async () => {
-      const fd = new FormData();
-      fd.set("texto", conteudo);
-      if (pergunta) fd.set("pergunta", pergunta);
-      if (anexo) fd.set("arquivo", anexo);
       try {
-        const r = await lerInformacoes(fd);
-        setErro(r.erro);
-        setAviso(r.aviso);
-        setPlano(r.plano);
+        // Tudo vai direto para o armazenamento do negócio e fica em Arquivos enviados (histórico do cliente).
+        // A resposta a uma dica e o texto que já está na base não viram arquivo novo.
+        const fontes: Preparo[] = [];
+        let arquivoId: string | null = null;
+        if (anexo) {
+          // O mesmo arquivo lido de novo não é enviado (nem registrado) outra vez.
+          const p = enviados.current.get(anexo) ?? (await enviar(anexo, anexo.name, true));
+          enviados.current.set(anexo, p);
+          fontes.push(p);
+          arquivoId = p.arquivoId;
+        }
+        if (conteudo.trim()) {
+          const agora = new Date().toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" }).replace(/[/:]/g, "-").replace(", ", " ");
+          const p = await enviar(new Blob([conteudo], { type: "text/plain;charset=utf-8" }), `Texto colado ${agora}.txt`, !pergunta && !substituirId);
+          fontes.push(p);
+          arquivoId ??= p.arquivoId;
+        }
+
+        const lotes = fontes.flatMap((f) => Array.from({ length: f.lotes }, (_, indice) => ({ fonte: f.fonte!, pdf: f.pdf, indice })));
+        let feitos = 0;
+        let falhas = 0;
+        let ultimoErro: string | null = null;
+        let truncado = false;
+        const planos: Plano[] = [];
+        setProgresso({ feitos: 0, total: lotes.length });
+        const fila = [...lotes];
+        const trabalhador = async () => {
+          for (let lote = fila.shift(); lote; lote = fila.shift()) {
+            try {
+              const res = await fetch("/api/base-conhecimento/ler-lote", {
+                method: "POST",
+                headers: { "content-type": "application/json" },
+                body: JSON.stringify({ ...lote, pergunta }),
+              });
+              const r = await res.json().catch(() => ({ erro: "Não consegui ler esta parte agora." }));
+              if (!res.ok || r.erro) {
+                falhas++;
+                ultimoErro = r.erro ?? null;
+                if (res.status === 401 || res.status === 403 || res.status === 429) fila.length = 0;
+              } else {
+                planos.push(r.plano as Plano);
+                truncado ||= Boolean(r.truncado);
+              }
+            } catch {
+              falhas++;
+            }
+            feitos++;
+            setProgresso({ feitos, total: lotes.length });
+          }
+        };
+        await Promise.all(Array.from({ length: Math.min(LEITURAS_AO_MESMO_TEMPO, lotes.length) }, trabalhador));
+
+        const juntos = juntarPlanos(planos);
+        if (totalDoPlano(juntos) === 0) {
+          setErro(ultimoErro ?? (falhas ? "Não consegui ler agora. Seu texto continua aí: tente de novo em instantes." : "Não encontrei informações do negócio nesse conteúdo. Escreva com um pouco mais de detalhe."));
+          setPlano(juntos.naoPreenchido.length ? juntos : null);
+        } else {
+          setPlano(juntos);
+          if (falhas) setAviso(`${falhas} de ${lotes.length} partes não puderam ser lidas. Revise o que veio e clique em Organizar de novo para tentar o restante.`);
+          else if (truncado) setAviso("Uma parte era longa demais e a leitura parou antes do fim. Revise e envie o que faltou separado.");
+        }
         setFora(new Set());
-        setIds({ arquivoId: r.arquivoId, substituirId });
-      } catch {
-        setErro("A leitura demorou demais ou falhou. Seu texto continua aí: tente de novo, em partes menores se for muito grande.");
+        setIds({ arquivoId, substituirId });
+      } catch (e) {
+        setErro(e instanceof Error && e.message ? e.message : "A leitura falhou. Seu texto continua aí: tente de novo.");
+      } finally {
+        setProgresso(null);
       }
     });
+  }
+
+  function tirarArquivo() {
+    setArquivo(null);
+    if (seletor.current) seletor.current.value = "";
   }
 
   useEffect(() => {
@@ -227,19 +305,31 @@ export default function Organizador({ pergunta, placeholder, linhas = 6, permiti
           <Wand2 size={15} /> {lendo ? "Lendo e separando…" : pergunta ? "Enviar resposta" : "Organizar com a Ivva"}
         </button>
         {permitirArquivo && (
-          <label className="btn btn-secondary btn-md cursor-pointer !mb-0">
-            <FileUp size={15} />
-            <span className="max-w-[220px] truncate">{arquivo?.name ?? "Enviar arquivo"}</span>
-            <input ref={seletor} type="file" className="hidden" accept=".pdf,.docx,.txt,.csv,.md" onChange={(e) => setArquivo(e.target.files?.[0] ?? null)} />
-          </label>
-        )}
-        {texto.length > MAX_TEXTO_ORGANIZAR * 0.8 && (
-          <span className="text-[11.5px] text-ink-faint">
-            {texto.length.toLocaleString("pt-BR")} de {MAX_TEXTO_ORGANIZAR.toLocaleString("pt-BR")} caracteres
-          </span>
+          <>
+            <label className={`btn btn-secondary btn-md !mb-0 ${lendo ? "pointer-events-none opacity-60" : "cursor-pointer"}`}>
+              <FileUp size={15} />
+              <span className="max-w-[220px] truncate">{arquivo ? "Trocar arquivo" : "Enviar arquivo"}</span>
+              <input ref={seletor} type="file" className="hidden" accept=".pdf,.docx,.txt,.csv,.md" onChange={(e) => setArquivo(e.target.files?.[0] ?? null)} />
+            </label>
+            {arquivo && (
+              <span className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-border bg-surface px-3 py-1 text-[12px] font-semibold">
+                <span className="max-w-[220px] truncate">{arquivo.name}</span>
+                <span className="text-ink-faint">{(arquivo.size / 1048576).toFixed(1)} MB</span>
+                <button type="button" onClick={tirarArquivo} disabled={lendo} className="flex h-5 w-5 items-center justify-center rounded-full text-ink-faint hover:bg-coral/10 hover:text-coral" title="Remover arquivo" aria-label="Remover arquivo">
+                  <X size={13} />
+                </button>
+              </span>
+            )}
+          </>
         )}
       </div>
-      {lendo && <p className="mt-2 text-[12.5px] text-ink-soft" role="status">Pode levar até um minuto em textos grandes.</p>}
+      {lendo && (
+        <p className="mt-2 text-[12.5px] text-ink-soft" role="status">
+          {progresso && progresso.total > 1
+            ? `Lendo parte ${Math.min(progresso.feitos + 1, progresso.total)} de ${progresso.total}… Material grande leva alguns minutos; não feche esta tela.`
+            : "Enviando e lendo… Pode levar até um minuto."}
+        </p>
+      )}
       {erro && <p role="alert" className="mt-3 text-[12.5px] font-semibold text-coral">{erro}</p>}
       {aviso && <p className="mt-3 text-[12.5px] font-semibold text-amber">{aviso}</p>}
 

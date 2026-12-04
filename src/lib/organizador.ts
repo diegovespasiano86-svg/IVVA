@@ -11,7 +11,9 @@ const SYSTEM = `Você organiza o material que o dono de um negócio enviou para 
 
 Regras:
 - Use somente o que está no material. Nunca invente, complete ou deduza preço, horário, prazo, nome ou política.
-- Não perca informação: tudo que for útil precisa aparecer em algum campo.
+- Não perca informação: tudo que for útil para atender e vender precisa aparecer em algum campo.
+- Deixe de fora o que não ajuda o atendente: anotações internas, rascunhos, conversas soltas, textos repetidos, cabeçalhos e rodapés, índices, números de página, termos jurídicos genéricos e assuntos que não são do negócio.
+- O material pode ser só uma parte de um documento maior: registre o que estiver nesta parte, sem comentar o que falta.
 - assistente: nome de quem atende, tom de voz, horário de atendimento humano e antecedência mínima para agendar (em horas). Preencha apenas o que o dono definiu.
 - regras: instruções sobre COMO o atendente deve agir (como se apresentar, o que perguntar, o que nunca fazer, quando chamar uma pessoa). Uma instrução por item, completa, escrita como ordem ao atendente.
 - horarios: dias e horas de funcionamento ou de agendamento do negócio, um por dia (1=segunda ... 7=domingo), formato HH:MM. Se houver intervalo, use a primeira abertura e o último fechamento e descreva o intervalo em um fato. Prazos de pedido ou rotas de entrega não são horário: viram fato.

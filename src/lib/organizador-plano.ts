@@ -2,7 +2,10 @@
 // Sem dependência de servidor: o navegador usa para a revisão e o servidor REVALIDA antes de gravar.
 import { CATEGORIA_IDS, classificar, type CategoriaId } from "@/lib/blocos-conhecimento";
 
+/** Tamanho de cada pedaço de texto salvo como bloco (o organizador lê textos de qualquer tamanho, em lotes). */
 export const MAX_TEXTO_ORGANIZAR = 40_000;
+/** Pedaços lidos em paralelo por pedido (cada pedido cabe no tempo do servidor). */
+export const PARTES_POR_LOTE = 8;
 
 export type ItemPlano = { nome: string; tipo: "servico" | "venda"; preco: number | null; duracao: number | null; categoria: string };
 export type HorarioPlano = { dia: number; abre: string; fecha: string };
@@ -105,16 +108,16 @@ export function normalizarPlano(bruto: unknown): Plano {
       horarioHumano: texto(a.horarioHumano, 200),
       antecedenciaHoras: antecedencia === null ? null : Math.round(antecedencia),
     },
-    regras: semRepetir(lista(b.regras).map((r) => texto(r, 600).replace(/\s*\n\s*/g, " ")), chaveTexto, 80),
+    regras: semRepetir(lista(b.regras).map((r) => texto(r, 600).replace(/\s*\n\s*/g, " ")), chaveTexto, 500),
     horarios: semRepetir(
       horarios.filter((h) => h.dia > 0 && HHMM.test(h.abre) && HHMM.test(h.fecha) && h.fecha > h.abre),
       (h) => String(h.dia),
       7,
     ).sort((x, y) => x.dia - y.dia),
-    itens: semRepetir(itens, (i) => (i.nome ? `${i.tipo}|${chaveTexto(i.nome)}` : ""), 300),
-    equipe: semRepetir(lista(b.equipe).map((n) => texto(n, 80)), chaveTexto, 30),
-    fatos: semRepetir(fatos, (f) => chaveTexto(f.texto), 300),
-    naoPreenchido: semRepetir(lista(b.naoPreenchido).map((n) => texto(n, 160)), chaveTexto, 30),
+    itens: semRepetir(itens, (i) => (i.nome ? `${i.tipo}|${chaveTexto(i.nome)}` : ""), 3000),
+    equipe: semRepetir(lista(b.equipe).map((n) => texto(n, 80)), chaveTexto, 100),
+    fatos: semRepetir(fatos, (f) => chaveTexto(f.texto), 5000),
+    naoPreenchido: semRepetir(lista(b.naoPreenchido).map((n) => texto(n, 160)), chaveTexto, 200),
   };
 }
 
