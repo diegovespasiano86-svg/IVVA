@@ -67,7 +67,7 @@ export default function GuiaIvva({ guia }: { guia: Guia }) {
       {guia.exemplosGenericos > 0 && (
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-amber/40 bg-amber/5 px-3.5 py-2.5">
           <p className="text-[12.5px]">
-            Há {guia.exemplosGenericos} {guia.exemplosGenericos === 1 ? "texto de exemplo" : "textos de exemplo"} do cadastro na sua base. Eles confundem o robô.
+            Há {guia.exemplosGenericos} {guia.exemplosGenericos === 1 ? "texto de exemplo" : "textos de exemplo"} do modelo do seu ramo. O robô não usa exemplos: use como ideia, edite o que for verdade no seu negócio (aí passa a valer) e apague o resto.
           </p>
           <button type="button" disabled={removendo} onClick={() => remover(async () => removerExemplos())} className="btn btn-secondary btn-sm">
             {removendo ? "Apagando…" : "Apagar exemplos"}

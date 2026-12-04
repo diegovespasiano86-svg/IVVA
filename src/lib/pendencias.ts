@@ -31,7 +31,7 @@ export async function carregarPendencias(supabase: SupabaseClient): Promise<Pend
     supabase.from("knowledge_base").select("conteudo, categoria, tipo").limit(1000),
     supabase.from("professionals").select("id", { count: "exact", head: true }),
     supabase.from("whatsapp_accounts").select("status").maybeSingle(),
-    supabase.from("products").select("id", { count: "exact", head: true }).neq("tipo", "insumo").gt("preco", 0),
+    supabase.from("products").select("id", { count: "exact", head: true }).neq("tipo", "insumo").eq("ativo", true).gt("preco", 0),
   ]);
 
   const temas = new Set<string>();

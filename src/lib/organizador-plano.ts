@@ -44,9 +44,12 @@ export const totalDoPlano = (p: Plano) =>
 export const chaveTexto = (t: string) =>
   t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").replace(/[.;!\s]+$/, "").trim();
 
-/** Exemplos genéricos do cadastro ("Descreva aqui...") não são informação do negócio. */
-export const ehExemploGenerico = (conteudo: string, tipo?: string | null) =>
-  tipo === "template" && /^(descreva aqui|edite ou apague|informe |explique |liste )/i.test(conteudo.trim());
+/**
+ * Tudo o que veio do modelo do nicho no cadastro ("Descreva aqui...", "Aceitamos Pix...") é exemplo, não informação
+ * do negócio: o robô nunca usa e a Ivva pergunta ao dono como se o assunto estivesse em branco.
+ * Frase do modelo que o dono edita vira dele (tipo "texto").
+ */
+export const ehExemploGenerico = (_conteudo: string, tipo?: string | null) => tipo === "template";
 
 const objeto = (v: unknown): Record<string, unknown> => (v && typeof v === "object" ? (v as Record<string, unknown>) : {});
 const lista = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);

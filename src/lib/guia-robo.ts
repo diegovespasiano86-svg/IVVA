@@ -20,7 +20,7 @@ export async function carregarGuia(supabase: SupabaseClient): Promise<Guia> {
   const [{ data: tenant }, { data: base }, { data: itens }] = await Promise.all([
     supabase.from("tenants").select("identidade_assistente, horarios_semana").maybeSingle(),
     supabase.from("knowledge_base").select("conteudo, categoria, tipo").limit(2000),
-    supabase.from("products").select("preco, tipo").neq("tipo", "insumo").limit(1000),
+    supabase.from("products").select("preco, tipo").neq("tipo", "insumo").eq("ativo", true).limit(1000),
   ]);
 
   const id = (tenant?.identidade_assistente ?? {}) as { nome_assistente?: string; tom?: string; regras?: string[] };
