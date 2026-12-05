@@ -56,7 +56,6 @@ export const NAV_GROUPS: NavGroup[] = [
     marca: "boas",
     items: [
       { href: "/dashboard/boas-vindas", label: "Boas-vindas", roles: DONO },
-      { href: "/dashboard/primeiros-passos", label: "Primeiros passos", roles: DONO },
     ],
   },
   {

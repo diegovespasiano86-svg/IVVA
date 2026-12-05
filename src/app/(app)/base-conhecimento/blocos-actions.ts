@@ -40,6 +40,7 @@ export async function criarBloco(formData: FormData) {
     categoria: categoriaValida(formData.get("categoria")) ?? classificar(conteudo),
   });
   revalidatePath("/base-conhecimento");
+  revalidatePath("/dashboard/boas-vindas");
 }
 
 /** Salva o que veio de arquivo, voz ou divisão de texto, já organizado em temas. */
@@ -75,6 +76,7 @@ export async function salvarEntradasClassificadas(formData: FormData) {
     await supabase.from("knowledge_files").update({ entradas_geradas: entradas.length }).eq("id", arquivoId);
   }
   revalidatePath("/base-conhecimento");
+  revalidatePath("/dashboard/boas-vindas");
 }
 
 export type EstadoModelo = { adicionados: number; jaExistiam: number; erro: string | null } | undefined;
@@ -103,6 +105,7 @@ export async function aplicarModeloNicho(_prev: EstadoModelo, formData: FormData
   await supabase.from("tenants").update({ segmento: segmentoId }).eq("id", tenantId);
 
   revalidatePath("/base-conhecimento");
+  revalidatePath("/dashboard/boas-vindas");
   return { adicionados: novos.length, jaExistiam: blocosDoSegmento(segmentoId).length - novos.length, erro: null };
 }
 
@@ -123,6 +126,7 @@ export async function organizarAutomaticamente() {
     await supabase.from("knowledge_base").update({ categoria }).in("id", ids);
   }
   revalidatePath("/base-conhecimento");
+  revalidatePath("/dashboard/boas-vindas");
 }
 
 export async function moverEntrada(formData: FormData) {
@@ -132,4 +136,5 @@ export async function moverEntrada(formData: FormData) {
   const supabase = await createClient();
   await supabase.from("knowledge_base").update({ categoria }).eq("id", id);
   revalidatePath("/base-conhecimento");
+  revalidatePath("/dashboard/boas-vindas");
 }

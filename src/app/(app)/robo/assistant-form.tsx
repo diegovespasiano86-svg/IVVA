@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import { startTransition, useActionState, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CHAVE_TEXTO_COLADO, TEXTO_PARA_ORGANIZAR } from "../base-conhecimento/evento-organizar";
@@ -46,7 +48,18 @@ const PRESETS_TOM = [
 const TOM_PADRAO = "cordial, direto e natural — nada robótico";
 const EXEMPLO_PADRAO = "Oi! Tudo bem? Me conta o que você precisa que eu já vejo os horários 🙂";
 
-export default function AssistantForm({ identidade, antecedenciaHoras = 0 }: { identidade: Identidade; antecedenciaHoras?: number }) {
+export default function AssistantForm({
+  identidade,
+  antecedenciaHoras = 0,
+  horarioNegocio = null,
+  linkHorario = "/calendario",
+}: {
+  identidade: Identidade;
+  antecedenciaHoras?: number;
+  /** o horário único do negócio, já resumido (Endereço e horário) */
+  horarioNegocio?: string | null;
+  linkHorario?: string;
+}) {
   const [error, formAction, pending] = useActionState(
     atualizarIdentidadeAssistente,
     undefined,
@@ -138,17 +151,20 @@ export default function AssistantForm({ identidade, antecedenciaHoras = 0 }: { i
         </div>
       </div>
 
-      <div>
-        <label htmlFor="horario_atendimento" className="!mb-1">
-          Horário de atendimento humano
-        </label>
-        <input
-          id="horario_atendimento"
-          name="horario_atendimento"
-          defaultValue={identidade?.horario_atendimento ?? ""}
-          placeholder="Ex: seg-sáb 9h-19h"
-          className="input"
-        />
+      {/* O horário mora num lugar só (Endereço e horário). Ao salvar aqui, o texto antigo deste campo deixa de existir. */}
+      <div className="rounded-[10px] border border-border px-3.5 py-2.5">
+        <p className="text-[12.5px] font-bold">Horário de atendimento</p>
+        <p className="text-[12.5px] text-ink-soft">
+          {horarioNegocio ?? "Ainda não definido"} · vem de Endereço e horário.{" "}
+          <Link href={linkHorario} className="font-bold text-purple">
+            editar
+          </Link>
+        </p>
+        {identidade?.horario_atendimento?.trim() && (
+          <p className="mt-1 text-[11.5px] text-ink-faint">
+            Texto antigo deste campo: “{identidade.horario_atendimento}”. Ele deixa de valer quando você salvar: o robô passa a usar só o horário acima.
+          </p>
+        )}
       </div>
 
       <div>

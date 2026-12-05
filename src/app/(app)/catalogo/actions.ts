@@ -84,6 +84,7 @@ export async function criarItem(_prev: EstadoCatalogo, formData: FormData): Prom
   }
 
   revalidatePath("/catalogo");
+  revalidatePath("/dashboard/boas-vindas");
   revalidatePath("/estoque");
   revalidatePath("/checkout");
   revalidatePath("/midias");
@@ -122,6 +123,7 @@ export async function editarItem(_prev: EstadoCatalogo, formData: FormData): Pro
     .eq("id", id);
   if (error) return { erro: "Não consegui salvar agora. Tente de novo." };
   revalidatePath("/catalogo");
+  revalidatePath("/dashboard/boas-vindas");
   revalidatePath("/estoque");
   revalidatePath("/checkout");
   revalidatePath("/midias");
@@ -138,6 +140,7 @@ export async function alternarAtivo(formData: FormData) {
   await ctx.supabase.from("products").update({ ativo }).eq("id", id);
   revalidatePath("/midias");
   revalidatePath("/catalogo");
+  revalidatePath("/dashboard/boas-vindas");
   revalidatePath("/estoque");
   revalidatePath("/checkout");
 }
@@ -164,6 +167,7 @@ export async function movimentarEstoque(_prev: EstadoCatalogo, formData: FormDat
   });
   if (error) return { erro: mensagemEstoque(error.message) };
   revalidatePath("/catalogo");
+  revalidatePath("/dashboard/boas-vindas");
   revalidatePath("/estoque");
   return { erro: null, ok: true };
 }
@@ -177,6 +181,7 @@ export async function ajusteRapido(formData: FormData) {
   if (!id || !delta) return;
   await ctx.supabase.rpc("estoque_movimentar", { p_product_id: id, p_delta: delta, p_tipo: "ajuste", p_motivo: "Ajuste rápido" });
   revalidatePath("/catalogo");
+  revalidatePath("/dashboard/boas-vindas");
   revalidatePath("/estoque");
 }
 
@@ -206,6 +211,7 @@ export async function salvarFicha(servicoId: string, linhas: { insumoId: string;
     if (error) return { erro: "Não consegui salvar agora. Tente de novo." };
   }
   revalidatePath("/catalogo");
+  revalidatePath("/dashboard/boas-vindas");
   revalidatePath("/estoque");
   return { erro: null, ok: true };
 }
@@ -267,5 +273,6 @@ export async function salvarRegrasItem(itemId: string, r: RegrasItem): Promise<E
   const { error } = await ctx.supabase.from("products").update({ config_venda: vazio ? null : cfg }).eq("id", itemId);
   if (error) return { erro: "Não consegui salvar agora. Tente de novo." };
   revalidatePath("/catalogo");
+  revalidatePath("/dashboard/boas-vindas");
   return { erro: null, ok: true };
 }

@@ -30,7 +30,7 @@ export const GUIAS: Guia[] = [
     passos: [
       "Veja conversas, contatos, agendamentos e faturamento do mês nos cartões do topo.",
       "Acompanhe os gráficos de atendimentos, serviços mais pedidos e funil do CRM.",
-      "Siga o checklist de primeiros passos até o robô estar no ar.",
+      "Até a implantação chegar a 100%, a faixa no topo mostra a etapa e o botão Continuar.",
     ],
   },
   {
@@ -38,14 +38,14 @@ export const GUIAS: Guia[] = [
     video: "/ajuda/boas-vindas.mp4",
     poster: "/ajuda/boas-vindas.jpg",
     duracao: "0:35",
-    palavras: ["começar","primeiro acesso","configurar","checklist","passo a passo"],
+    palavras: ["começar","primeiro acesso","configurar","checklist","passo a passo","primeiros passos","implantação"],
     titulo: "Bem-vindo à ivva",
-    href: "/dashboard",
-    resumo: "Os passos, na ordem, para deixar o seu robô pronto para atender.",
+    href: "/dashboard/boas-vindas",
+    resumo: "A implantação em 4 etapas, numa tela só, para deixar o seu robô pronto para atender.",
     passos: [
-      "No primeiro acesso, o popup mostra o caminho curto: “Começar a configuração” leva ao primeiro passo pendente.",
-      "Ensine o robô sobre o negócio, cadastre a equipe e a agenda, e revise a personalidade no simulador.",
-      "Por último, conecte o WhatsApp. O botão “Próximo passo” aparece em todas as telas.",
+      "Escolha o que o seu negócio faz, responda o diagnóstico e salve o endereço e o horário (o único lugar do horário).",
+      "Monte o catálogo com foto e preço, diga quem atende e como você vende; depois a personalidade, as regras e a base do robô.",
+      "Teste como cliente, combine quem recebe os avisos no celular e, por último, conecte o WhatsApp. O botão “Continuar” aparece em todas as telas até 100%.",
     ],
   },
   {

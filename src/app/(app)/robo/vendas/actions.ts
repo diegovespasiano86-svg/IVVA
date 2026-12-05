@@ -42,6 +42,7 @@ export async function salvarVendas(_prev: string | undefined, formData: FormData
   if (error) return "Não consegui salvar. Tente de novo.";
 
   revalidatePath("/robo/vendas");
+  revalidatePath("/dashboard/boas-vindas");
   revalidatePath("/robo/regras");
   revalidatePath("/pedidos");
   return "ok";

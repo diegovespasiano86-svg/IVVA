@@ -5,7 +5,9 @@ import { carregarTermos } from "@/lib/termos-servidor";
 import { createClient } from "@/lib/supabase/server";
 import { criarAgendamento } from "./actions";
 import CalendarView, { type EventoAgenda } from "./calendar-view";
-import HorarioAgendaCard, { type HorariosSemana } from "./horario-agenda-card";
+import HorarioAgendaCard from "./horario-agenda-card";
+import { horarioInicial } from "@/lib/horario";
+import { lerEndereco } from "@/lib/endereco";
 import GoogleAgendaAtalho from "./google-agenda-atalho";
 import ProfissionaisCard, { type ProfissionalItem, type ConvitePendenteItem } from "./profissionais-card";
 import { obterEscopo, filtroContatosDoProfissional } from "@/lib/escopo-profissional";
@@ -74,6 +76,7 @@ export default async function CalendarioPage({ searchParams }: { searchParams: P
       supabase.from("tenants").select("plano, horario_abertura, horario_fechamento, dias_funcionamento, horarios_semana").maybeSingle(),
     ]);
 
+  const enderecoSalvo = souDono ? await lerEndereco(supabase) : null;
   const donoProfissionalId = (usuariosEquipe ?? []).find((u) => u.id === escopo?.userId)?.professional_id ?? null;
   const itensEquipe: ProfissionalItem[] = (profissionais ?? []).map((p) => ({
     id: p.id,
@@ -186,15 +189,11 @@ export default async function CalendarioPage({ searchParams }: { searchParams: P
 
       {souDono && (
         <HorarioAgendaCard
-          horarios={
-            (tenantPlano?.horarios_semana as HorariosSemana | null) ??
-            Object.fromEntries(
-              (tenantPlano?.dias_funcionamento ?? [1, 2, 3, 4, 5, 6]).map((d: number) => [
-                String(d),
-                { abre: (tenantPlano?.horario_abertura ?? "09:00:00").slice(0, 5), fecha: (tenantPlano?.horario_fechamento ?? "19:00:00").slice(0, 5) },
-              ]),
-            )
-          }
+          horarios={horarioInicial(tenantPlano)}
+          salvo={Boolean(tenantPlano?.horarios_semana)}
+          endereco={enderecoSalvo?.endereco ?? ""}
+          cidade={enderecoSalvo?.cidade ?? ""}
+          enderecoNaBase={false}
         />
       )}
 

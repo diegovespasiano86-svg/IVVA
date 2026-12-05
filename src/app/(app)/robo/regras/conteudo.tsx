@@ -1,0 +1,25 @@
+import { createClient } from "@/lib/supabase/server";
+import { resumoHorario, type HorariosSemana } from "@/lib/horario";
+import RegrasForm from "./regras-form";
+
+/** As regras do robô com o que já está salvo. Usado na tela do robô e na implantação. */
+export default async function RegrasConteudo({ linkHorario }: { linkHorario: string }) {
+  const supabase = await createClient();
+  const [{ data: s }, { data: estagios }, { data: negocio }] = await Promise.all([
+    supabase.from("bot_settings").select("*").maybeSingle(),
+    supabase.from("funnel_stages").select("key, label").order("posicao", { ascending: true }),
+    supabase.from("tenants").select("horario_abertura, horario_fechamento, dias_funcionamento, horarios_semana").maybeSingle(),
+  ]);
+  const horarios = (negocio?.horarios_semana as HorariosSemana | null) ?? null;
+
+  return (
+    <RegrasForm
+      key={s?.updated_at ?? "novo"}
+      salvo={s}
+      estagios={estagios ?? []}
+      agenda={{ de: negocio?.horario_abertura ?? "09:00", ate: negocio?.horario_fechamento ?? "19:00", dias: negocio?.dias_funcionamento ?? [1, 2, 3, 4, 5] }}
+      horarioNegocio={horarios ? resumoHorario(horarios) : null}
+      linkHorario={linkHorario}
+    />
+  );
+}

@@ -8,6 +8,8 @@ import TermosForm from "../conta/termos-form";
 import { termosDoSegmento, limparTermosPersonalizados } from "@/lib/termos";
 import { getSegmento } from "@/lib/segmentos";
 import { pode } from "@/lib/permissoes";
+import { resumoHorario, type HorariosSemana } from "@/lib/horario";
+import { linkBloco } from "@/lib/implantacao-link";
 export default async function RoboPage() {
   const supabase = await createClient();
 
@@ -17,7 +19,7 @@ export default async function RoboPage() {
 
   const { data: perfil } = await supabase
     .from("users")
-    .select("role, permissoes, tenants(identidade_assistente, plano, antecedencia_minima_horas, segmento, termos)")
+    .select("role, permissoes, tenants(identidade_assistente, plano, antecedencia_minima_horas, segmento, termos, horarios_semana)")
     .eq("id", user?.id ?? "")
     .maybeSingle();
 
@@ -36,6 +38,7 @@ export default async function RoboPage() {
     antecedencia_minima_horas?: number | null;
     segmento: string | null;
     termos: unknown;
+    horarios_semana: HorariosSemana | null;
   } | null;
 
   if (!isDono) {
@@ -116,7 +119,13 @@ export default async function RoboPage() {
           Como a ivva se apresenta e conversa com seus clientes no
           WhatsApp.
         </p>
-        <AssistantForm key={JSON.stringify([tenant?.identidade_assistente, tenant?.antecedencia_minima_horas])} identidade={tenant?.identidade_assistente ?? null} antecedenciaHoras={tenant?.antecedencia_minima_horas ?? 0} />
+        <AssistantForm
+          key={JSON.stringify([tenant?.identidade_assistente, tenant?.antecedencia_minima_horas])}
+          identidade={tenant?.identidade_assistente ?? null}
+          antecedenciaHoras={tenant?.antecedencia_minima_horas ?? 0}
+          horarioNegocio={tenant?.horarios_semana ? resumoHorario(tenant.horarios_semana) : null}
+          linkHorario={linkBloco("horario")}
+        />
       </div>
 
       {perfil?.role === "dono" && (

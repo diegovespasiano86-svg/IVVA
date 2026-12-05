@@ -60,6 +60,7 @@ export async function atualizarIdentidadeAssistente(
   }
 
   revalidatePath("/robo");
+  revalidatePath("/dashboard/boas-vindas");
   return "ok";
 }
 
@@ -139,4 +140,16 @@ export async function atualizarBotSettings(
 
   revalidatePath("/robo/automacoes");
   return "ok";
+}
+
+/** Pausa ou retoma o robô (pílula do topo). Pausado, as conversas abertas passam para a equipe. */
+export async function pausarRobo(pausar: boolean): Promise<{ erro?: string }> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("robo_pausar", { p_pausar: pausar });
+  if (error) {
+    console.error("[robô] pausar", error.message);
+    return { erro: "Não consegui agora. Tente de novo." };
+  }
+  revalidatePath("/", "layout");
+  return {};
 }

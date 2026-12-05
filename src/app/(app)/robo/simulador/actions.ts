@@ -53,6 +53,14 @@ export async function simularResposta(historico: MensagemSimulada[]): Promise<Re
     .maybeSingle();
   if (!perfil || !pode(perfil, "robo")) return { erro: "Só o dono do negócio pode usar o simulador." };
 
+  // Implantação: o dono já testou como cliente (passo "Testar como cliente"). Falhar aqui não atrapalha o teste.
+  // Roda em paralelo com a resposta (que leva segundos): não deixa o teste mais lento.
+  if (perfil.role === "dono") {
+    void supabase.rpc("implantacao_marcar", { p_chave: "testou_em" }).then(({ error }) => {
+      if (error) console.error("[simulador] marca da implantação", error.message);
+    });
+  }
+
   const tenant = perfil.tenants as unknown as {
     nome: string;
     identidade_assistente: ContextoConversa["identidadeAssistente"];

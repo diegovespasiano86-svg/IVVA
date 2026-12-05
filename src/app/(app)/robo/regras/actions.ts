@@ -84,6 +84,7 @@ export async function salvarRegras(_prev: string | undefined, formData: FormData
   if (error) return "Não consegui salvar. Tente de novo.";
 
   revalidatePath("/robo/regras");
+  revalidatePath("/dashboard/boas-vindas");
   revalidatePath("/crm");
   return "ok";
 }

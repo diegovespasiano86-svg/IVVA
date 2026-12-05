@@ -1326,3 +1326,93 @@ html[data-density="compact"] main .card table thead th {
 .vit.novo i{font-style:normal;font-size:44px}
 @media(max-width:700px){.palco.capa-cat,.palco.capa-ag{padding:18px}.proximo{max-width:none;flex:1}}
 .palco.palco-fin{background:linear-gradient(120deg,#07352c,#0a7f69 50%,#4b3bb0 110%);background-size:180% 180%}
+
+/* ===== Implantação em 4 etapas (ivva Boas-vindas), faixa do Início e pílula Continuar ===== */
+.ip-tag{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:800;padding:3px 9px;border-radius:99px;background:var(--surface-soft);color:var(--ink-soft);white-space:nowrap}
+.ip-tag.ok{background:#e3f4ef;color:var(--teal)}.ip-tag.agora{background:#ece9fc;color:var(--purple)}
+.ip-barra{height:8px;border-radius:99px;background:rgba(127,127,140,.18);overflow:hidden}
+.ip-barra i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#2fbf9f,#8b7fe8,#ff6b5b);transition:width .6s}
+.ip-rot{font-size:12.5px;font-weight:800;color:var(--ink);margin:14px 0 7px}
+.ip-caminho-topo{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:4px 0 10px}
+.ip-caminho4 .passo{grid-column:span 3;font:inherit;color:inherit;cursor:pointer}
+.ip-caminho4 .passo.grande{color:#fff}
+.ip-caminho4 .passo:not(.grande){min-height:190px;justify-content:flex-end}
+.ip-passo-agora{outline:3px solid #ffb547;outline-offset:2px}
+.ip-passo-barra{display:block;width:min(260px,100%);height:5px;border-radius:99px;background:rgba(127,127,140,.22);overflow:hidden;margin-top:4px}
+.ip-passo-barra i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#2fbf9f,#8b7fe8,#ff6b5b)}
+.passo.grande .ip-passo-barra{background:#ffffff33}.passo.grande .ip-passo-barra i{background:#fff}
+.ip-anel{display:inline-grid;place-items:center;flex-shrink:0;border-radius:50%;background:conic-gradient(#2fbf9f,#8b7fe8 calc(var(--p) * .6%),#ff6b5b calc(var(--p) * 1%),rgba(127,127,140,.18) 0);position:relative}
+.ip-anel::before{content:"";position:absolute;inset:7px;border-radius:50%;background:var(--surface)}
+.ip-anel b{position:relative;font-size:14px;font-weight:800;color:var(--purple)}
+.passo .ip-anel{position:absolute;right:14px;bottom:16px}
+.ip-mini-chat{display:grid;gap:6px;margin-bottom:auto;width:min(290px,calc(100% - 70px))}
+.ip-mini-chat i{font-style:normal;font-size:12.5px;padding:6px 10px;border-radius:12px;max-width:92%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ip-mini-chat .c{justify-self:end;background:#d9f7cb;color:#17240f}.ip-mini-chat .r{background:var(--surface-soft)}
+.ip-mini-zap{display:flex;align-items:center;gap:10px;margin-bottom:auto;padding:8px 12px;border-radius:14px;background:var(--surface-soft);max-width:calc(100% - 36px)}
+.ip-mini-zap i{font-style:normal;font-size:18px;color:var(--ink-faint)}
+.ip-mini-zap.on i{color:#25d366;animation:capa-flutua 2.4s ease-in-out infinite}
+.ip-mini-zap b{display:block;font-size:13px}.ip-mini-zap small{font-size:11.5px;color:var(--ink-soft)}
+@media (max-width:800px){.ip-caminho4 .passo{grid-column:1 / -1}}
+.ip-caminho-cab{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px 24px;margin:22px 0 12px}
+.ip-caminho-pct{width:200px;text-align:right}.ip-caminho-pct b{font-size:22px;font-weight:800;color:var(--purple)}
+.ip-etapa{background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:14px;margin-bottom:14px}
+.ip-etapa.agora{border-color:rgba(109,91,224,.45);box-shadow:0 14px 34px -22px rgba(109,91,224,.55)}
+.ip-etapa.feita{background:linear-gradient(180deg,rgba(47,191,159,.06),transparent 70%),var(--surface)}
+.ip-etapa-cab{display:flex;align-items:flex-start;gap:12px;padding:2px 4px 10px}
+.ip-enum{flex:none;width:40px;height:40px;border-radius:13px;display:grid;place-items:center;font-weight:800;font-size:17px;background:var(--surface-soft);color:var(--ink-soft)}
+.ip-etapa.agora .ip-enum{background:linear-gradient(135deg,#6d5be0,#8b7fe8);color:#fff}.ip-etapa.feita .ip-enum{background:var(--teal);color:#fff}
+.ip-etapa-olho{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.1em;color:var(--ink-faint)}
+.ip-etapa-cab h3{font-size:18px;font-weight:800;line-height:1.2}.ip-etapa-sub{font-size:13px;color:var(--ink-soft)}
+.ip-blocos{display:flex;flex-direction:column;gap:8px}
+.ip-bloco{border:1px solid var(--border);border-radius:14px;background:var(--surface);scroll-margin-top:80px}
+.ip-bloco.aberto{border-color:rgba(109,91,224,.4);background:color-mix(in srgb,var(--purple) 2%,var(--surface))}
+.ip-bloco.feito:not(.aberto){background:rgba(47,191,159,.05);border-color:rgba(11,122,100,.18)}
+.ip-bloco-cab{display:flex;align-items:center;gap:11px;width:100%;text-align:left;padding:11px 14px;border-radius:14px}
+.ip-bloco-cab:hover{background:rgba(127,127,140,.06)}
+.ip-bloco-cab b{display:block;font-size:14.5px;font-weight:800}
+.ip-bloco-cab small{display:block;font-size:12.5px;color:var(--ink-soft);line-height:1.35;overflow:hidden;text-overflow:ellipsis}
+.ip-bloco.feito:not(.aberto) .ip-bloco-cab small{white-space:nowrap;color:var(--teal);font-weight:600}
+.ip-bnum{flex:none;width:30px;height:30px;border-radius:10px;display:grid;place-items:center;font-size:11.5px;font-weight:800;background:var(--surface-soft);color:var(--ink-soft)}
+.ip-bloco.agora .ip-bnum{background:var(--purple);color:#fff}.ip-bloco.feito .ip-bnum{background:var(--teal);color:#fff}
+.ip-bloco-dir{flex:none;font-size:12px;font-weight:700;color:var(--ink-faint)}.ip-bloco.feito .ip-bloco-dir{color:var(--purple)}
+.ip-bloco-corpo{padding:14px 14px 16px;border-top:1px solid var(--border)}
+.ip-avancado{margin-top:14px;font-size:12.5px;color:var(--ink-faint)}
+.ip-link{font-weight:700;color:var(--purple)}.ip-link:hover{text-decoration:underline}
+.ip-depois{font-size:12.5px;color:var(--ink-faint);margin:4px 4px 14px}
+.ip-video{float:right;margin:0 0 8px 10px;font-size:11.5px;font-weight:700;color:var(--ink-soft);background:var(--surface-soft);padding:4px 10px;border-radius:99px}
+.ip-video:hover{color:var(--purple)}
+.ip-opcao{display:block;width:100%;text-align:left;border:1px solid var(--border);border-radius:10px;padding:9px 12px}
+.ip-opcao b{display:block;font-size:13px}.ip-opcao small{font-size:12px;color:var(--ink-faint)}
+.ip-opcao.on{border-color:var(--purple);background:color-mix(in srgb,var(--purple) 7%,transparent)}
+@media (max-width:640px){.ip-etapa{padding:10px;border-radius:16px}.ip-caminho-pct{width:100%;text-align:left}.ip-bloco-dir{display:none}.ip-bloco-corpo{padding:12px 10px 14px}.ip-video{float:none;display:inline-block;margin:0 0 10px}}
+/* faixa da implantação no topo do Início */
+.ip-inicio-trilha{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;border-radius:20px;padding:16px 20px;margin-bottom:16px;border:1px solid rgba(109,91,224,.25);background:linear-gradient(120deg,color-mix(in srgb,var(--purple) 10%,var(--surface)),color-mix(in srgb,#2fbf9f 8%,var(--surface)))}
+.ip-it-txt{flex:1;min-width:260px}.ip-inicio-trilha h2{font-size:18px;font-weight:800;margin-bottom:8px}
+.ip-olho-escuro{font-size:11.5px;font-weight:800;text-transform:uppercase;letter-spacing:.1em;color:var(--purple);display:flex;align-items:center;gap:6px;margin-bottom:4px}
+.ip-it-lista{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.ip-it-lista span{font-size:12px;font-weight:700;padding:3px 9px;border-radius:99px;background:color-mix(in srgb,var(--surface) 75%,transparent);color:var(--ink-soft)}
+.ip-it-lista .ok{color:var(--teal)}.ip-it-lista .eu{background:var(--purple);color:#fff}
+/* pílula "Continuar" */
+.ip-pilula{position:fixed;right:18px;bottom:18px;z-index:35;display:flex;align-items:center;gap:10px;padding:9px 16px;border-radius:99px;color:#fff;background:linear-gradient(135deg,#4b2c9e,#6d5be0);box-shadow:0 18px 40px -16px rgba(75,44,158,.8);transition:transform .2s}
+.ip-pilula:hover{transform:translateY(-2px)}
+.ip-pilula small{display:block;font-size:10.5px;font-weight:800;text-transform:uppercase;letter-spacing:.08em;color:#b8f5e6}
+.ip-pilula b{font-size:13px}
+@media (max-width:767px){.ip-pilula{bottom:76px;right:10px;left:10px}}
+/* horário do negócio em poucas linhas */
+.hn-caixa{margin-top:8px;display:flex;flex-direction:column;gap:8px;border:1px solid var(--border);border-radius:14px;padding:12px 14px}
+.hn-linha{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.hn-rot{width:74px;flex-shrink:0;font-size:12.5px;font-weight:800;color:var(--ink-soft)}
+.hn-dias{display:flex;flex-wrap:nowrap;flex-shrink:0;gap:6px}
+.hn-dia{min-width:46px;height:36px;padding:0 10px;border-radius:99px;border:1px solid var(--border);background:var(--surface);font-size:12.5px;font-weight:700;color:var(--ink-soft)}
+.hn-dia[aria-pressed="true"]{background:var(--purple);border-color:var(--purple);color:#fff}
+.hn-atalhos{display:flex;flex-wrap:wrap;gap:4px}
+.hn-atalhos button{font-size:11.5px;font-weight:700;color:var(--ink-faint);padding:3px 8px;border-radius:99px}
+.hn-atalhos button:hover,.hn-atalhos button[aria-pressed="true"]{color:var(--purple);background:color-mix(in srgb,var(--purple) 10%,transparent)}
+.hn-faixa{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--ink-soft)}
+.hn-hora{width:96px !important;height:36px;padding:0 10px}
+.hn-dif .hn-rot{color:var(--purple)}
+.hn-x{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;color:var(--ink-faint)}
+.hn-x:hover{background:var(--surface-soft);color:var(--coral)}
+.hn-mais{align-self:flex-start;font-size:12.5px;font-weight:700;color:var(--purple);padding-left:86px}
+@media (max-width:640px){.hn-dias{flex-wrap:wrap;flex-shrink:1}.hn-rot{width:100%}.hn-mais{padding-left:0}.hn-dia{min-width:40px;padding:0 8px}}
+@media (prefers-reduced-motion:reduce){.ip-mini-zap.on i{animation:none}}

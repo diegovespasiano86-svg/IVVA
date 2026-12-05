@@ -1,0 +1,44 @@
+import Link from "next/link";
+import { Rocket } from "lucide-react";
+import { createClient } from "@/lib/supabase/server";
+import { carregarImplantacao } from "@/lib/implantacao";
+import { linkBloco } from "@/lib/implantacao-link";
+
+/** Faixa da implantação no topo do ivva Início, só para o dono e só até chegar a 100%. */
+export default async function ImplantacaoFaixa() {
+  let imp;
+  try {
+    imp = await carregarImplantacao(await createClient());
+  } catch (e) {
+    console.error("[implantação] faixa do Início", e instanceof Error ? e.message : e);
+    return null;
+  }
+  const a = imp.atual;
+  if (!a) return null;
+  return (
+    <section className="ip-inicio-trilha">
+      <div className="ip-it-txt">
+        <p className="ip-olho-escuro">
+          <Rocket size={13} strokeWidth={2.2} /> Implantação · {imp.pct}%
+        </p>
+        <h2>Etapa {a.etapa} de 4 · falta pouco para o robô atender sozinho</h2>
+        <div className="ip-barra">
+          <i style={{ width: `${imp.pct}%` }} />
+        </div>
+        <div className="ip-it-lista">
+          {imp.etapas.map((e) => {
+            const ok = e.blocos.every((b) => b.feito);
+            return (
+              <span key={e.n} className={ok ? "ok" : e.n === a.etapa ? "eu" : ""}>
+                {ok ? "✓" : e.n} {e.titulo}
+              </span>
+            );
+          })}
+        </div>
+      </div>
+      <Link href={linkBloco(a.k)} className="btn btn-primary btn-md">
+        Continuar: {a.titulo} →
+      </Link>
+    </section>
+  );
+}

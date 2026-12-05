@@ -40,6 +40,7 @@ export async function criarEntrada(formData: FormData) {
   });
 
   revalidatePath("/base-conhecimento");
+  revalidatePath("/dashboard/boas-vindas");
 }
 
 export async function removerEntrada(formData: FormData) {
@@ -50,6 +51,7 @@ export async function removerEntrada(formData: FormData) {
   await supabase.from("knowledge_base").delete().eq("id", id);
 
   revalidatePath("/base-conhecimento");
+  revalidatePath("/dashboard/boas-vindas");
 }
 
 export async function editarEntrada(formData: FormData) {
@@ -63,6 +65,7 @@ export async function editarEntrada(formData: FormData) {
   await supabase.from("knowledge_base").update({ conteudo }).eq("id", id);
 
   revalidatePath("/base-conhecimento");
+  revalidatePath("/dashboard/boas-vindas");
 }
 
 // Apaga o arquivo enviado (do Storage e do registro) — não mexe nos itens
@@ -87,6 +90,7 @@ export async function removerArquivo(formData: FormData) {
   await supabase.from("knowledge_files").delete().eq("id", id);
 
   revalidatePath("/base-conhecimento");
+  revalidatePath("/dashboard/boas-vindas");
 }
 
 export type ExtracaoState = {
@@ -179,6 +183,7 @@ export async function salvarEntradas(formData: FormData) {
   }
 
   revalidatePath("/base-conhecimento");
+  revalidatePath("/dashboard/boas-vindas");
 }
 
 // Sugestão vinda de um ticket de SAC resolvido — aceitar vira item real
@@ -212,6 +217,7 @@ export async function confirmarSugestaoConhecimento(formData: FormData) {
     .eq("id", sugestaoId);
 
   revalidatePath("/base-conhecimento");
+  revalidatePath("/dashboard/boas-vindas");
 }
 
 export async function ignorarSugestaoConhecimento(formData: FormData) {
@@ -229,4 +235,5 @@ export async function ignorarSugestaoConhecimento(formData: FormData) {
     .eq("tenant_id", tenantId);
 
   revalidatePath("/base-conhecimento");
+  revalidatePath("/dashboard/boas-vindas");
 }

@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { LineAreaChart, HBarList, VBarChart, StatusTile, CardVazio } from "@/components/charts";
 import { FeatureLock } from "@/components/feature-lock";
@@ -10,6 +11,7 @@ import AtendimentoAgora from "@/components/atendimento-agora";
 import { termosDoNegocio } from "@/lib/termos";
 import KpiCard from "@/components/kpi-card";
 import Link from "next/link";
+import ImplantacaoFaixa from "@/components/implantacao-faixa";
 import GraficosDoNegocio, { AcoesDoDia } from "@/components/inicio-negocio";
 import { carregarTipoNegocio } from "@/lib/tipo-negocio";
 import { CalendarDays, ClipboardList, MessageSquare, Users, Wallet } from "lucide-react";
@@ -180,6 +182,12 @@ export default async function DashboardPage() {
         <Link href="/dashboard/hoje" className="btn-vidro">Abrir ivva Hoje</Link>
         {ehDono && <Link href="/relatorios/evolucao" className="btn-vidro">Ver minha evolução</Link>}
       </Palco>
+
+      {ehDono && (
+        <Suspense fallback={null}>
+          <ImplantacaoFaixa />
+        </Suspense>
+      )}
 
       <AcoesDoDia tipo={tipo} esperando={temSac ? aguardandoHumano ?? 0 : 0} />
 

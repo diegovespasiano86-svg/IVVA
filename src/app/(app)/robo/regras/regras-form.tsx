@@ -47,7 +47,20 @@ const MODELOS: { nome: string; volta: [string, number]; venda: VendaModo; mais: 
   { nome: "Eu no comando", volta: ["manual", 30], venda: "nao", mais: { atende_modo: "fora", chama_reclama: true, chama_desconto: true, chama_naosabe: true, resgate_ativo: false, enc_ativo: false } },
 ];
 
-export default function RegrasForm({ salvo, estagios, agenda }: { salvo: Salvo; estagios: Estagio[]; agenda: { de: string; ate: string; dias: number[] } }) {
+export default function RegrasForm({
+  salvo,
+  estagios,
+  agenda,
+  horarioNegocio = null,
+  linkHorario = "/calendario",
+}: {
+  salvo: Salvo;
+  estagios: Estagio[];
+  agenda: { de: string; ate: string; dias: number[] };
+  /** o horário do negócio, já resumido; com ele, o robô segue esse horário (o único lugar do horário) */
+  horarioNegocio?: string | null;
+  linkHorario?: string;
+}) {
   const [resultado, acao, salvando] = useActionState(salvarRegras, undefined);
   const inicial = emUnidade(salvo?.volta_minutos ?? 30);
   const [modo, setModo] = useState(salvo?.volta_modo === "tempo" ? "tempo" : "manual");
@@ -89,7 +102,11 @@ export default function RegrasForm({ salvo, estagios, agenda }: { salvo: Salvo; 
 
   const chamados = ["pede uma pessoa", mais.chama_reclama && "reclama", mais.chama_desconto && "pede desconto", mais.chama_naosabe && "faz uma pergunta que ele não sabe"].filter(Boolean);
   const resumo = [
-    mais.atende_modo === "sempre" ? "Atende 24 horas." : `Atende ${mais.atende_modo === "fora" ? "fora" : "dentro"} do horário das ${mais.atende_de} às ${mais.atende_ate}, nos dias marcados.`,
+    mais.atende_modo === "sempre"
+      ? "Atende 24 horas."
+      : horarioNegocio
+        ? `Atende ${mais.atende_modo === "fora" ? "só fora" : "só dentro"} do seu horário (${horarioNegocio}).`
+        : `Atende ${mais.atende_modo === "fora" ? "fora" : "dentro"} do horário das ${mais.atende_de} às ${mais.atende_ate}, nos dias marcados.`,
     `Chama você quando o cliente ${chamados.join(", ")}${mais.chama_palavras.trim() ? " ou usa suas palavras" : ""}.`,
     mais.resgate_ativo
       ? `Resgate: ${mais.resgate_toques} mensagem(ns), a 1ª após ${mais.resgate_min} minutos, das ${mais.resgate_de}h às ${mais.resgate_ate}h, ${mais.resgate_escopo === "proposta" ? "só com horário ou proposta pendente" : "em qualquer conversa parada"}.`
@@ -126,7 +143,7 @@ export default function RegrasForm({ salvo, estagios, agenda }: { salvo: Salvo; 
         </div>
       </section>
 
-      <Horario v={mais} mudar={mudar} />
+      <Horario v={mais} mudar={mudar} horarioNegocio={horarioNegocio} linkHorario={linkHorario} />
       <Chama v={mais} mudar={mudar} />
 
       <section className="card px-5 py-4">

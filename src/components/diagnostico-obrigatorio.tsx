@@ -31,15 +31,18 @@ export default function DiagnosticoObrigatorio({
   negocio,
   respostasIniciais,
   etapaInicial,
+  fechar,
 }: {
   nome: string;
   negocio: string;
   respostasIniciais: Respostas;
   etapaInicial: number;
+  /** aberto pela implantação (não obrigatório): mostra "Fechar" e, no fim, só fecha */
+  fechar?: () => void;
 }) {
   const total = ETAPAS_DIAGNOSTICO.length;
   // -1 = boas-vindas; 0..total-1 = etapas; total = concluído
-  const [passo, setPasso] = useState(() => (etapaInicial > 0 ? Math.min(etapaInicial, total - 1) : -1));
+  const [passo, setPasso] = useState(() => (etapaInicial > 0 || fechar ? Math.min(Math.max(etapaInicial, 0), total - 1) : -1));
   const [r, setR] = useState<Respostas>(() => ({
     ...respostasIniciais,
     prioridades:
@@ -106,7 +109,7 @@ export default function DiagnosticoObrigatorio({
   if (passo < 0 || passo >= total) {
     const fim = passo >= total;
     return (
-      <Moldura>
+      <Moldura fechar={fechar}>
         <Faixa>
           <div className="px-8 pb-9 pt-7">
             <IvvaLogo light />
@@ -122,8 +125,8 @@ export default function DiagnosticoObrigatorio({
                   Recebemos o diagnóstico da <strong className="text-[#f7f6f2]">{negocio}</strong>. Nosso time de implantação já
                   está lendo e vai te chamar no WhatsApp para marcar a conversa de implantação. Enquanto isso, o sistema já é seu.
                 </p>
-                <button type="button" onClick={() => window.location.reload()} className={`${BOTAO} mt-7`}>
-                  Entrar no sistema
+                <button type="button" onClick={() => (fechar ? fechar() : window.location.reload())} className={`${BOTAO} mt-7`}>
+                  {fechar ? "Voltar à implantação" : "Entrar no sistema"}
                 </button>
               </>
             ) : (
@@ -162,7 +165,7 @@ export default function DiagnosticoObrigatorio({
   const etapa = ETAPAS_DIAGNOSTICO[passo];
   const [primeiraPalavra, ...resto] = etapa.titulo.split(" ");
   return (
-    <Moldura>
+    <Moldura fechar={fechar}>
       <Faixa>
         <div className="px-7 pb-6 pt-6">
           <div className="flex items-center justify-between gap-3">
@@ -289,7 +292,7 @@ export default function DiagnosticoObrigatorio({
   );
 }
 
-function Moldura({ children }: { children: React.ReactNode }) {
+function Moldura({ children, fechar }: { children: React.ReactNode; fechar?: () => void }) {
   return (
     <div
       className="fixed inset-0 z-[60] flex items-center justify-center bg-[#0e0e13]/80 px-3 py-6 backdrop-blur-md"
@@ -297,7 +300,18 @@ function Moldura({ children }: { children: React.ReactNode }) {
       aria-modal="true"
       aria-label="Diagnóstico do negócio"
     >
-      <div className="w-full max-w-[620px] overflow-hidden rounded-[28px] shadow-[0_40px_90px_-30px_rgba(0,0,0,0.7)] ring-1 ring-white/10">{children}</div>
+      <div className="relative w-full max-w-[620px] overflow-hidden rounded-[28px] shadow-[0_40px_90px_-30px_rgba(0,0,0,0.7)] ring-1 ring-white/10">
+        {fechar && (
+          <button
+            type="button"
+            onClick={fechar}
+            className="absolute right-4 top-4 z-10 rounded-full bg-white/10 px-3 py-1 text-[12px] font-bold text-white hover:bg-white/20"
+          >
+            Fechar
+          </button>
+        )}
+        {children}
+      </div>
     </div>
   );
 }

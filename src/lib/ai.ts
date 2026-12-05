@@ -996,6 +996,13 @@ async function executarFerramenta(
       p_tenant_id: ctx.tenantId,
       p_motivo: input.motivo ?? "não especificado",
     });
+    // Aviso no celular de quem o dono escolheu na implantação ("Precisam de você"). Não espera: a resposta ao cliente segue.
+    void avisarEquipe(ctx.tenantId, {
+      titulo: "Precisam de você",
+      corpo: `${ctx.contactNome || "Cliente"}: ${String(input.motivo ?? "pediu para falar com uma pessoa").slice(0, 90)}`,
+      url: "/conversas",
+      tag: `humano-${ctx.conversationId}`,
+    });
     return { resultado: "ok", handoff: true };
   }
 

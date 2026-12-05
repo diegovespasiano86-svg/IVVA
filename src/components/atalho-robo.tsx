@@ -1,15 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
 import { TriangleAlert } from "lucide-react";
 import { desconectarWhatsApp } from "@/app/(app)/conta/actions";
+import { pausarRobo } from "@/app/(app)/robo/actions";
 
 type RoboStatus = "ativo" | "pausado" | "sem-whatsapp";
 
 const ROTULO: Record<RoboStatus, string> = {
-  ativo: "Robô ativo",
+  ativo: "Robô ligado",
   pausado: "Robô pausado",
   "sem-whatsapp": "WhatsApp desconectado",
 };
@@ -23,13 +24,31 @@ const COR: Record<RoboStatus, string> = {
 const PILULA = "mr-1 shrink-0 items-center gap-2 whitespace-nowrap rounded-full bg-white/10 text-[12.5px] font-bold hover:bg-white/15";
 
 /**
- * Atalho do robô no topo. Conectado: o clique pede confirmação no meio da tela
- * e desconecta o WhatsApp. Desconectado: leva para Canais, para conectar.
+ * Atalho do robô no topo. Conectado: o clique abre um menu com Pausar/Retomar e, separado,
+ * Desconectar (que ainda pede confirmação no meio da tela). Desconectado: leva para Canais.
  */
 export default function AtalhoRobo({ status }: { status: RoboStatus }) {
   const [confirmando, setConfirmando] = useState(false);
   const [erro, setErro] = useState(false);
   const [saindo, iniciar] = useTransition();
+  const [menu, setMenu] = useState(false);
+  const [pausando, iniciarPausa] = useTransition();
+  const [erroPausa, setErroPausa] = useState("");
+  const caixa = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!menu) return;
+    const fora = (e: MouseEvent) => {
+      if (caixa.current && !caixa.current.contains(e.target as Node)) setMenu(false);
+    };
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setMenu(false);
+    document.addEventListener("mousedown", fora);
+    window.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("mousedown", fora);
+      window.removeEventListener("keydown", esc);
+    };
+  }, [menu]);
 
   useEffect(() => {
     if (!confirmando) return;
@@ -67,20 +86,65 @@ export default function AtalhoRobo({ status }: { status: RoboStatus }) {
 
   return (
     <>
-      <button
-        type="button"
-        onClick={() => {
-          setErro(false);
-          setConfirmando(true);
-        }}
-        title={`${ROTULO[status]}. Clique para desconectar.`}
-        aria-label={`${ROTULO[status]}. Desconectar o robô`}
-        aria-haspopup="dialog"
-        className={`${PILULA} flex h-8 w-8 justify-center sm:h-auto sm:w-auto sm:px-3 sm:py-1.5`}
-      >
-        <span className={`h-2 w-2 rounded-full ${COR[status]}`} />
-        <span className="hidden sm:inline">{ROTULO[status]}</span>
-      </button>
+      <div ref={caixa} className="relative">
+        <button
+          type="button"
+          onClick={() => {
+            setErroPausa("");
+            setMenu((m) => !m);
+          }}
+          title={`${ROTULO[status]}. Clique para pausar, retomar ou desconectar.`}
+          aria-label={`${ROTULO[status]}. Abrir opções do robô`}
+          aria-haspopup="menu"
+          aria-expanded={menu}
+          className={`${PILULA} flex h-8 w-8 justify-center sm:h-auto sm:w-auto sm:px-3 sm:py-1.5`}
+        >
+          <span className={`h-2 w-2 rounded-full ${COR[status]}`} />
+          <span className="hidden sm:inline">{ROTULO[status]}</span>
+        </button>
+        {menu && (
+          <div role="menu" className="absolute right-0 top-10 z-[65] w-[260px] rounded-2xl border border-border bg-surface p-1.5 text-left text-ink shadow-[0_24px_48px_-16px_rgba(20,18,27,0.45)]">
+            <button
+              type="button"
+              role="menuitem"
+              disabled={pausando}
+              onClick={() =>
+                iniciarPausa(async () => {
+                  const r = await pausarRobo(status === "ativo");
+                  if (r.erro) setErroPausa(r.erro);
+                  else setMenu(false);
+                })
+              }
+              className="block w-full rounded-xl px-3 py-2 text-left text-[13.5px] font-bold hover:bg-surface-soft disabled:opacity-60"
+            >
+              {pausando ? "Um instante…" : status === "ativo" ? "⏸ Pausar o robô" : "▶ Retomar o robô"}
+              <small className="block text-[12px] font-medium text-ink-soft">
+                {status === "ativo"
+                  ? "As conversas abertas e as novas vão para a sua equipe. O WhatsApp continua conectado."
+                  : "O robô volta a responder as conversas novas."}
+              </small>
+            </button>
+            {erroPausa && (
+              <p role="alert" className="px-3 pb-1 text-[12px] font-semibold text-coral">
+                {erroPausa}
+              </p>
+            )}
+            <div className="my-1 border-t border-border" />
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setMenu(false);
+                setErro(false);
+                setConfirmando(true);
+              }}
+              className="block w-full rounded-xl px-3 py-2 text-left text-[13px] font-bold text-coral hover:bg-[#fdece9]"
+            >
+              Desconectar o WhatsApp…
+            </button>
+          </div>
+        )}
+      </div>
 
       {confirmando &&
         createPortal(

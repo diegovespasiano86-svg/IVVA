@@ -55,6 +55,7 @@ export async function criarAgendamento(formData: FormData) {
   await sincronizarGoogleAgenda(perfil.tenant_id);
 
   revalidatePath("/calendario");
+  revalidatePath("/dashboard/boas-vindas");
   revalidatePath("/dashboard");
 }
 
@@ -97,6 +98,7 @@ export async function euTambemAtendo(_prev: EuAtendoState): Promise<EuAtendoStat
   await supabase.from("users").update({ professional_id: criado.id }).eq("id", user.id);
 
   revalidatePath("/calendario");
+  revalidatePath("/dashboard/boas-vindas");
   revalidatePath("/dashboard");
   return { erro: null };
 }
@@ -149,50 +151,69 @@ export async function atualizarAgendamento(
     }
     await sincronizarGoogleAgenda(ag.tenant_id);
     revalidatePath("/calendario");
+    revalidatePath("/dashboard/boas-vindas");
     revalidatePath("/dashboard");
     return { erro: null, aviso };
   }
 
   await sincronizarGoogleAgenda(ag.tenant_id);
   revalidatePath("/calendario");
+  revalidatePath("/dashboard/boas-vindas");
   revalidatePath("/dashboard");
   return { erro: null };
 }
 
-/** O dono define o horário da agenda dia a dia: é dele que o robô e o calendário tiram os horários livres. */
-export async function salvarHorarioAgenda(formData: FormData) {
+/**
+ * Endereço e horário do negócio: o único lugar do horário (agenda, robô e Ivva leem daqui).
+ * O horário vai para tenants.horarios_semana; o endereço vira a entrada "Endereço" da base de conhecimento,
+ * que é de onde o robô já lê. Devolve o erro em português, ou null quando salvou.
+ */
+export async function salvarHorarioNegocio(dados: { semana: Record<string, { abre: string; fecha: string }>; endereco?: string; cidade?: string }): Promise<string | null> {
   const hhmm = /^([01]\d|2[0-3]):[0-5]\d$/;
+  const nomes = ["", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo"];
   const semana: Record<string, { abre: string; fecha: string }> = {};
   for (let d = 1; d <= 7; d++) {
-    if (formData.get(`dia_${d}`) !== "on") continue;
-    const abre = String(formData.get(`abre_${d}`) ?? "");
-    const fecha = String(formData.get(`fecha_${d}`) ?? "");
-    if (!hhmm.test(abre) || !hhmm.test(fecha) || fecha <= abre) return;
-    semana[String(d)] = { abre, fecha };
+    const h = dados.semana?.[String(d)];
+    if (!h) continue;
+    if (!hhmm.test(h.abre) || !hhmm.test(h.fecha)) return `${nomes[d]}: horário inválido.`;
+    if (h.fecha <= h.abre) return `${nomes[d]}: o horário de fechar tem de ser depois do de abrir.`;
+    semana[String(d)] = { abre: h.abre, fecha: h.fecha };
   }
   const dias = Object.keys(semana).map(Number);
-  if (dias.length === 0) return;
+  if (dias.length === 0) return "Marque pelo menos um dia.";
+  const endereco = String(dados.endereco ?? "").trim().slice(0, 300);
+  const cidade = String(dados.cidade ?? "").trim().slice(0, 120);
 
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) return;
+  if (!user) return "Sua sessão expirou. Entre de novo.";
   const { data: perfil } = await supabase.from("users").select("tenant_id, role, permissoes").eq("id", user.id).maybeSingle();
-  if (!perfil || perfil.role !== "dono") return;
+  if (!perfil || perfil.role !== "dono") return "Só o dono do negócio muda o horário.";
 
   const abertas = Object.values(semana);
-  await supabase
+  const { error } = await supabase
     .from("tenants")
     .update({
       horarios_semana: semana,
       // Campos antigos acompanham (menor abertura / maior fechamento) para telas e rotinas que ainda os leem.
       horario_abertura: `${abertas.map((h) => h.abre).sort()[0]}:00`,
       horario_fechamento: `${abertas.map((h) => h.fecha).sort().reverse()[0]}:00`,
-      dias_funcionamento: dias.sort(),
+      dias_funcionamento: dias.sort((a, b) => a - b),
     })
     .eq("id", perfil.tenant_id);
+  if (error) return "Não consegui salvar o horário. Tente de novo.";
 
-  revalidatePath("/calendario");
-  revalidatePath("/robo");
+  if (endereco) {
+    const conteudo = `Endereço: ${endereco}${cidade ? ` · ${cidade}` : ""}.`;
+    const { data: atual } = await supabase.from("knowledge_base").select("id").eq("tipo", "texto").eq("titulo", "Endereço").limit(1).maybeSingle();
+    const r = atual
+      ? await supabase.from("knowledge_base").update({ conteudo, categoria: "outros" }).eq("id", atual.id)
+      : await supabase.from("knowledge_base").insert({ tenant_id: perfil.tenant_id, tipo: "texto", categoria: "outros", titulo: "Endereço", conteudo });
+    if (r.error) return "Horário salvo, mas não consegui salvar o endereço. Tente de novo.";
+  }
+
+  for (const rota of ["/calendario", "/robo", "/robo/regras", "/base-conhecimento", "/dashboard", "/dashboard/boas-vindas"]) revalidatePath(rota);
+  return null;
 }

@@ -1,7 +1,8 @@
+import { Suspense } from "react";
 import TravaLeitura from "@/components/trava-leitura";
 import AvisoAtendimento from "@/components/aviso-atendimento";
 import AvisoPedidos from "@/components/aviso-pedidos";
-import ProximoPasso from "@/components/proximo-passo";
+import ImplantacaoContinuar from "@/components/implantacao-continuar";
 import { PLANO_LABEL, type PlanoId } from "@/lib/planos";
 import { getFimDoTeste, buscarSessaoPagaPorEmail } from "@/lib/stripe";
 import { redirect } from "next/navigation";
@@ -268,7 +269,11 @@ export default async function AppLayout({
           </Alert>
         )}
         <TravaLeitura role={role} permissoes={perfil.permissoes}>{children}</TravaLeitura>
-        {role === "dono" && !diagnostico && <ProximoPasso termos={termos} />}
+        {role === "dono" && !diagnostico && (
+          <Suspense fallback={null}>
+            <ImplantacaoContinuar />
+          </Suspense>
+        )}
         {diagnostico && (
           <DiagnosticoObrigatorio
             nome={perfil.nome ?? ""}

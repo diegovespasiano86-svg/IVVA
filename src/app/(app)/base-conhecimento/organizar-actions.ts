@@ -146,7 +146,7 @@ export async function aplicarInformacoes(bruto: unknown, opcoes: OpcoesAplicacao
 
   // 1. Personalidade e regras (soma às regras que já existem, sem repetir).
   const a = p.assistente;
-  if (a.nome || a.tom || a.horarioHumano || p.regras.length) {
+  if (a.nome || a.tom || p.regras.length) {
     const { data: t } = await supabase.from("tenants").select("identidade_assistente").eq("id", tenantId).maybeSingle();
     const atual = (t?.identidade_assistente ?? {}) as { regras?: string[] } & Record<string, unknown>;
     const sair = new Set(opcoes.retirarRegras ?? []);
@@ -160,7 +160,7 @@ export async function aplicarInformacoes(bruto: unknown, opcoes: OpcoesAplicacao
           ...atual,
           ...(a.nome ? { nome_assistente: a.nome } : {}),
           ...(a.tom ? { tom: a.tom } : {}),
-          ...(a.horarioHumano ? { horario_atendimento: a.horarioHumano } : {}),
+          // O horário mora só em Endereço e horário (horarios_semana): o texto solto não é mais gravado aqui.
           regras: [...antigas, ...novas],
         },
       })
@@ -169,7 +169,7 @@ export async function aplicarInformacoes(bruto: unknown, opcoes: OpcoesAplicacao
       console.error("[organizar] personalidade", error.message);
       problemas.push("Não consegui salvar a personalidade e as regras.");
     } else {
-      if (a.nome || a.tom || a.horarioHumano) feitos.push("Personalidade do atendimento");
+      if (a.nome || a.tom) feitos.push("Personalidade do atendimento");
       if (novas.length) feitos.push(plural(novas.length, "regra nova", "regras novas"));
     }
   }
@@ -288,7 +288,7 @@ export async function aplicarInformacoes(bruto: unknown, opcoes: OpcoesAplicacao
     else feitos.push("Texto corrido saiu da base (cópia em Arquivos enviados)");
   }
 
-  for (const rota of ["/base-conhecimento", "/robo", "/catalogo", "/calendario", "/dashboard"]) revalidatePath(rota);
+  for (const rota of ["/base-conhecimento", "/robo", "/catalogo", "/calendario", "/dashboard", "/dashboard/boas-vindas"]) revalidatePath(rota);
   return { feitos, problemas };
 }
 
@@ -298,7 +298,7 @@ export async function removerTextoCorrido(id: string): Promise<{ erro: string | 
   const tenantId = await dono(supabase);
   if (!tenantId) return { erro: "Só o dono do negócio pode alterar a base de conhecimento." };
   const erro = await arquivarTextoCorrido(supabase, tenantId, id);
-  for (const rota of ["/base-conhecimento", "/robo", "/dashboard"]) revalidatePath(rota);
+  for (const rota of ["/base-conhecimento", "/robo", "/dashboard", "/dashboard/boas-vindas"]) revalidatePath(rota);
   return { erro };
 }
 
@@ -310,5 +310,6 @@ export async function removerExemplos() {
   const ids = (data ?? []).filter((e) => ehExemploGenerico(e.conteudo, e.tipo)).map((e) => e.id);
   if (ids.length) await supabase.from("knowledge_base").delete().in("id", ids);
   revalidatePath("/base-conhecimento");
+  revalidatePath("/dashboard/boas-vindas");
   revalidatePath("/robo");
 }

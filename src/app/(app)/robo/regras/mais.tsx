@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import { textoResgate } from "@/lib/texto-resgate";
 
 export type Mais = {
@@ -124,7 +126,7 @@ function Secao({ titulo, sobre, children }: { titulo: string; sobre: string; chi
   );
 }
 
-export function Horario({ v, mudar }: Props) {
+export function Horario({ v, mudar, horarioNegocio = null, linkHorario = "/calendario" }: Props & { horarioNegocio?: string | null; linkHorario?: string }) {
   const roboDeNoite = v.atende_modo !== "dentro";
   return (
     <Secao titulo="1. Quando o robô atende?" sobre="Fora do horário dele, a conversa fica esperando você na Caixa de atendimento.">
@@ -132,14 +134,24 @@ export function Horario({ v, mudar }: Props) {
         {(
           [
             ["sempre", "Sempre, 24 horas", ""],
-            ["fora", "Só fora do meu horário", "No horário abaixo quem responde é você."],
-            ["dentro", "Só no horário abaixo", "Fora dele o robô não responde."],
+            ["fora", "Só fora do meu horário", horarioNegocio ? "No seu horário quem responde é você." : "No horário abaixo quem responde é você."],
+            ["dentro", horarioNegocio ? "Só no meu horário" : "Só no horário abaixo", "Fora dele o robô não responde."],
           ] as const
         ).map(([m, t, d]) => (
           <Escolha key={m} tipo="radio" titulo={t} dica={d} marcada={v.atende_modo === m} onChange={() => mudar({ atende_modo: m })} />
         ))}
+        {v.atende_modo !== "sempre" && horarioNegocio && (
+          <p className="text-[12.5px] text-ink-soft">
+            Seu horário: <b className="text-ink">{horarioNegocio}</b> · vem de Endereço e horário.{" "}
+            <Link href={linkHorario} className="font-bold text-purple">
+              editar
+            </Link>
+          </p>
+        )}
         {v.atende_modo !== "sempre" && (
           <>
+            {!horarioNegocio && (
+            <>
             <div className="flex flex-wrap items-center gap-2 text-[13px]">
               das <input type="time" aria-label="Início" value={v.atende_de} onChange={(e) => mudar({ atende_de: e.target.value })} className="input !w-32" />
               às <input type="time" aria-label="Fim" value={v.atende_ate} onChange={(e) => mudar({ atende_ate: e.target.value })} className="input !w-32" />
@@ -157,6 +169,8 @@ export function Horario({ v, mudar }: Props) {
                 </button>
               ))}
             </div>
+            </>
+            )}
             <label className="text-[12.5px] font-semibold">
               Aviso quando o robô não estiver atendendo (deixe vazio para não avisar)
               <textarea rows={2} maxLength={500} value={v.atende_aviso} onChange={(e) => mudar({ atende_aviso: e.target.value })} className="input mt-1 !h-auto w-full py-2" />
