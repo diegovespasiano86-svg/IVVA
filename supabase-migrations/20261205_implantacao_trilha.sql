@@ -7,6 +7,8 @@ alter table public.tenants add column if not exists implantacao jsonb not null d
 -- Negócio que já tinha um horário próprio do robô diferente do horário do negócio mantém o dele
 -- (ligado só para quem precisa; o padrão é seguir o horário único).
 alter table public.bot_settings add column if not exists atende_horario_proprio boolean not null default false;
+-- Quem já usava o robô com horário (hoje só o Espaço Évora) continua exatamente como configurou.
+update public.bot_settings set atende_horario_proprio = true where atende_modo in ('dentro', 'fora');
 
 -- 2) Horário único: quando o robô atende "só no horário" ou "só fora do horário", o horário é o do negócio
 --    (tenants.horarios_semana, dia a dia, 1 = segunda ... 7 = domingo). Sem ele, vale o horário antigo do robô.
