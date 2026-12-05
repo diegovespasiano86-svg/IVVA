@@ -1427,3 +1427,9 @@ html[data-density="compact"] main .card table thead th {
 .sel-feito{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 8px;padding:10px 14px;border-radius:14px;background:#5eead422;border:1px solid #5eead466;color:#fff;font-size:13px;text-align:center}
 .sel-feito b{color:#b8f5e6}.sel-feito:hover{background:#5eead433}
 @media (prefers-reduced-motion:reduce){.sel-card.salvo{animation:none}}
+
+/* sábado e domingo: Fechado / Igual / Outro horário */
+.hn-fim{padding-top:6px;border-top:1px dashed var(--border)}
+.hn-seg{display:flex;flex-wrap:wrap;gap:3px;background:var(--surface-soft);padding:3px;border-radius:99px}
+.hn-seg button{font-size:12px;font-weight:700;padding:5px 11px;border-radius:99px;color:var(--ink-soft)}
+.hn-seg button[aria-checked="true"]{background:var(--purple);color:#fff}

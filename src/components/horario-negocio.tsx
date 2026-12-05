@@ -57,11 +57,22 @@ export default function HorarioNegocio({
   const [salvando, iniciar] = useTransition();
   const [ultimo, setUltimo] = useState(inicial["1"] ?? horarioPadrao(inicial));
 
-  const pad = Object.keys(semana).length ? horarioPadrao(semana) : ultimo;
+  // O "das … às …" principal vem dos dias de semana (sábado e domingo têm linha própria).
+  const uteis = Object.fromEntries(Object.entries(semana).filter(([k]) => Number(k) <= 5));
+  const pad = Object.keys(uteis).length ? horarioPadrao(uteis) : Object.keys(semana).length ? horarioPadrao(semana) : ultimo;
   const ehPad = (n: number) => semana[String(n)]?.abre === pad.abre && semana[String(n)]?.fecha === pad.fecha;
   const abertos = DIAS_SEMANA.filter(([n]) => semana[String(n)]);
-  const diferentes = abertos.filter(([n]) => !ehPad(n) || extras.includes(n));
-  const livres = abertos.filter(([n]) => !diferentes.some(([x]) => x === n));
+  const diferentes = abertos.filter(([n]) => n <= 5 && (!ehPad(n) || extras.includes(n)));
+  const livres = abertos.filter(([n]) => n <= 5 && !diferentes.some(([x]) => x === n));
+  const modoFim = (n: number): "fechado" | "igual" | "outro" => (!semana[String(n)] ? "fechado" : ehPad(n) && !extras.includes(n) ? "igual" : "outro");
+  const mudarFim = (n: number, m: "fechado" | "igual" | "outro") => {
+    const s = { ...semana };
+    if (m === "fechado") delete s[String(n)];
+    else if (m === "igual") s[String(n)] = { ...pad };
+    else s[String(n)] = semana[String(n)] && !ehPad(n) ? semana[String(n)] : { abre: pad.abre, fecha: n === 6 ? "13:00" : pad.fecha };
+    setExtras(m === "outro" ? [...extras.filter((x) => x !== n), n] : extras.filter((x) => x !== n));
+    mudar(s);
+  };
   const marcados = abertos.map(([n]) => n).join(",");
 
   const mudar = (s: HorariosSemana) => {
@@ -163,7 +174,7 @@ export default function HorarioNegocio({
                   das <SelHora valor={pad.abre} rotulo="Abre às" mudar={(v) => mudarPadrao("abre", v)} /> às{" "}
                   <SelHora valor={pad.fecha} rotulo="Fecha às" mudar={(v) => mudarPadrao("fecha", v)} />
                 </span>
-                {diferentes.length > 0 && <span className="text-[12px] text-ink-faint">nos outros dias</span>}
+                <span className="text-[12px] text-ink-faint">de segunda a sexta{diferentes.length > 0 ? " (nos outros dias)" : ""}</span>
               </div>
               {diferentes.map(([n, nome]) => (
                 <div key={n} className="hn-linha hn-dif">
@@ -177,6 +188,34 @@ export default function HorarioNegocio({
                   </button>
                 </div>
               ))}
+              {([6, 7] as const).map((n) => {
+                const nome = n === 6 ? "Sábado" : "Domingo";
+                const m = modoFim(n);
+                return (
+                  <div key={n} className="hn-linha hn-fim">
+                    <span className="hn-rot">{nome}</span>
+                    <div className="hn-seg" role="radiogroup" aria-label={`${nome}: horário`}>
+                      {(
+                        [
+                          ["fechado", "Fechado"],
+                          ["igual", "Igual aos outros dias"],
+                          ["outro", "Outro horário"],
+                        ] as const
+                      ).map(([k, t]) => (
+                        <button key={k} type="button" role="radio" aria-checked={m === k} onClick={() => mudarFim(n, k)}>
+                          {t}
+                        </button>
+                      ))}
+                    </div>
+                    {m === "outro" && (
+                      <span className="hn-faixa">
+                        das <SelHora valor={semana[String(n)].abre} rotulo={`${nome}: abre às`} mudar={(v) => mudarDia(n, "abre", v)} /> às{" "}
+                        <SelHora valor={semana[String(n)].fecha} rotulo={`${nome}: fecha às`} mudar={(v) => mudarDia(n, "fecha", v)} />
+                      </span>
+                    )}
+                  </div>
+                );
+              })}
               {livres.length > 1 &&
                 (escolhendo ? (
                   <div className="hn-linha">
@@ -202,7 +241,7 @@ export default function HorarioNegocio({
                   </div>
                 ) : (
                   <button type="button" className="hn-mais" onClick={() => setEscolhendo(true)}>
-                    + Um dia com horário diferente (ex.: sábado até 13h)
+                    + Um dia da semana com horário diferente
                   </button>
                 ))}
             </>
