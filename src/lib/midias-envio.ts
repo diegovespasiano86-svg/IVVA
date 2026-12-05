@@ -60,3 +60,39 @@ export async function apagarArquivo(a: { id: string; path: string }): Promise<bo
   if (arquivo.error) return false;
   return !(await sb.from("midias").delete().eq("id", a.id)).error;
 }
+
+/** Troca uma foto já salva pela versão editada, no mesmo lugar (mesma ordem, mesmo item e legenda).
+ *  A nova passa pela mesma conferência do banco; se algo falhar, a antiga volta como estava. */
+export async function trocarFoto(tenantId: string, antiga: { id: string; path: string }, editada: File): Promise<string | null> {
+  const sb = createClient();
+  let pronto;
+  try {
+    pronto = await prepararArquivo(editada);
+  } catch (e) {
+    return e instanceof Error ? e.message : "não consegui preparar a foto.";
+  }
+  const { data: linha, error: erroLer } = await sb.from("midias").select("id, tenant_id, product_id, tipo, path, legenda, created_at").eq("id", antiga.id).single();
+  if (erroLer || !linha) return "não achei esta foto. Atualize a página e tente de novo.";
+  const path = `${tenantId}/${crypto.randomUUID()}.${pronto.extensao}`;
+  const subida = await sb.storage.from(BUCKET_MIDIAS).upload(path, pronto.blob, { contentType: pronto.mime, cacheControl: "31536000" });
+  if (subida.error) return "não consegui enviar a foto editada. Confira a internet e tente de novo.";
+  // Tira a linha antiga primeiro para o limite de fotos do item não barrar a troca.
+  if ((await sb.from("midias").delete().eq("id", linha.id)).error) {
+    await sb.storage.from(BUCKET_MIDIAS).remove([path]);
+    return "não consegui trocar a foto agora. Tente de novo.";
+  }
+  const nova = await sb.from("midias").insert({ tenant_id: linha.tenant_id, product_id: linha.product_id, tipo: "foto", path, legenda: linha.legenda, created_at: linha.created_at });
+  if (nova.error) {
+    await sb.from("midias").insert({ id: linha.id, tenant_id: linha.tenant_id, product_id: linha.product_id, tipo: linha.tipo, path: linha.path, legenda: linha.legenda, created_at: linha.created_at });
+    await sb.storage.from(BUCKET_MIDIAS).remove([path]);
+    return mensagemDoBanco(nova.error.message, linha.product_id, "foto");
+  }
+  await sb.storage.from(BUCKET_MIDIAS).remove([linha.path]);
+  return null;
+}
+
+/** Baixa a foto salva para abrir no editor. */
+export async function baixarFoto(path: string): Promise<Blob | null> {
+  const { data } = await createClient().storage.from(BUCKET_MIDIAS).download(path);
+  return data ?? null;
+}

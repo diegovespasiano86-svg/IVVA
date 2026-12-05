@@ -4,7 +4,8 @@ import { ImageOff, ImagePlus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { LIMITES } from "@/lib/midias";
-import { apagarArquivo, enviarArquivos } from "@/lib/midias-envio";
+import EditorFoto, { AcoesFoto } from "@/components/editor-foto";
+import { apagarArquivo, baixarFoto, enviarArquivos, trocarFoto } from "@/lib/midias-envio";
 
 export type FotoItem = { id: string; path: string; url: string };
 
@@ -27,7 +28,13 @@ function useEnvio(tenantId: string, itemId: string, fotos: FotoItem[]) {
     if (!(await apagarArquivo(f))) setErros(["Não consegui apagar agora. Tente de novo."]);
     router.refresh();
   }
-  return { enviando, erros, enviar, apagar };
+  async function trocar(f: FotoItem, editada: File) {
+    const falha = await trocarFoto(tenantId, f, editada);
+    if (falha) throw new Error(falha);
+    setErros([]);
+    router.refresh();
+  }
+  return { enviando, erros, setErros, enviar, apagar, trocar };
 }
 
 /** Quadradinho da lista do catálogo: mostra a foto, ou "Foto não disponível" com um clique para enviar. */
@@ -55,22 +62,26 @@ export function MiniaturaProduto({ tenantId, itemId, nome, fotos, podeEnviar, ao
   );
 }
 
-/** Fotos do item dentro da edição: enviar e apagar. */
+/** Fotos do item dentro da edição: enviar, editar (cortar/centralizar) e excluir. */
 export function FotosDoItem({ tenantId, itemId, fotos }: { tenantId: string; itemId: string; fotos: FotoItem[] }) {
   const input = useRef<HTMLInputElement>(null);
-  const { enviando, erros, enviar, apagar } = useEnvio(tenantId, itemId, fotos);
+  const { enviando, erros, setErros, enviar, apagar, trocar } = useEnvio(tenantId, itemId, fotos);
   const [confirmar, setConfirmar] = useState<string | null>(null);
+  const [editando, setEditando] = useState<{ foto: FotoItem; fonte: Blob } | null>(null);
+  async function abrirEditor(f: FotoItem) {
+    const fonte = await baixarFoto(f.path);
+    if (fonte) setEditando({ foto: f, fonte });
+    else setErros(["Não consegui abrir a foto para editar. Tente de novo."]);
+  }
   return (
     <div className="w-full">
       <p className="mb-1.5 text-[12.5px] font-bold">Fotos ({fotos.length} de {LIMITES.item.foto}) <span className="font-normal text-ink-soft">· o robô manda ao cliente</span></p>
       <div className="flex flex-wrap gap-2">
-        {fotos.map((f) => (
-          <div key={f.id} className="w-[96px]">
+        {fotos.map((f, n) => (
+          <div key={f.id} className="relative h-[96px] w-[96px]">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={f.url} alt="" className="h-[96px] w-[96px] rounded-[12px] border border-border object-cover" />
-            <button type="button" onClick={() => (confirmar === f.id ? void apagar(f) : setConfirmar(f.id))} className={`mt-0.5 w-full text-[11px] font-semibold hover:text-coral ${confirmar === f.id ? "text-coral" : "text-ink-faint"}`}>
-              {confirmar === f.id ? "Apagar mesmo?" : "Apagar"}
-            </button>
+            <img src={f.url} alt={`Foto ${n + 1}`} className="h-[96px] w-[96px] rounded-[12px] border border-border object-cover" />
+            <AcoesFoto rotulo={`a foto ${n + 1}`} confirmando={confirmar === f.id} aoEditar={() => void abrirEditor(f)} aoExcluir={() => (confirmar === f.id ? void apagar(f) : setConfirmar(f.id))} />
           </div>
         ))}
         {fotos.length < LIMITES.item.foto && (
@@ -82,6 +93,16 @@ export function FotosDoItem({ tenantId, itemId, fotos }: { tenantId: string; ite
       </div>
       <input ref={input} type="file" hidden multiple accept={ACEITA} onChange={(e) => { const l = Array.from(e.target.files ?? []); e.target.value = ""; void enviar(l); }} />
       {erros.map((m) => <p key={m} role="alert" className="mt-1 text-[12px] font-semibold text-coral">{m}</p>)}
+      {editando && (
+        <EditorFoto
+          fonte={editando.fonte}
+          aoFechar={() => setEditando(null)}
+          aoSalvar={async (arquivo) => {
+            await trocar(editando.foto, arquivo);
+            setEditando(null);
+          }}
+        />
+      )}
     </div>
   );
 }

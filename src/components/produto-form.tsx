@@ -1,9 +1,10 @@
 "use client";
 
-import { ImagePlus, X } from "lucide-react";
+import { ImagePlus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { criarItem } from "@/app/(app)/catalogo/actions";
+import EditorFoto, { AcoesFoto } from "@/components/editor-foto";
 import { rotuloTipo } from "@/lib/catalogo";
 import { LIMITES } from "@/lib/midias";
 import { prepararArquivo } from "@/lib/midias-arquivo";
@@ -28,6 +29,7 @@ export default function ProdutoForm({ tenantId, estoqueLiberado, termos }: { ten
   const [salvando, setSalvando] = useState(false);
   const [erros, setErros] = useState<string[]>([]);
   const [ok, setOk] = useState("");
+  const [editando, setEditando] = useState<number | null>(null);
   const paraCliente = tipo !== "insumo";
   const mudar = (campo: keyof typeof VAZIO) => (e: { target: { value: string } }) => setCampos((c) => ({ ...c, [campo]: e.target.value }));
 
@@ -49,6 +51,22 @@ export default function ProdutoForm({ tenantId, estoqueLiberado, termos }: { ten
     }
     setFotos((f) => [...f, ...novas].slice(0, LIMITES.item.foto));
     setErros(falhas);
+  }
+
+  function tirar(n: number) {
+    setFotos((l) => {
+      URL.revokeObjectURL(l[n].url);
+      return l.filter((_, i) => i !== n);
+    });
+  }
+
+  function trocarEditada(n: number, arquivo: File) {
+    setFotos((l) => l.map((f, i) => {
+      if (i !== n) return f;
+      URL.revokeObjectURL(f.url);
+      return { file: arquivo, url: URL.createObjectURL(arquivo) };
+    }));
+    setEditando(null);
   }
 
   async function salvar(e: React.FormEvent<HTMLFormElement>) {
@@ -90,6 +108,7 @@ export default function ProdutoForm({ tenantId, estoqueLiberado, termos }: { ten
       <div className="flex flex-col gap-4 md:flex-row">
         {paraCliente && (
           <div className="w-full shrink-0 md:w-[210px]">
+            <div className="relative w-full max-w-[260px] md:max-w-none">
             <button
               type="button"
               onClick={() => input.current?.click()}
@@ -111,16 +130,18 @@ export default function ProdutoForm({ tenantId, estoqueLiberado, termos }: { ten
                 </>
               )}
             </button>
+            {fotos[0] && <AcoesFoto rotulo="a foto principal" aoEditar={() => setEditando(0)} aoExcluir={() => tirar(0)} />}
+            </div>
             {fotos.length > 0 && (
               <div className="mt-2 flex gap-2">
                 {fotos.map((f, n) => (
                   <div key={f.url} className="relative">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={f.url} alt={`Foto ${n + 1}`} className="h-12 w-12 rounded-[8px] border border-border object-cover" />
-                    <button type="button" aria-label={`Tirar a foto ${n + 1}`} onClick={() => setFotos((l) => l.filter((x) => x.url !== f.url))} className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-black/75 text-white"><X size={12} /></button>
+                    <img src={f.url} alt={`Foto ${n + 1}`} className="h-14 w-14 rounded-[8px] border border-border object-cover" />
+                    <AcoesFoto tamanho="sm" rotulo={`a foto ${n + 1}`} aoEditar={() => setEditando(n)} aoExcluir={() => tirar(n)} />
                   </div>
                 ))}
-                {fotos.length < LIMITES.item.foto && <button type="button" aria-label="Mais uma foto" onClick={() => input.current?.click()} className="h-12 w-12 rounded-[8px] border-2 border-dashed border-border text-[18px] text-ink-faint hover:border-purple hover:text-purple">+</button>}
+                {fotos.length < LIMITES.item.foto && <button type="button" aria-label="Mais uma foto" onClick={() => input.current?.click()} className="h-14 w-14 rounded-[8px] border-2 border-dashed border-border text-[18px] text-ink-faint hover:border-purple hover:text-purple">+</button>}
               </div>
             )}
             <input ref={input} type="file" hidden multiple accept="image/jpeg,image/png,image/webp" onChange={(e) => { const l = Array.from(e.target.files ?? []); e.target.value = ""; void escolher(l); }} />
@@ -223,6 +244,9 @@ export default function ProdutoForm({ tenantId, estoqueLiberado, termos }: { ten
         {ok && <span role="status" className="text-[12.5px] font-semibold text-teal">{ok}</span>}
       </div>
       {erros.map((m) => <p key={m} role="alert" className="mt-1.5 text-[12.5px] font-semibold text-coral">{m}</p>)}
+      {editando !== null && fotos[editando] && (
+        <EditorFoto fonte={fotos[editando].file} aoFechar={() => setEditando(null)} aoSalvar={(arquivo) => trocarEditada(editando, arquivo)} />
+      )}
     </form>
   );
 }

@@ -7,7 +7,8 @@ import { useRef, useState } from "react";
 import { Dica } from "@/components/dica";
 import { createClient } from "@/lib/supabase/client";
 import { LIMITES, MAX_ENVIO_POR_RESPOSTA, MAX_TOTAL_MB, MAX_VIDEO_MB, REGRAS_PADRAO, SITUACOES, type Regras, type Situacao, type TipoMidia } from "@/lib/midias";
-import { apagarArquivo, enviarArquivos } from "@/lib/midias-envio";
+import EditorFoto, { AcoesFoto } from "@/components/editor-foto";
+import { apagarArquivo, baixarFoto, enviarArquivos, trocarFoto } from "@/lib/midias-envio";
 
 export type Item = { id: string; nome: string; categoria: string | null; preco: number };
 type Area = "empresa" | "produtos" | "videos" | "geral";
@@ -132,6 +133,7 @@ export default function PainelMidias({ tenantId, itens, arquivos, itemInicial, r
   const [regras, setRegras] = useState(regrasIniciais);
   const [situacao, setSituacao] = useState<Situacao>("pergunta");
   const [salvo, setSalvo] = useState("");
+  const [editando, setEditando] = useState<{ arquivo: Arquivo; fonte: Blob } | null>(null);
   const fila = useRef(Promise.resolve());
 
   const fotos = arquivos.filter((a) => a.tipo === "foto");
@@ -160,6 +162,12 @@ export default function PainelMidias({ tenantId, itens, arquivos, itemInicial, r
     router.refresh();
   }
 
+  async function abrirEditor(a: Arquivo) {
+    const fonte = await baixarFoto(a.path);
+    if (fonte) setEditando({ arquivo: a, fonte });
+    else erroEm("geral", ["Não consegui abrir a foto para editar. Tente de novo."]);
+  }
+
   async function salvarLegenda(a: Arquivo, legenda: string) {
     const texto = legenda.trim();
     if (texto === a.legenda) return;
@@ -181,13 +189,14 @@ export default function PainelMidias({ tenantId, itens, arquivos, itemInicial, r
   function cartao(a: Arquivo, titulo: string, comLegenda: boolean) {
     return (
       <figure key={a.id} className="group min-w-0">
-        <div className="card-lift aspect-square overflow-hidden rounded-[12px] border border-border bg-surface-soft">
+        <div className="card-lift relative aspect-square overflow-hidden rounded-[12px] border border-border bg-surface-soft">
           {a.tipo === "foto" ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={a.url} alt={a.legenda || titulo} loading="lazy" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-110 motion-reduce:transform-none" />
           ) : (
             <video src={`${a.url}#t=0.1`} controls preload="metadata" className="h-full w-full object-cover" />
           )}
+          {a.tipo === "foto" && <AcoesFoto rotulo={titulo} confirmando={confirmar === a.id} aoEditar={() => void abrirEditor(a)} aoExcluir={() => (confirmar === a.id ? void apagar(a) : setConfirmar(a.id))} />}
         </div>
         <figcaption className="mt-1">
           <p className="truncate text-[12px] font-bold" title={titulo}>{titulo}</p>
@@ -196,11 +205,11 @@ export default function PainelMidias({ tenantId, itens, arquivos, itemInicial, r
           )}
           <p className="flex items-center justify-between gap-2 text-[11px] text-ink-faint">
             <span>{a.tamanho >= MB ? `${decimal(a.tamanho / MB)} MB` : `${Math.max(1, Math.round(a.tamanho / 1024))} KB`}</span>
-            {confirmar === a.id ? (
+            {a.tipo === "video" && (confirmar === a.id ? (
               <button type="button" onClick={() => void apagar(a)} className="font-bold text-coral">Apagar mesmo?</button>
             ) : (
               <button type="button" onClick={() => setConfirmar(a.id)} className="font-semibold hover:text-coral">Apagar</button>
-            )}
+            ))}
           </p>
         </figcaption>
       </figure>
@@ -465,6 +474,18 @@ export default function PainelMidias({ tenantId, itens, arquivos, itemInicial, r
           <Link href="/robo/simulador" className="mt-1 block font-bold text-purple underline-offset-2 hover:underline">Conversar no simulador</Link>
         </div>
       </aside>
+      {editando && (
+        <EditorFoto
+          fonte={editando.fonte}
+          aoFechar={() => setEditando(null)}
+          aoSalvar={async (arquivo) => {
+            const falha = await trocarFoto(tenantId, editando.arquivo, arquivo);
+            if (falha) throw new Error(falha);
+            setEditando(null);
+            router.refresh();
+          }}
+        />
+      )}
     </div>
   );
 }
