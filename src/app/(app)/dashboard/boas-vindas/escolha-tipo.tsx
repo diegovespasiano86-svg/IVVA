@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import Portal from "@/components/portal";
 import { TIPOS_NEGOCIO, type TipoNegocio } from "@/lib/tipo-negocio-lista";
 import { salvarTipoNegocio } from "./actions";
@@ -18,7 +19,20 @@ function conversa(tipo: TipoNegocio, assistente: string): [("c" | "r" | "f"), st
 }
 
 /** Capa das Boas-vindas aprovada no MVP: a Ivva pergunta o que o negócio faz, mostra o que muda e uma conversa de exemplo. */
-export function CapaEscolha({ atual, escolhido, negocio, assistente }: { atual: TipoNegocio; escolhido: boolean; negocio: string; assistente: string }) {
+export function CapaEscolha({
+  atual,
+  escolhido,
+  negocio,
+  assistente,
+  proximo = null,
+}: {
+  atual: TipoNegocio;
+  escolhido: boolean;
+  negocio: string;
+  assistente: string;
+  /** a próxima parte da implantação, para o aviso "primeira parte feita" */
+  proximo?: { titulo: string; href: string; etapa: number } | null;
+}) {
   const [sel, setSel] = useState<TipoNegocio>(atual);
   const [confirmar, setConfirmar] = useState(false);
   const [aviso, setAviso] = useState("");
@@ -38,7 +52,7 @@ export function CapaEscolha({ atual, escolhido, negocio, assistente }: { atual: 
       <div className="capa-topo">
         <Image src="/ivva/ivva.webp" alt="Ivva" width={84} height={84} priority />
         <div>
-          <p className="olho">Oi! Eu sou a Ivva · primeira escolha</p>
+          <p className="olho">Etapa 1 de 4 · Parte 1 de 3 · Oi! Eu sou a Ivva</p>
           <h1 className="no-accent">
             O que o seu <span className="serif">negócio</span> faz?
           </h1>
@@ -51,11 +65,23 @@ export function CapaEscolha({ atual, escolhido, negocio, assistente }: { atual: 
         <div className="sel-lado">
           <div className="sel-cartoes" role="radiogroup" aria-label="O que o seu negócio faz">
             {TIPOS_NEGOCIO.map((x) => (
-              <button key={x.id} type="button" role="radio" aria-checked={sel === x.id} className="sel-card" onClick={() => setSel(x.id)}>
+              <button
+                key={x.id}
+                type="button"
+                role="radio"
+                aria-checked={sel === x.id}
+                className={`sel-card ${escolhido && x.id === atual ? "salvo" : ""} ${sel === x.id && !(escolhido && x.id === atual) ? "previa" : ""}`}
+                onClick={() => setSel(x.id)}
+              >
                 <span className="sel-arte" aria-hidden>
                   {ARTE[x.id].map((e, i) => <i key={e} style={{ "--i": i } as React.CSSProperties}>{e}</i>)}
                 </span>
                 <span className="sel-marca" aria-hidden>{sel === x.id ? "✓" : ""}</span>
+                {escolhido && x.id === atual ? (
+                  <span className="sel-selo">✓ Sua escolha</span>
+                ) : sel === x.id ? (
+                  <span className="sel-selo previa">Prévia · confirme ao lado</span>
+                ) : null}
                 <b>{x.nome}</b>
                 <small>{x.texto}</small>
               </button>
@@ -75,6 +101,14 @@ export function CapaEscolha({ atual, escolhido, negocio, assistente }: { atual: 
               {mesmo ? <>Continuar <em>meu caminho</em></> : <>{CTA[sel][0]} <em>{CTA[sel][1]}</em></>} →
             </button>
             <p className="sel-nota">{escolhido ? `Hoje: ${TIPOS_NEGOCIO.find((x) => x.id === atual)?.nome}. Dá para trocar quando quiser.` : "Marcamos o que parece pelo seu cadastro. Confirme para personalizar."}</p>
+            {escolhido && mesmo && proximo && (
+              <Link href={proximo.href} className="sel-feito">
+                <b>✓ Primeira parte feita.</b>
+                <span>
+                  Próxima parte{proximo.etapa > 1 ? ` (Etapa ${proximo.etapa})` : ""}: {proximo.titulo} →
+                </span>
+              </Link>
+            )}
           </div>
         </div>
         <div className="fone" aria-label="Conversa de exemplo">
@@ -113,7 +147,8 @@ export function CapaEscolha({ atual, escolhido, negocio, assistente }: { atual: 
                       const r = await salvarTipoNegocio(sel);
                       if (r.erro) return setAviso(r.erro);
                       setConfirmar(false);
-                      document.getElementById("caminho")?.scrollIntoView({ behavior: "smooth" });
+                      if (proximo) window.location.assign(proximo.href);
+                      else document.getElementById("caminho")?.scrollIntoView({ behavior: "smooth" });
                     })
                   }
                 >

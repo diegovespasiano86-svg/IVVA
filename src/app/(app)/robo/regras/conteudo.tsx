@@ -10,7 +10,9 @@ export default async function RegrasConteudo({ linkHorario }: { linkHorario: str
     supabase.from("funnel_stages").select("key, label").order("posicao", { ascending: true }),
     supabase.from("tenants").select("horario_abertura, horario_fechamento, dias_funcionamento, horarios_semana").maybeSingle(),
   ]);
-  const horarios = (negocio?.horarios_semana as HorariosSemana | null) ?? null;
+  // Com horário próprio do robô (caso antigo mantido), as Regras mostram e salvam o horário dele, como antes.
+  const proprio = Boolean((s as { atende_horario_proprio?: boolean } | null)?.atende_horario_proprio);
+  const horarios = proprio ? null : ((negocio?.horarios_semana as HorariosSemana | null) ?? null);
 
   return (
     <RegrasForm

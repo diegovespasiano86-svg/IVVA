@@ -180,7 +180,16 @@ export default async function BoasVindasPage({ searchParams }: { searchParams: P
   return (
     <div>
       <div id="capa">
-        <CapaEscolha atual={imp.tipo} escolhido={imp.tipoEscolhido} negocio={negocio?.nome ?? "Seu negócio"} assistente={assistente} />
+        <CapaEscolha
+          atual={imp.tipo}
+          escolhido={imp.tipoEscolhido}
+          negocio={negocio?.nome ?? "Seu negócio"}
+          assistente={assistente}
+          proximo={(() => {
+            const p = proximoDe("tipo");
+            return p ? { titulo: p.titulo, href: linkBloco(p.k), etapa: p.etapa } : null;
+          })()}
+        />
       </div>
 
       <Cartoes imp={imp} vitrine={vitrine} negocio={negocio?.nome ?? ""} />
@@ -216,6 +225,11 @@ export default async function BoasVindasPage({ searchParams }: { searchParams: P
                 </p>
                 <h3>{e.titulo}</h3>
                 <p className="ip-etapa-sub">{e.sobre}</p>
+                {eAtual && feitos === 0 && e.n > 1 && (
+                  <p className="mt-1 text-[12.5px] font-bold text-teal">
+                    ✓ Etapa {e.n - 1} concluída. Agora começa a Etapa {e.n}: esta é a primeira parte.
+                  </p>
+                )}
               </div>
               {completa ? (
                 <span className="ip-tag ok">✓ Feita</span>
@@ -237,6 +251,10 @@ export default async function BoasVindasPage({ searchParams }: { searchParams: P
                         <Link href={`/ajuda?abrir=${b.video}`} className="ip-video">
                           ▶ Vídeo de ajuda
                         </Link>
+                        <p className="ip-etapa-olho mb-2">
+                          Etapa {e.n} de {imp.etapas.length} · Parte {i + 1} de {e.blocos.length}
+                          {i === 0 && e.n > 1 ? ` · primeira parte desta etapa` : ""}
+                        </p>
                         <CorpoBloco
                           bloco={b}
                           imp={imp}

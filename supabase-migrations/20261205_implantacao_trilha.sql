@@ -4,6 +4,10 @@
 --    testou_em (usou o "Testar como cliente"), avisos_em (combinou os avisos), avisos_quem ('todos' | 'dono').
 alter table public.tenants add column if not exists implantacao jsonb not null default '{}'::jsonb;
 
+-- Negócio que já tinha um horário próprio do robô diferente do horário do negócio mantém o dele
+-- (ligado só para quem precisa; o padrão é seguir o horário único).
+alter table public.bot_settings add column if not exists atende_horario_proprio boolean not null default false;
+
 -- 2) Horário único: quando o robô atende "só no horário" ou "só fora do horário", o horário é o do negócio
 --    (tenants.horarios_semana, dia a dia, 1 = segunda ... 7 = domingo). Sem ele, vale o horário antigo do robô.
 create or replace function public.robo_regra_horario(p_secret text, p_conversation_id uuid)
@@ -19,7 +23,7 @@ begin
   v_agora := now() at time zone 'America/Sao_Paulo';
   v_hora := v_agora::time;
   select horarios_semana into v_semana from tenants where id = c.tenant_id;
-  if v_semana is not null and jsonb_typeof(v_semana) = 'object' and v_semana <> '{}'::jsonb then
+  if not coalesce(b.atende_horario_proprio, false) and v_semana is not null and jsonb_typeof(v_semana) = 'object' and v_semana <> '{}'::jsonb then
     -- Postgres: 0 = domingo; no horário do negócio domingo é 7.
     v_dia := v_semana -> (case when extract(dow from v_agora)::int = 0 then 7 else extract(dow from v_agora)::int end)::text;
     v_dentro := v_dia is not null
