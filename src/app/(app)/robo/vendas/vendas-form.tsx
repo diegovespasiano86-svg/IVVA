@@ -152,10 +152,19 @@ export default function VendasForm({
           <p className="mb-3 text-[12.5px] text-ink-faint">
             {tipo ? "Mostramos os que combinam com o que o seu negócio faz. " : ""}Nada vale antes de salvar: aqui você monta passo a passo.
           </p>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-stretch gap-2">
             {modelosVisiveis.map((m) => (
-              <button key={m.nome} type="button" aria-pressed={c.modelo === m.nome} onClick={() => usarModelo(m.nome)} className={`btn btn-sm ${c.modelo === m.nome ? "btn-primary" : "btn-secondary"}`}>
-                {m.nome}
+              <button
+                key={m.nome}
+                type="button"
+                aria-pressed={c.modelo === m.nome}
+                onClick={() => usarModelo(m.nome)}
+                className={`flex min-w-[180px] max-w-[260px] flex-1 flex-col items-start rounded-xl border px-3 py-2 text-left transition-colors ${
+                  c.modelo === m.nome ? "border-purple bg-purple/10" : "border-border bg-surface hover:border-purple"
+                }`}
+              >
+                <span className={`text-[13px] font-bold ${c.modelo === m.nome ? "text-purple" : "text-ink"}`}>{m.nome}</span>
+                <small className="mt-0.5 text-[11px] leading-snug text-ink-faint">* {m.exemplos}</small>
               </button>
             ))}
           </div>

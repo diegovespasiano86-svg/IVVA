@@ -293,39 +293,45 @@ export function textoPrazo(min: number) {
 
 /** Pontos de partida: só preenchem a tela, nada vale antes de salvar. */
 /** `tipos`: em quais tipos de negócio (escolhidos na implantação) o modelo aparece primeiro. */
-export type ModeloVendas = { nome: string; sobre: string; tipos: ("servicos" | "produtos" | "ambos")[]; quemFecha: QuemFecha; config: Partial<VendasConfig> };
+/** `exemplos`: os negócios que costumam usar o modelo, mostrados em letra pequena embaixo do nome. */
+export type ModeloVendas = { nome: string; exemplos: string; sobre: string; tipos: ("servicos" | "produtos" | "ambos")[]; quemFecha: QuemFecha; config: Partial<VendasConfig> };
 export const MODELOS_VENDAS: ModeloVendas[] = [
   {
     nome: "Só agenda",
-    sobre: "Salão, barbearia, clínica, consultório, estúdio: o cliente só marca horário pelo WhatsApp. Nada de pedidos.",
+    exemplos: "Salão, barbearia, clínica, consultório, estúdio, personal",
+    sobre: "O cliente só marca horário pelo WhatsApp. Nada de pedidos.",
     tipos: ["servicos", "ambos"],
     quemFecha: "ok",
     config: { servicos: true, pedidos: false, orcamento: false },
   },
   {
     nome: "Delivery de comida",
-    sobre: "Lanchonete, pizzaria, marmitaria, doceria: pedido com entrega ou retirada. A equipe aprova antes de preparar.",
+    exemplos: "Lanchonete, pizzaria, marmitaria, doceria, açaí",
+    sobre: "Pedido com entrega ou retirada. A equipe aprova antes de preparar.",
     tipos: ["produtos", "ambos"],
     quemFecha: "ok",
     config: { servicos: false, pedidos: true, orcamento: false, pagar_online: true, pagar_pix_loja: true, pagar_entrega: true, aprovar_quando: "depois", retirada: true, entrega: true, prazo_min: 5, tempo_preparo_min: 40, capacidade_max: 12, capacidade_extra_min: 20, escalonar: true, escalonar_min: 10, atraso_aviso: true, pergunta_troco: true, recompra: true },
   },
   {
     nome: "Loja com retirada ou envio",
-    sobre: "Roupas, cosméticos, presentes, artigos em geral: o cliente compra pelo WhatsApp e a equipe aprova cada pedido.",
+    exemplos: "Roupas, cosméticos, presentes, suplementos, artigos em geral",
+    sobre: "O cliente compra pelo WhatsApp e a equipe aprova cada pedido.",
     tipos: ["produtos", "ambos"],
     quemFecha: "ok",
     config: { servicos: false, pedidos: true, orcamento: false, pagar_online: true, pagar_pix_loja: true, pagar_entrega: false, aprovar_quando: "depois", retirada: true, entrega: true, prazo_min: 10, tempo_preparo_min: 60, encomenda_ativo: true, encomenda_horas: 24 },
   },
   {
     nome: "Serviço sob orçamento",
-    sobre: "Oficina, reforma, assistência técnica, eventos: o cliente conta o que precisa, a equipe manda o valor e ele aprova.",
+    exemplos: "Oficina, reforma, assistência técnica, eventos, fotografia",
+    sobre: "O cliente conta o que precisa, a equipe manda o valor e ele aprova.",
     tipos: ["servicos", "ambos"],
     quemFecha: "ok",
     config: { servicos: true, pedidos: false, orcamento: true, pagar_online: false, pagar_pix_loja: false, pagar_entrega: true, prazo_min: 15 },
   },
   {
     nome: "Agenda e produtos juntos",
-    sobre: "Estética, bem-estar, pet shop: marca horário e também vende produtos (ex.: shakes, cosméticos, ração).",
+    exemplos: "Estética, bem-estar, pet shop, salão que vende produtos",
+    sobre: "Marca horário e também vende produtos (ex.: shakes, cosméticos, ração).",
     tipos: ["ambos"],
     quemFecha: "ok",
     config: { servicos: true, pedidos: true, orcamento: false, pagar_online: true, pagar_pix_loja: true, pagar_entrega: true, aprovar_quando: "depois", retirada: true, entrega: false, prazo_min: 5, tempo_preparo_min: 20, sugerir_produto: true },
