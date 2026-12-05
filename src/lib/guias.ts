@@ -39,7 +39,7 @@ export const GUIAS: Guia[] = [
     poster: "/ajuda/boas-vindas.jpg",
     duracao: "0:35",
     palavras: ["começar","primeiro acesso","configurar","checklist","passo a passo","primeiros passos","implantação"],
-    titulo: "Bem-vindo à ivva",
+    titulo: "ivva Implantação",
     href: "/dashboard/boas-vindas",
     resumo: "A implantação em 4 etapas, numa tela só, para deixar o seu robô pronto para atender.",
     passos: [

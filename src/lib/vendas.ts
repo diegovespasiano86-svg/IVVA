@@ -292,35 +292,41 @@ export function textoPrazo(min: number) {
 }
 
 /** Pontos de partida: só preenchem a tela, nada vale antes de salvar. */
-export type ModeloVendas = { nome: string; sobre: string; quemFecha: QuemFecha; config: Partial<VendasConfig> };
+/** `tipos`: em quais tipos de negócio (escolhidos na implantação) o modelo aparece primeiro. */
+export type ModeloVendas = { nome: string; sobre: string; tipos: ("servicos" | "produtos" | "ambos")[]; quemFecha: QuemFecha; config: Partial<VendasConfig> };
 export const MODELOS_VENDAS: ModeloVendas[] = [
   {
     nome: "Só agenda",
-    sobre: "Dentista, clínica, consultório: o cliente só marca horário. Nada de pedidos.",
+    sobre: "Salão, barbearia, clínica, consultório, estúdio: o cliente só marca horário pelo WhatsApp. Nada de pedidos.",
+    tipos: ["servicos", "ambos"],
     quemFecha: "ok",
     config: { servicos: true, pedidos: false, orcamento: false },
   },
   {
-    nome: "Hamburgueria e delivery",
-    sobre: "Pedidos com entrega ou retirada. A equipe aprova antes de preparar.",
+    nome: "Delivery de comida",
+    sobre: "Lanchonete, pizzaria, marmitaria, doceria: pedido com entrega ou retirada. A equipe aprova antes de preparar.",
+    tipos: ["produtos", "ambos"],
     quemFecha: "ok",
     config: { servicos: false, pedidos: true, orcamento: false, pagar_online: true, pagar_pix_loja: true, pagar_entrega: true, aprovar_quando: "depois", retirada: true, entrega: true, prazo_min: 5, tempo_preparo_min: 40, capacidade_max: 12, capacidade_extra_min: 20, escalonar: true, escalonar_min: 10, atraso_aviso: true, pergunta_troco: true, recompra: true },
   },
   {
-    nome: "Loja",
-    sobre: "Venda de produtos com retirada ou envio. A equipe aprova cada pedido.",
+    nome: "Loja com retirada ou envio",
+    sobre: "Roupas, cosméticos, presentes, artigos em geral: o cliente compra pelo WhatsApp e a equipe aprova cada pedido.",
+    tipos: ["produtos", "ambos"],
     quemFecha: "ok",
     config: { servicos: false, pedidos: true, orcamento: false, pagar_online: true, pagar_pix_loja: true, pagar_entrega: false, aprovar_quando: "depois", retirada: true, entrega: true, prazo_min: 10, tempo_preparo_min: 60, encomenda_ativo: true, encomenda_horas: 24 },
   },
   {
-    nome: "Oficina e serviços sob orçamento",
-    sobre: "O cliente descreve o que precisa; a equipe manda o valor e ele aprova.",
+    nome: "Serviço sob orçamento",
+    sobre: "Oficina, reforma, assistência técnica, eventos: o cliente conta o que precisa, a equipe manda o valor e ele aprova.",
+    tipos: ["servicos", "ambos"],
     quemFecha: "ok",
     config: { servicos: true, pedidos: false, orcamento: true, pagar_online: false, pagar_pix_loja: false, pagar_entrega: true, prazo_min: 15 },
   },
   {
     nome: "Agenda e produtos juntos",
-    sobre: "Estética, bem-estar: marca horário e também vende produtos (ex.: shakes).",
+    sobre: "Estética, bem-estar, pet shop: marca horário e também vende produtos (ex.: shakes, cosméticos, ração).",
+    tipos: ["ambos"],
     quemFecha: "ok",
     config: { servicos: true, pedidos: true, orcamento: false, pagar_online: true, pagar_pix_loja: true, pagar_entrega: true, aprovar_quando: "depois", retirada: true, entrega: false, prazo_min: 5, tempo_preparo_min: 20, sugerir_produto: true },
   },

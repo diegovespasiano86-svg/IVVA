@@ -1,4 +1,4 @@
-// A implantação em 4 etapas (ivva Boas-vindas): uma conta só, lida do que já está salvo em cada tela.
+// A implantação em 4 etapas (ivva Implantação): uma conta só, lida do que já está salvo em cada tela.
 // Nada aqui guarda configuração: cada bloco aponta para o mesmo cadastro das telas do menu.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { carregarTipoNegocio, TIPOS_NEGOCIO, type TipoNegocio } from "@/lib/tipo-negocio";

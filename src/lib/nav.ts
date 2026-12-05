@@ -51,11 +51,12 @@ const DONO: Role[] = ["dono"];
 export const NAV_GROUPS: NavGroup[] = [
   {
     id: "boas-vindas",
-    label: "ivva Boas-vindas",
+    label: "ivva Implantação",
+    curto: "Implantação",
     icon: Flag,
     marca: "boas",
     items: [
-      { href: "/dashboard/boas-vindas", label: "Boas-vindas", roles: DONO },
+      { href: "/dashboard/boas-vindas", label: "Implantação", roles: DONO },
     ],
   },
   {

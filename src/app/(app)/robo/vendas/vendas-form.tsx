@@ -1,5 +1,7 @@
 "use client";
 
+import type { TipoNegocio } from "@/lib/tipo-negocio-lista";
+
 import Link from "next/link";
 import { startTransition, useActionState, useMemo, useState, type ReactNode } from "react";
 import {
@@ -88,7 +90,10 @@ export default function VendasForm({
   asaasConectado,
   planoPermiteOnline,
   temPix,
+  tipo = null,
 }: {
+  /** o tipo escolhido na implantação: mostra primeiro os modelos que combinam */
+  tipo?: TipoNegocio | null;
   salvo: VendasConfig;
   jaConfigurado: boolean;
   quemFechaSalvo: QuemFecha;
@@ -100,6 +105,10 @@ export default function VendasForm({
   const [c, setC] = useState<VendasConfig>(salvo);
   const [quem, setQuem] = useState<QuemFecha>(quemFechaSalvo);
   const [cenario, setCenario] = useState("");
+  const [todosModelos, setTodosModelos] = useState(false);
+  const doTipo = tipo ? MODELOS_VENDAS.filter((m) => m.tipos.includes(tipo)) : MODELOS_VENDAS;
+  const modelosVisiveis =
+    todosModelos || !tipo ? MODELOS_VENDAS : !c.modelo || doTipo.some((m) => m.nome === c.modelo) ? doTipo : [...doTipo, ...MODELOS_VENDAS.filter((m) => m.nome === c.modelo)];
   const mudar = (p: Partial<VendasConfig>) => setC((a) => ({ ...a, ...p }));
   const mudarServ = (p: Partial<VendasConfig["servico"]>) => setC((a) => ({ ...a, servico: { ...a.servico, ...p } }));
   const vende = c.pedidos || c.orcamento;
@@ -114,7 +123,7 @@ export default function VendasForm({
     const m = MODELOS_VENDAS.find((x) => x.nome === nome);
     if (!m) return;
     setQuem(m.quemFecha);
-    setC({ ...VENDAS_PADRAO, ...m.config, modelo: m.nome, msgs: c.msgs, servicos: m.config.servicos ?? !(m.nome === "Loja" || m.nome === "Hamburgueria e delivery") });
+    setC({ ...VENDAS_PADRAO, ...m.config, modelo: m.nome, msgs: c.msgs, servicos: m.config.servicos ?? false });
   }
 
   const resumo: string[] = [];
@@ -139,15 +148,22 @@ export default function VendasForm({
     >
       <div className="flex min-w-0 flex-col gap-4">
         <section className="card px-5 py-4">
-          <p className="mb-1 text-[13px] font-bold">Comece pelo tipo do seu negócio (depois ajuste o que quiser)</p>
-          <p className="mb-3 text-[12.5px] text-ink-faint">Nada vale antes de salvar. Cada negócio escolhe como o robô atende: aqui você monta passo a passo.</p>
-          <div className="flex flex-wrap gap-2">
-            {MODELOS_VENDAS.map((m) => (
+          <p className="mb-1 text-[13px] font-bold">Comece por um modelo parecido com o seu negócio (depois ajuste o que quiser)</p>
+          <p className="mb-3 text-[12.5px] text-ink-faint">
+            {tipo ? "Mostramos os que combinam com o que o seu negócio faz. " : ""}Nada vale antes de salvar: aqui você monta passo a passo.
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            {modelosVisiveis.map((m) => (
               <button key={m.nome} type="button" aria-pressed={c.modelo === m.nome} onClick={() => usarModelo(m.nome)} className={`btn btn-sm ${c.modelo === m.nome ? "btn-primary" : "btn-secondary"}`}>
                 {m.nome}
               </button>
             ))}
           </div>
+          {tipo && !todosModelos && modelosVisiveis.length < MODELOS_VENDAS.length && (
+            <button type="button" onClick={() => setTodosModelos(true)} className="mt-2 text-[12.5px] font-bold text-purple">
+              Ver outros modelos
+            </button>
+          )}
           {c.modelo && <p className="mt-2 text-[12.5px] text-ink-soft">{MODELOS_VENDAS.find((m) => m.nome === c.modelo)?.sobre}</p>}
         </section>
 
