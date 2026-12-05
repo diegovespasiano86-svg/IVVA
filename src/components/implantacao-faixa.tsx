@@ -17,14 +17,18 @@ export default async function ImplantacaoFaixa() {
   if (!a) return null;
   return (
     <section className="ip-inicio-trilha">
+      <span className="ip-anel" style={{ "--p": imp.pct, "--t": "92px", width: 92, height: 92 } as React.CSSProperties} role="img" aria-label={`${imp.pct}% do cadastro pronto`}>
+        <b>{imp.pct}%</b>
+      </span>
       <div className="ip-it-txt">
         <p className="ip-olho-escuro">
-          <Rocket size={13} strokeWidth={2.2} /> Implantação · {imp.pct}%
+          <Rocket size={13} strokeWidth={2.2} /> Implantação · {imp.pct}% do cadastro pronto
         </p>
         <h2>Etapa {a.etapa} de 4 · falta pouco para o robô atender sozinho</h2>
         <div className="ip-barra">
           <i style={{ width: `${imp.pct}%` }} />
         </div>
+        <p className="ip-pct-aviso">⚠️ Até chegar a 100%, o robô pode não responder direito: ele só sabe o que está cadastrado.</p>
         <div className="ip-it-lista">
           {imp.etapas.map((e) => {
             const ok = e.blocos.every((b) => b.feito);

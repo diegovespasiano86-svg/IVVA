@@ -16,7 +16,7 @@ const IDS = new Set<string>(["tipo", "diag", "horario", "catalogo", "equipe", "v
 
 function Anel({ pct, tamanho = 74 }: { pct: number; tamanho?: number }) {
   return (
-    <span className="ip-anel" style={{ "--p": pct, width: tamanho, height: tamanho } as React.CSSProperties} role="img" aria-label={`${pct}% feito`}>
+    <span className="ip-anel" style={{ "--p": pct, "--t": `${tamanho}px`, width: tamanho, height: tamanho } as React.CSSProperties} role="img" aria-label={`${pct}% feito`}>
       <b>{pct}%</b>
     </span>
   );
@@ -100,7 +100,7 @@ function Cartoes({ imp, vitrine, negocio }: { imp: Implantacao; vitrine: { id: s
     <>
       <div className="ip-caminho-topo">
         <h2 className="text-[18px] font-extrabold">Seu caminho</h2>
-        <Anel pct={imp.pct} tamanho={64} />
+        <Anel pct={imp.pct} tamanho={84} />
       </div>
       <div className="caminho ip-caminho4">
         {etapas.map((e) => {
@@ -203,13 +203,29 @@ export default async function BoasVindasPage({ searchParams }: { searchParams: P
               : `Tudo nesta tela, um passo de cada vez. Cada parte abre aqui mesmo; o que já foi feito fecha numa linha. Faltam cerca de ${imp.faltaMin} minutos.`}
           </p>
         </div>
-        <div className="ip-caminho-pct">
-          <b>{imp.pct}%</b>
-          <div className="ip-barra">
+      </div>
+
+      <section className={`ip-pct-destaque ${imp.pct === 100 ? "ok" : ""}`} aria-label="Quanto do cadastro está pronto">
+        <Anel pct={imp.pct} tamanho={112} />
+        <div className="min-w-0 flex-1">
+          <p className="ip-pct-num">
+            <b>{imp.pct}%</b> do seu cadastro {imp.pct === 100 ? "concluído" : "pronto"}
+          </p>
+          <div className="ip-barra grossa">
             <i style={{ width: `${imp.pct}%` }} />
           </div>
+          <p className="ip-pct-sub">
+            {imp.blocos.filter((b) => b.feito).length} de {imp.blocos.length} partes feitas
+            {imp.pct < 100 ? ` · faltam cerca de ${imp.faltaMin} minutos` : ""}
+          </p>
+          {imp.pct < 100 && (
+            <p className="ip-pct-aviso">
+              ⚠️ Enquanto o cadastro não chega a 100%, o robô pode não responder direito: ele só sabe o que está cadastrado aqui (horários, preços,
+              regras e base de conhecimento).
+            </p>
+          )}
         </div>
-      </div>
+      </section>
 
       {imp.etapas.map((e) => {
         const feitos = e.blocos.filter((b) => b.feito).length;

@@ -213,7 +213,7 @@ ${calendarioProximosDias()}`,
   const linhasAgenda = [
     `Todos os horários que as ferramentas recebem e devolvem são de Brasília. Ao falar com o cliente, repita exatamente o dia e a hora do campo "quando", sem somar nem subtrair horas.`,
     // Horário só entra no prompt se o próprio negócio cadastrou. O padrão técnico do banco (09h–19h) nunca é dito ao cliente final.
-    ctx.horarioTexto ? `Funcionamento (agenda deste negócio): ${ctx.horarioTexto}.` : "",
+    ctx.horarioTexto ? `Funcionamento (o horário que o dono escolheu para o negócio; a agenda usa este): ${ctx.horarioTexto}. Se a base de conhecimento ou as regras do dono trouxerem um horário mais específico (feriado, férias, horário de um serviço ou de um profissional), siga o que o dono escreveu.` : "",
     listaProfissionais ? `Profissionais desse negócio:\n${listaProfissionais}` : "",
     `Quando o cliente quiser marcar, remarcar ou cancelar um horário, siga sempre esta ordem:`,
     `0. Antes de consultar, se o cliente ainda não disse quando prefere, pergunte numa frase curta qual é o melhor DIA e período para ele (manhã, tarde ou noite). Se ele já disse, vá direto para a consulta, sem perguntar de novo.`,

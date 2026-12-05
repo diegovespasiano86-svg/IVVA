@@ -1433,3 +1433,19 @@ html[data-density="compact"] main .card table thead th {
 .hn-seg{display:flex;flex-wrap:wrap;gap:3px;background:var(--surface-soft);padding:3px;border-radius:99px}
 .hn-seg button{font-size:12px;font-weight:700;padding:5px 11px;border-radius:99px;color:var(--ink-soft)}
 .hn-seg button[aria-checked="true"]{background:var(--purple);color:#fff}
+
+/* % do cadastro em destaque */
+.ip-anel b{font-size:calc(var(--t,74px) * .24)}
+.ip-anel::before{inset:calc(var(--t,74px) * .1)}
+.ip-pct-destaque{display:flex;align-items:center;gap:20px;flex-wrap:wrap;margin:0 0 16px;padding:18px 22px;border-radius:22px;border:2px solid rgba(109,91,224,.35);background:linear-gradient(120deg,color-mix(in srgb,var(--purple) 12%,var(--surface)),color-mix(in srgb,#ff6b5b 8%,var(--surface)));box-shadow:0 18px 40px -26px rgba(109,91,224,.9)}
+.ip-pct-destaque.ok{border-color:rgba(11,122,100,.4);background:linear-gradient(120deg,color-mix(in srgb,#2fbf9f 14%,var(--surface)),var(--surface))}
+.ip-pct-destaque .ip-anel{box-shadow:0 0 0 6px color-mix(in srgb,var(--purple) 14%,transparent);animation:ip-anel-pulsa 2.6s ease-in-out infinite}
+.ip-pct-destaque.ok .ip-anel{animation:none}
+@keyframes ip-anel-pulsa{50%{box-shadow:0 0 0 12px color-mix(in srgb,var(--purple) 0%,transparent),0 0 26px 4px color-mix(in srgb,var(--purple) 35%,transparent)}}
+.ip-pct-num{font-size:16px;font-weight:700}.ip-pct-num b{font-size:34px;font-weight:800;color:var(--purple);margin-right:4px;vertical-align:-4px}
+.ip-pct-destaque.ok .ip-pct-num b{color:var(--teal)}
+.ip-barra.grossa{height:12px;margin:8px 0 6px}
+.ip-pct-sub{font-size:13px;color:var(--ink-soft);font-weight:600}
+.ip-pct-aviso{margin-top:8px;font-size:12.5px;font-weight:600;color:#8a4b00;background:#fdf0dc;border-radius:10px;padding:7px 11px}
+.ip-inicio-trilha .ip-anel{box-shadow:0 0 0 5px color-mix(in srgb,var(--purple) 14%,transparent)}
+@media (prefers-reduced-motion:reduce){.ip-pct-destaque .ip-anel{animation:none}}
