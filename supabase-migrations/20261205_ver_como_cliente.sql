@@ -1,3 +1,4 @@
+-- APLICADA 05/12/2026 (junto com a Edge Function ver-como e o commit 12f4d38).
 -- "Ver como cliente" (painel admin): o admin da plataforma abre a conta de um cliente e vê
 -- exatamente as telas dele, SEM conseguir gravar nada.
 --
