@@ -12,8 +12,8 @@ import { GlowBackdrop } from "@/app/planos/brand-fx";
 // Visual igual ao da landing e de /planos: faixa escura com brilho, logo, palavra em itálico com degradê, botões em pílula.
 
 const CAMPO =
-  "w-full rounded-xl border border-[rgba(14,14,19,0.16)] bg-white px-4 py-2.5 text-[14px] text-[#0e0e13] outline-none placeholder:text-[#8a8896] focus:ring-2 focus:ring-[#2fbf9f]";
-const ROTULO = "mb-1.5 block text-[13px] font-bold text-[#0e0e13]";
+  "w-full rounded-xl border border-border bg-surface px-4 py-2.5 text-[14px] text-ink outline-none placeholder:text-ink-faint focus:ring-2 focus:ring-[#2fbf9f]";
+const ROTULO = "mb-1.5 block text-[13px] font-bold text-ink";
 const BOTAO =
   "rounded-full bg-[linear-gradient(100deg,#2fbf9f,#8b7fe8)] px-6 py-3 text-[14px] font-semibold text-white shadow-[0_10px_30px_-8px_rgba(139,127,232,0.65)] transition-shadow hover:shadow-[0_14px_40px_-8px_rgba(139,127,232,0.85)] disabled:opacity-60";
 const SERIF = { fontFamily: "var(--font-instrument-serif), Georgia, serif" };
@@ -189,28 +189,28 @@ export default function DiagnosticoObrigatorio({
         </div>
       </Faixa>
 
-      <div ref={topo} className="max-h-[52vh] overflow-y-auto bg-white px-7 py-6">
+      <div ref={topo} className="max-h-[52vh] overflow-y-auto bg-surface px-7 py-6">
         {etapa.prioridades && (
           <ol className="mb-7 flex flex-col gap-2">
             {(r.prioridades as string[]).map((p, i) => (
               <li
                 key={p}
                 className={`flex items-center gap-3 rounded-2xl border px-3 py-2.5 ${
-                  i < 3 ? "border-[#8b7fe8]/40 bg-[#8b7fe8]/[0.06]" : "border-[rgba(14,14,19,0.1)] bg-white"
+                  i < 3 ? "border-[#8b7fe8]/40 bg-[#8b7fe8]/[0.06]" : "border-border bg-surface"
                 }`}
               >
                 <span
                   className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[13px] font-bold ${
-                    i < 3 ? "bg-[linear-gradient(135deg,#2fbf9f,#8b7fe8)] text-white" : "bg-[#f1eff6] text-[#6b6577]"
+                    i < 3 ? "bg-[linear-gradient(135deg,#2fbf9f,#8b7fe8)] text-white" : "bg-surface-soft text-ink-soft"
                   }`}
                 >
                   {i + 1}
                 </span>
-                <span className="flex-1 text-[14px] font-semibold text-[#0e0e13]">{p}</span>
-                <button type="button" aria-label={`Subir ${p}`} disabled={i === 0} onClick={() => mover(i, -1)} className="rounded-lg p-1.5 text-[#6b6577] hover:bg-[#f1eff6] disabled:opacity-25">
+                <span className="flex-1 text-[14px] font-semibold text-ink">{p}</span>
+                <button type="button" aria-label={`Subir ${p}`} disabled={i === 0} onClick={() => mover(i, -1)} className="rounded-lg p-1.5 text-ink-soft hover:bg-surface-soft disabled:opacity-25">
                   <ArrowUp size={16} />
                 </button>
-                <button type="button" aria-label={`Descer ${p}`} disabled={i === PRIORIDADES.length - 1} onClick={() => mover(i, 1)} className="rounded-lg p-1.5 text-[#6b6577] hover:bg-[#f1eff6] disabled:opacity-25">
+                <button type="button" aria-label={`Descer ${p}`} disabled={i === PRIORIDADES.length - 1} onClick={() => mover(i, 1)} className="rounded-lg p-1.5 text-ink-soft hover:bg-surface-soft disabled:opacity-25">
                   <ArrowDown size={16} />
                 </button>
               </li>
@@ -219,7 +219,7 @@ export default function DiagnosticoObrigatorio({
         )}
 
         {etapa.perguntas.some((p) => p.tipo === "opcao" && p.exato) && (
-          <p className="mb-5 rounded-2xl bg-[#8b7fe8]/[0.08] px-4 py-3 text-[13px] leading-relaxed text-[#353542]">
+          <p className="mb-5 rounded-2xl bg-[#8b7fe8]/[0.08] px-4 py-3 text-[13px] leading-relaxed text-ink-soft">
             <strong>Quanto mais precisa for esta foto do seu negócio, mais real será o resultado do seu retorno (ROI).</strong> Só o administrador do seu negócio vê estes números, e a equipe da ivva para te acompanhar.
           </p>
         )}
@@ -230,7 +230,7 @@ export default function DiagnosticoObrigatorio({
               <label htmlFor={`dg-${p.id}`} className={ROTULO}>
                 {p.rotulo}
                 {p.obrigatoria && <span className="text-[#ff6b5b]"> *</span>}
-                {p.tipo === "multi" && p.max ? <span className="font-normal text-[#8a8896]"> (até {p.max})</span> : null}
+                {p.tipo === "multi" && p.max ? <span className="font-normal text-ink-faint"> (até {p.max})</span> : null}
               </label>
               {p.tipo === "texto" &&
                 (p.longo ? (
@@ -251,7 +251,7 @@ export default function DiagnosticoObrigatorio({
                         className={`rounded-full border px-4 py-2 text-[13px] font-semibold transition-all ${
                           ativo
                             ? "border-transparent bg-[linear-gradient(100deg,#2fbf9f,#8b7fe8)] text-white shadow-[0_6px_18px_-8px_rgba(139,127,232,0.8)]"
-                            : "border-[rgba(14,14,19,0.14)] bg-white text-[#353542] hover:border-[#8b7fe8]"
+                            : "border-border bg-surface text-ink-soft hover:border-[#8b7fe8]"
                         }`}
                       >
                         {o}
@@ -275,9 +275,9 @@ export default function DiagnosticoObrigatorio({
         </div>
       </div>
 
-      <div className="flex items-center gap-3 border-t border-[rgba(14,14,19,0.08)] bg-[#faf9fc] px-7 py-4">
+      <div className="flex items-center gap-3 border-t border-border bg-surface-soft px-7 py-4">
         {passo > 0 && (
-          <button type="button" onClick={() => setPasso(passo - 1)} className="rounded-full px-4 py-2.5 text-[13.5px] font-semibold text-[#6b6577] hover:bg-[#f1eff6]" disabled={pendente}>
+          <button type="button" onClick={() => setPasso(passo - 1)} className="rounded-full px-4 py-2.5 text-[13.5px] font-semibold text-ink-soft hover:bg-surface-soft" disabled={pendente}>
             Voltar
           </button>
         )}
