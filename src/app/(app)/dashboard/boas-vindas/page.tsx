@@ -30,10 +30,11 @@ function Cartoes({ imp, vitrine, negocio }: { imp: Implantacao; vitrine: { id: s
   const sabado = imp.horarios?.["6"];
   const assistente = imp.nomeAssistente ?? "Robô";
   const textos: Record<number, string> = {
-    1: `${imp.horarios ? "Horário salvo num lugar só." : "Endereço e horário num lugar só."} A Ivva usa isso em tudo.`,
-    2: `${imp.itens.comFoto} de ${imp.itens.total} itens com foto. O robô só fala o preço que estiver aqui.`,
-    3: `Personalidade, regras e base: ${pctBase}% do que ele precisa saber.`,
-    4: "Teste como cliente, avisos no celular e o WhatsApp ligado.",
+    1: imp.tipoEscolhido ? `Você escolheu: ${nomeTipo}. Todo o sistema já se adaptou.` : "Serviços, produtos ou os dois. Todo o sistema se adapta.",
+    2: `${imp.horarios ? "Horário salvo num lugar só." : "Endereço e horário num lugar só."} A Ivva usa isso em tudo.`,
+    3: `${imp.itens.comFoto} de ${imp.itens.total} itens com foto. O robô só fala o preço que estiver aqui.`,
+    4: `Personalidade, regras e base: ${pctBase}% do que ele precisa saber.`,
+    5: "Teste como cliente, avisos no celular e o WhatsApp ligado.",
   };
 
   function mini(n: number) {
@@ -41,8 +42,14 @@ function Cartoes({ imp, vitrine, negocio }: { imp: Implantacao; vitrine: { id: s
       return (
         <span className="mini-agenda" aria-hidden>
           <i>
-            <b>{imp.tipoEscolhido ? nomeTipo : "Tipo"}</b> {imp.tipoEscolhido ? "escolhido" : "a escolher"}
+            <b>{imp.tipoEscolhido ? nomeTipo : "Tipo"}</b> {imp.tipoEscolhido ? "escolhido ✓" : "a escolher"}
           </i>
+          <i>Catálogo, agenda e robô no seu jeito</i>
+        </span>
+      );
+    if (n === 2)
+      return (
+        <span className="mini-agenda" aria-hidden>
           <i>
             <b>Horário</b> {imp.horarios ? resumoHorario(imp.horarios) : "a definir"}
           </i>
@@ -51,7 +58,7 @@ function Cartoes({ imp, vitrine, negocio }: { imp: Implantacao; vitrine: { id: s
           </i>
         </span>
       );
-    if (n === 2)
+    if (n === 3)
       return (
         <span className="mini-vitrine" aria-hidden>
           {vitrine.length ? (
@@ -70,7 +77,7 @@ function Cartoes({ imp, vitrine, negocio }: { imp: Implantacao; vitrine: { id: s
           )}
         </span>
       );
-    if (n === 3)
+    if (n === 4)
       return (
         <>
           <span className="ip-mini-chat" aria-hidden>
@@ -114,9 +121,10 @@ function Cartoes({ imp, vitrine, negocio }: { imp: Implantacao; vitrine: { id: s
             <Link
               key={e.n}
               href={linkBloco(alvo.k)}
-              className={`passo ${e.n < 3 ? "grande" : ""} ${e.n === 1 ? "p-agenda" : e.n === 2 ? "p-catalogo" : ""} ${agora ? "ip-passo-agora" : ""}`}
+              className={`passo ${e.n <= 3 ? "grande" : ""} ${e.n === 1 ? "p-tipo" : e.n === 2 ? "p-agenda" : e.n === 3 ? "p-catalogo" : ""} ${agora ? "ip-passo-agora" : ""}`}
             >
               <span className="num">{ok ? "✓" : e.n}</span>
+              <span className="ip-passo-etapa">Etapa {e.n} de {etapas.length}</span>
               {mini(e.n)}
               <strong>{e.titulo}</strong>
               <small>{textos[e.n]}</small>
@@ -196,7 +204,7 @@ export default async function BoasVindasPage({ searchParams }: { searchParams: P
 
       <div id="caminho" className="ip-caminho-cab scroll-mt-20">
         <div className="min-w-0 flex-1">
-          <h2 className="text-[18px] font-extrabold">Sua implantação, em 4 etapas</h2>
+          <h2 className="text-[18px] font-extrabold">Sua implantação, em 5 etapas</h2>
           <p className="text-[13px] text-ink-soft">
             {imp.pct === 100
               ? "Tudo pronto. O robô está atendendo e você pode voltar aqui para revisar qualquer parte."
@@ -234,13 +242,23 @@ export default async function BoasVindasPage({ searchParams }: { searchParams: P
         return (
           <section key={e.n} className={`ip-etapa ${completa ? "feita" : ""} ${eAtual ? "agora" : ""}`}>
             <header className="ip-etapa-cab">
-              <span className="ip-enum">{completa ? <Check size={18} strokeWidth={3} /> : e.n}</span>
+              <span className="ip-enum">{completa ? <Check size={24} strokeWidth={3} /> : e.n}</span>
               <div className="min-w-0 flex-1">
                 <p className="ip-etapa-olho">
                   Etapa {e.n} de {imp.etapas.length}
                 </p>
                 <h3>{e.titulo}</h3>
-                <p className="ip-etapa-sub">{e.sobre}</p>
+                <ul className="ip-etapa-info">
+                  <li>
+                    <b>Objetivo:</b> {e.objetivo}
+                  </li>
+                  <li>
+                    <b>No sistema:</b> {e.ajusta}
+                  </li>
+                  <li>
+                    <b>Por que importa:</b> {e.importa}
+                  </li>
+                </ul>
                 {eAtual && feitos === 0 && e.n > 1 && (
                   <p className="mt-1 text-[12.5px] font-bold text-teal">
                     ✓ Etapa {e.n - 1} concluída. Agora começa a Etapa {e.n}: esta é a primeira parte.

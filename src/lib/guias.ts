@@ -41,7 +41,7 @@ export const GUIAS: Guia[] = [
     palavras: ["começar","primeiro acesso","configurar","checklist","passo a passo","primeiros passos","implantação"],
     titulo: "ivva Implantação",
     href: "/dashboard/boas-vindas",
-    resumo: "A implantação em 4 etapas, numa tela só, para deixar o seu robô pronto para atender.",
+    resumo: "A implantação em 5 etapas, numa tela só, para deixar o seu robô pronto para atender.",
     passos: [
       "Escolha o que o seu negócio faz, responda o diagnóstico e salve o endereço e o horário (o único lugar do horário).",
       "Monte o catálogo com foto e preço, diga quem atende e como você vende; depois a personalidade, as regras e a base do robô.",

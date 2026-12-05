@@ -1,4 +1,4 @@
-// A implantação em 4 etapas (ivva Implantação): uma conta só, lida do que já está salvo em cada tela.
+// A implantação em 5 etapas (ivva Implantação): uma conta só, lida do que já está salvo em cada tela.
 // Nada aqui guarda configuração: cada bloco aponta para o mesmo cadastro das telas do menu.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { carregarTipoNegocio, TIPOS_NEGOCIO, type TipoNegocio } from "@/lib/tipo-negocio";
@@ -23,7 +23,8 @@ export type Bloco = {
   video: string;
 };
 
-export type Etapa = { n: number; titulo: string; sobre: string; blocos: Bloco[] };
+/** objetivo: o que se faz; ajusta: o que muda no sistema; importa: por que é importante (uma frase cada). */
+export type Etapa = { n: number; titulo: string; sobre: string; objetivo: string; ajusta: string; importa: string; blocos: Bloco[] };
 
 export type Implantacao = {
   etapas: Etapa[];
@@ -89,18 +90,18 @@ export async function carregarImplantacao(supabase: SupabaseClient): Promise<Imp
       feito: escolhido, resumo: nomeTipo,
     },
     {
-      k: "diag", etapa: 1, titulo: "Diagnóstico do negócio", min: 3, video: "boas-vindas",
+      k: "diag", etapa: 2, titulo: "Diagnóstico do negócio", min: 3, video: "boas-vindas",
       sobre: "5 etapas curtas. Mostra o ponto de partida e organiza a implantação pelas suas prioridades.",
       feito: Boolean(d?.enviado), resumo: prioridade ? `Prioridade: ${prioridade}` : "Enviado",
     },
     {
-      k: "horario", etapa: 1, titulo: "Endereço e horário", min: 3, video: "agenda",
+      k: "horario", etapa: 2, titulo: "Endereço e horário", min: 3, video: "agenda",
       sobre: "O horário fica só aqui. Agenda, robô e Ivva leem daqui.",
       feito: Boolean(horarios) && endereco, resumo: horarios ? resumoHorario(horarios) : "Horário a definir",
       tela: { href: "/calendario", nome: "Calendário" },
     },
     {
-      k: "catalogo", etapa: 2, titulo: tipo === "servicos" ? "Seus serviços" : "Catálogo: o que você vende", min: 6, video: "catalogo",
+      k: "catalogo", etapa: 3, titulo: tipo === "servicos" ? "Seus serviços" : "Catálogo: o que você vende", min: 6, video: "catalogo",
       sobre: "Com foto e preço. O robô só fala o preço que estiver aqui.",
       feito: comPreco > 0,
       resumo: `${lista.length} ${lista.length === 1 ? "item" : "itens"} · ${lista.filter((i) => comFotoIds.has(i.id)).length} com foto · ${lista.length - comPreco} sem preço`,
@@ -108,53 +109,53 @@ export async function carregarImplantacao(supabase: SupabaseClient): Promise<Imp
     },
     servicos
       ? {
-          k: "equipe", etapa: 2, titulo: "Quem atende", min: 2, video: "agenda",
+          k: "equipe", etapa: 3, titulo: "Quem atende", min: 2, video: "agenda",
           sobre: "Você e quem mais atende. O robô só marca horário de quem está na agenda.",
           feito: (profissionais ?? 0) > 0, resumo: `${profissionais ?? 0} ${(profissionais ?? 0) === 1 ? "pessoa" : "pessoas"} na agenda`,
           tela: { href: "/calendario", nome: "Calendário" },
         }
       : null,
     {
-      k: "vendas", etapa: 2, titulo: "Como você vende", min: 3, video: "receber-pagamentos",
+      k: "vendas", etapa: 3, titulo: "Como você vende", min: 3, video: "receber-pagamentos",
       sobre: tipo === "servicos" ? "Quem aprova o horário, cancelamento, sinal e como o cliente paga." : "Quem fecha a venda, entrega ou retirada e como o cliente paga.",
       feito: Boolean(bot?.vendas_config), resumo: "Configurado",
       tela: { href: "/robo/vendas", nome: "Vendas e pedidos" },
     },
     {
-      k: "persona", etapa: 3, titulo: "Personalidade", min: 3, video: "robo",
+      k: "persona", etapa: 4, titulo: "Personalidade", min: 3, video: "robo",
       sobre: "Nome, tom de voz, voz dos áudios e regras específicas.",
       feito: Boolean(id.nome_assistente?.trim() && id.tom?.trim()), resumo: id.nome_assistente ? `${id.nome_assistente} · ${(id.tom ?? "").slice(0, 60)}` : "",
       tela: { href: "/robo", nome: "Jeito de atender" },
     },
     {
-      k: "regras", etapa: 3, titulo: "Regras do robô", min: 2, video: "robo",
+      k: "regras", etapa: 4, titulo: "Regras do robô", min: 2, video: "robo",
       sobre: "Quando ele atende, quando chama você e o que pergunta ao cliente.",
       feito: Boolean(bot?.updated_at),
       resumo: bot?.atende_modo === "fora" ? "Atende fora do seu horário" : bot?.atende_modo === "dentro" ? "Atende no seu horário" : "Atende 24 horas",
       tela: { href: "/robo/regras", nome: "Regras do robô" },
     },
     {
-      k: "base", etapa: 3, titulo: "Base de conhecimento", min: 4, video: "base-conhecimento",
+      k: "base", etapa: 4, titulo: "Base de conhecimento", min: 4, video: "base-conhecimento",
       sobre: "O que já foi preenchido aparece pronto. Falta só o que é só seu.",
       feito: baseFeitos === essenciaisBase.length, resumo: `Essencial ${baseFeitos} de ${essenciaisBase.length} · ${pctBase}% de tudo`,
       tela: { href: "/base-conhecimento", nome: "Base de conhecimento" },
     },
     {
-      k: "testar", etapa: 4, titulo: "Testar como cliente", min: 3, video: "calibrar",
+      k: "testar", etapa: 5, titulo: "Testar como cliente", min: 3, video: "calibrar",
       sobre: "Pergunte como um cliente. Cada resposta mostra de onde veio.",
       // Quem já atende de verdade pelo WhatsApp já passou desta fase.
       feito: Boolean(marcas.testou_em) || whatsappAtivo, resumo: "Testado",
       tela: { href: "/robo/simulador", nome: "Testar o robô" },
     },
     {
-      k: "avisos", etapa: 4, titulo: "Equipe e avisos no celular", min: 2, video: "conta",
+      k: "avisos", etapa: 5, titulo: "Equipe e avisos no celular", min: 2, video: "conta",
       sobre: "Quem recebe o aviso quando o robô chama uma pessoa ou chega pedido para aprovar.",
       feito: Boolean(marcas.avisos_em) || aparelhos > 0,
       resumo: `${avisosQuem === "dono" ? "Só o dono recebe" : "Todos da equipe recebem"} · ${aparelhos > 0 ? `${aparelhos} ${aparelhos === 1 ? "aparelho" : "aparelhos"} com aviso` : "nenhum aparelho com aviso"}`,
       tela: { href: "/equipe", nome: "Equipe" },
     },
     {
-      k: "whats", etapa: 4, titulo: "Conectar e ligar", min: 4, video: "canais",
+      k: "whats", etapa: 5, titulo: "Conectar e ligar", min: 4, video: "canais",
       sobre: "Número do negócio, teste real pelo seu celular e robô ligado.",
       feito: whatsappAtivo, resumo: "WhatsApp conectado",
       tela: { href: "/canais", nome: "WhatsApp e canais" },
@@ -163,10 +164,46 @@ export async function carregarImplantacao(supabase: SupabaseClient): Promise<Imp
   const blocos = todos.filter((b): b is Bloco => b !== null);
 
   const etapas: Etapa[] = [
-    { n: 1, titulo: "Seu negócio", sobre: "O que você faz, o diagnóstico e o único lugar do endereço e do horário." },
-    { n: 2, titulo: "O que você vende", sobre: servicos ? "Catálogo com foto e preço, quem atende e como você vende." : "Catálogo com foto e preço e como você vende." },
-    { n: 3, titulo: "Seu robô", sobre: "Personalidade, regras e o que ele sabe responder." },
-    { n: 4, titulo: "Ligar", sobre: "Testar como cliente, combinar quem recebe os avisos e só então conectar o WhatsApp." },
+    {
+      n: 1,
+      titulo: "O que o seu negócio faz",
+      sobre: "Serviços, produtos ou os dois.",
+      objetivo: "Dizer ao sistema se você vende serviços, produtos ou os dois.",
+      ajusta: "Muda os nomes das telas, o catálogo, a agenda, o funil e o jeito do robô atender.",
+      importa: "É a base: tudo o que vem depois se adapta a esta escolha.",
+    },
+    {
+      n: 2,
+      titulo: "Seu negócio",
+      sobre: "O diagnóstico e o único lugar do endereço e do horário.",
+      objetivo: "Mostrar o seu ponto de partida e dizer onde e quando você atende.",
+      ajusta: "A agenda só oferece horários dentro do seu horário, e o robô passa o endereço e o horário certos.",
+      importa: "Sem isso o robô pode marcar fora de hora ou dizer que está fechado quando está aberto.",
+    },
+    {
+      n: 3,
+      titulo: "O que você vende",
+      sobre: servicos ? "Catálogo com foto e preço, quem atende e como você vende." : "Catálogo com foto e preço e como você vende.",
+      objetivo: servicos ? "Cadastrar com foto e preço o que você vende, quem atende e como fecha a venda." : "Cadastrar com foto e preço o que você vende e como fecha a venda.",
+      ajusta: "O robô só fala o preço e só marca horário com o que estiver cadastrado aqui.",
+      importa: "É o que gera venda: o cliente pergunta preço e quer marcar na hora.",
+    },
+    {
+      n: 4,
+      titulo: "Seu robô",
+      sobre: "Personalidade, regras e o que ele sabe responder.",
+      objetivo: "Dar ao robô um jeito de falar, regras e tudo o que ele precisa saber do seu negócio.",
+      ajusta: "Define o que o robô responde, quando ele chama você e o que pergunta ao cliente.",
+      importa: "É a cara do seu atendimento: o cliente sente a diferença em cada resposta.",
+    },
+    {
+      n: 5,
+      titulo: "Ligar",
+      sobre: "Testar como cliente, combinar quem recebe os avisos e só então conectar o WhatsApp.",
+      objetivo: "Testar como cliente, combinar quem recebe os avisos e conectar o WhatsApp.",
+      ajusta: "O robô passa a atender os seus clientes de verdade, e a equipe recebe os avisos no celular.",
+      importa: "É quando o robô começa a trabalhar por você, inclusive fora do horário.",
+    },
   ].map((e) => ({ ...e, blocos: blocos.filter((b) => b.etapa === e.n) }));
 
   const feitos = blocos.filter((b) => b.feito);

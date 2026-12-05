@@ -52,7 +52,7 @@ export function CapaEscolha({
       <div className="capa-topo">
         <Image src="/ivva/ivva.webp" alt="Ivva" width={84} height={84} priority />
         <div>
-          <p className="olho">Etapa 1 de 4 · Parte 1 de 3 · Oi! Eu sou a Ivva</p>
+          <p className="olho"><span className="capa-etapa">Etapa 1 de 5</span> Oi! Eu sou a Ivva</p>
           <h1 className="no-accent">
             O que o seu <span className="serif">negócio</span> faz?
           </h1>
@@ -103,9 +103,9 @@ export function CapaEscolha({
             <p className="sel-nota">{escolhido ? `Hoje: ${TIPOS_NEGOCIO.find((x) => x.id === atual)?.nome}. Dá para trocar quando quiser.` : "Marcamos o que parece pelo seu cadastro. Confirme para personalizar."}</p>
             {escolhido && mesmo && proximo && (
               <Link href={proximo.href} className="sel-feito">
-                <b>✓ Primeira parte feita.</b>
+                <b>✓ Etapa 1 feita.</b>
                 <span>
-                  Próxima parte{proximo.etapa > 1 ? ` (Etapa ${proximo.etapa})` : ""}: {proximo.titulo} →
+                  Agora a Etapa {proximo.etapa}: {proximo.titulo} →
                 </span>
               </Link>
             )}

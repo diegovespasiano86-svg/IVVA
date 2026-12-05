@@ -24,7 +24,7 @@ export default async function ImplantacaoFaixa() {
         <p className="ip-olho-escuro">
           <Rocket size={13} strokeWidth={2.2} /> Implantação · {imp.pct}% do cadastro pronto
         </p>
-        <h2>Etapa {a.etapa} de 4 · falta pouco para o robô atender sozinho</h2>
+        <h2>Etapa {a.etapa} de {imp.etapas.length} · falta pouco para o robô atender sozinho</h2>
         <div className="ip-barra">
           <i style={{ width: `${imp.pct}%` }} />
         </div>
