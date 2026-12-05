@@ -33,6 +33,15 @@ export async function updateSession(request: NextRequest) {
 
   const { pathname } = request.nextUrl;
 
+  // Admin vendo a conta de um cliente ("Suporte ivva", somente leitura): o app não aceita nada que grave
+  // (server actions e /api usam POST). O banco e o Storage também recusam; isto barra chamadas externas.
+  if (user && !["GET", "HEAD", "OPTIONS"].includes(request.method)) {
+    const { data: leitura } = await supabase.from("users").select("somente_leitura").eq("id", user.id).maybeSingle();
+    if (leitura?.somente_leitura) {
+      return NextResponse.json({ erro: "Modo ver como cliente: somente leitura." }, { status: 403 });
+    }
+  }
+
   // Rotas de API (webhooks da Meta/Stripe) e o callback de auth (troca o
   // código do link de e-mail por sessão) nunca têm sessão de usuário
   // normal — não são visitas de navegador logado.

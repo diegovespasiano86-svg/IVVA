@@ -1,3 +1,4 @@
+import BotaoVerComo from "@/components/ver-como/botao-ver-como";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { sinalConcorrente, type SinalConcorrente } from "@/lib/concorrentes";
@@ -407,7 +408,10 @@ export default async function AdminPage() {
                   };
                   return (
                     <tr key={t.tenant_id} className="border-b border-border last:border-0">
-                      <td className="px-4 py-3 font-semibold">{t.nome}</td>
+                      <td className="px-4 py-3 font-semibold">
+                        {t.nome}
+                        <div className="mt-1"><BotaoVerComo tenant={t.tenant_id} nome={t.nome} compacto /></div>
+                      </td>
                       <td className="px-4 py-3 text-ink-soft">
                         {t.dono_nome ?? "—"}
                         {t.dono_email && (

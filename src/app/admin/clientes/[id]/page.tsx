@@ -1,3 +1,4 @@
+import BotaoVerComo from "@/components/ver-como/botao-ver-como";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
@@ -105,6 +106,7 @@ export default async function FichaCliente(props: { params: Promise<{ id: string
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
+            <BotaoVerComo tenant={f.tenant_id} nome={f.nome} />
             {zap && (
               <a href={zap} target="_blank" rel="noreferrer" className="btn btn-primary btn-md">
                 Chamar no WhatsApp

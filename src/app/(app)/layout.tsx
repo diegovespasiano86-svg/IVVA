@@ -1,3 +1,4 @@
+import FaixaVerComo from "@/components/ver-como/faixa-ver-como";
 import { Suspense } from "react";
 import TravaLeitura from "@/components/trava-leitura";
 import AvisoAtendimento from "@/components/aviso-atendimento";
@@ -37,7 +38,7 @@ export default async function AppLayout({
 
   const { data: perfil } = await supabase
     .from("users")
-    .select("nome, role, permissoes, tenant_id, is_platform_admin, tenants(nome, segmento, termos, plano)")
+    .select("nome, role, permissoes, tenant_id, is_platform_admin, somente_leitura, tenants(nome, segmento, termos, plano)")
     .eq("id", user.id)
     .maybeSingle();
 
@@ -181,8 +182,10 @@ export default async function AppLayout({
   const aguardandoHumano = botCfg?.banner_precisam === false ? 0 : Number((resumoHumano as { precisam?: number } | null)?.precisam ?? 0);
 
   type DiagnosticoMeu = { obrigatorio: boolean; respostas: Respostas; etapa: number };
+  // Admin vendo a conta do cliente (somente leitura): sem o diagnóstico obrigatório na frente das telas.
+  const verComo = Boolean((perfil as { somente_leitura?: boolean | null }).somente_leitura);
   const diagnostico =
-    diagnosticoBruto && (diagnosticoBruto as { obrigatorio?: boolean }).obrigatorio ? (diagnosticoBruto as DiagnosticoMeu) : null;
+    !verComo && diagnosticoBruto && (diagnosticoBruto as { obrigatorio?: boolean }).obrigatorio ? (diagnosticoBruto as DiagnosticoMeu) : null;
   const evolucaoPendente: string | null = !diagnostico ? ((evolucaoBruta as string | null) ?? null) : null;
 
   const diasSemCartao = testeSemCartao ? Math.max(0, Math.ceil((Date.parse(testeSemCartao.fim) - Date.now()) / 86400000)) : 0;
@@ -210,6 +213,7 @@ export default async function AppLayout({
         email: user.email ?? undefined,
       }}
     >
+        {verComo && <FaixaVerComo negocio={tenantNome} />}
         {diasDeTeste !== null && (
           <Alert tone="info" icon={Clock} action={{ href: "/assinatura", label: "Minha assinatura" }}>
             {diasDeTeste === 0
