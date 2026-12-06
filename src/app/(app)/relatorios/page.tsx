@@ -17,9 +17,12 @@ import { CATEGORIA_LABEL, type CategoriaResumo } from "@/lib/resumo-conversas";
 import { PERIODOS, agrupar, brl, formatarDuracao, lerPeriodo, mediana, serieDiaria } from "@/lib/relatorios";
 import { ROTULO_DATASET, TIPOS_DATASET } from "@/lib/relatorios-dados";
 import { pode } from "@/lib/permissoes";
+import IaRelatorio, { type Salvo } from "./ia-relatorio";
+import type { Spec } from "@/lib/relatorio-spec";
 
 const ABAS = [
   { id: "geral", label: "Visão geral" },
+  { id: "pedir", label: "Peça à Ivva" },
   { id: "ia", label: "Resultado da IA" },
   { id: "retorno", label: "Retorno da ivva" },
   { id: "atendimento", label: "Atendimento" },
@@ -85,6 +88,7 @@ export default async function RelatoriosPage({ searchParams }: { searchParams: P
             </Link>
           ))}
         </nav>
+        {aba !== "pedir" && (
         <div className="segmented" role="group" aria-label="Período">
           {PERIODOS.map((p) => (
             <Link key={p.chave} href={href(aba, p.chave)} aria-selected={periodo.chave === p.chave}>
@@ -92,8 +96,10 @@ export default async function RelatoriosPage({ searchParams }: { searchParams: P
             </Link>
           ))}
         </div>
+        )}
       </div>
 
+      {aba === "pedir" && <PedirAIvva supabase={supabase} />}
       {aba === "geral" && <Geral supabase={supabase} desde={desde} periodo={periodo} />}
       {aba === "ia" && <ResultadoIA supabase={supabase} desde={desde} periodo={periodo} />}
       {aba === "retorno" && <RetornoAba supabase={supabase} desde={desde} periodo={periodo} plano={plano} custoExtra={sp.custo} valorHora={sp.hora} />}
@@ -419,4 +425,10 @@ async function Clientes({ supabase, desde, periodo }: { supabase: Sb; desde: str
       </div>
     </div>
   );
+}
+
+async function PedirAIvva({ supabase }: { supabase: Sb }) {
+  const { data } = await supabase.from("relatorios_salvos").select("id, titulo, spec, painel, envio").order("created_at", { ascending: false });
+  const salvos: Salvo[] = (data ?? []).map((r) => ({ id: r.id as string, titulo: r.titulo as string, spec: r.spec as Spec, painel: Boolean(r.painel), envio: (r.envio as Salvo["envio"]) ?? null }));
+  return <IaRelatorio salvos={salvos} />;
 }

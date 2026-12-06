@@ -11,6 +11,7 @@ import { termosDoNegocio } from "@/lib/termos";
 import KpiCard from "@/components/kpi-card";
 import Link from "next/link";
 import ImplantacaoFaixa from "@/components/implantacao-faixa";
+import RelatoriosFixados from "@/components/relatorios-fixados";
 import GraficosDoNegocio, { AcoesDoDia } from "@/components/inicio-negocio";
 import InicioHoje from "@/components/inicio-hoje";
 import { carregarTipoNegocio } from "@/lib/tipo-negocio";
@@ -374,6 +375,9 @@ export default async function DashboardPage() {
       )}
         </div>
       </section>
+      <Suspense fallback={null}>
+        <RelatoriosFixados />
+      </Suspense>
     </div>
   );
 }

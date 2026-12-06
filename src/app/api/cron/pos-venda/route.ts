@@ -1,3 +1,4 @@
+import { enviarRelatoriosAgendados } from "@/lib/relatorios-agendados";
 import { enviarAvisosDoTeste } from "@/lib/teste-gratis-avisos";
 import { sincronizarGoogleAgenda } from "@/lib/google-agenda";
 import { type NextRequest, NextResponse } from "next/server";
@@ -292,9 +293,19 @@ export async function GET(request: NextRequest) {
     console.error("[cron pos-venda] falha nos avisos do período grátis", err);
   }
 
+  // Relatórios com a Ivva: envio por e-mail dos que o dono agendou (diário, semanal ou mensal).
+  let relatorios = { enviados: 0, falhas: 0 };
+  try {
+    relatorios = await enviarRelatoriosAgendados(supabase, secret);
+  } catch (err) {
+    console.error("[cron pos-venda] falha nos relatórios agendados", err);
+  }
+
   return NextResponse.json({
     ok: true,
     avisosTeste,
+    relatoriosEnviados: relatorios.enviados,
+    relatoriosFalhas: relatorios.falhas,
     cobrancasExpiradas,
     pixBloqueados,
     recuperacoes,
