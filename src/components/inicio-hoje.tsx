@@ -3,6 +3,8 @@ import { createClient } from "@/lib/supabase/server";
 import { resumoTarefasCrm } from "@/lib/crm-tarefas";
 import { obterEscopo } from "@/lib/escopo-profissional";
 import { termosDoNegocio } from "@/lib/termos";
+import { carregarAtendimento } from "@/components/atendimento-agora";
+import { formatarDuracao } from "@/lib/relatorios";
 
 const FUSO = "America/Sao_Paulo";
 const hora = (iso: string) => new Date(iso).toLocaleTimeString("pt-BR", { timeZone: FUSO, hour: "2-digit", minute: "2-digit" });
@@ -35,6 +37,9 @@ export default async function InicioHoje({ esperando = 0 }: { esperando?: number
     ehDono ? supabase.from("knowledge_base_sugestoes").select("id, pergunta_cliente", { count: "exact" }).eq("confirmado", false).order("created_at", { ascending: false }).limit(1) : Promise.resolve({ data: [] as { id: string; pergunta_cliente: string | null }[], count: 0 }),
   ]);
 
+  // A mesma conta do cartão "Responder quem está esperando": equipe a atender OU sem resposta há mais de 5 min.
+  const atendimento = await carregarAtendimento().catch(() => null);
+  const espera = Math.max(esperando, atendimento?.semResposta ?? 0);
   const hoje = agenda ?? [];
   const pendentes = tarefas.hoje + tarefas.atrasadas;
   const cobrar = (aCobrar ?? []).reduce((s, c) => s + Number(c.valor), 0);
@@ -47,7 +52,7 @@ export default async function InicioHoje({ esperando = 0 }: { esperando?: number
   const nomeDe = (c: unknown) => (c as { nome: string } | null)?.nome ?? "Contato";
 
   const comecar = [
-    ...(esperando > 0 ? [{ texto: `${esperando} ${esperando === 1 ? "pessoa espera" : "pessoas esperam"} sua resposta`, href: "/conversas", acao: "Responder" }] : []),
+    ...(espera > 0 ? [{ texto: `${espera} ${espera === 1 ? "pessoa espera" : "pessoas esperam"} sua resposta${atendimento?.maiorEspera ? ` · há ${formatarDuracao(atendimento.maiorEspera)}` : ""}`, href: "/conversas", acao: "Responder" }] : []),
     ...(pedidos ?? []).map((p) => ({ texto: `Aceitar ${p.tipo === "orcamento" ? "orçamento" : "pedido"} #${p.numero} · ${nomeDe(p.contacts)}`, href: "/pedidos", acao: "Abrir" })),
     ...(pendentes > 0 ? [{ texto: `${pendentes} ${pendentes === 1 ? "tarefa do CRM" : "tarefas do CRM"} para hoje ou atrasadas`, href: "/crm?view=tarefas", acao: "Ver tarefas" }] : []),
   ];
