@@ -11,6 +11,7 @@ import { lerTesteGratis } from "@/lib/teste-gratis";
 import type { Serie } from "@/lib/consumo";
 import PlanoConsumo from "./plano-consumo";
 import ApagarConta from "../conta/apagar-conta";
+import RestaurarFabrica from "../conta/restaurar-fabrica";
 import Pagamento from "./pagamento";
 
 // Fala com a Stripe e o Asaas: damos mais tempo que o padrão da Vercel.
@@ -233,6 +234,10 @@ export default async function AssinaturaPage(props: { searchParams: Promise<{ er
             <a href="/relatorios/exportar?tipo=clientes&periodo=tudo&formato=xlsx" className="btn btn-secondary btn-md">Exportar meus clientes</a>
             <a href="/relatorios" className="btn btn-secondary btn-md">Exportar relatórios</a>
           </div>
+      </div>
+
+      <div className="mt-6">
+        <RestaurarFabrica />
       </div>
 
       {tenant?.nome && (

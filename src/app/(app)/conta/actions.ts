@@ -519,3 +519,22 @@ export async function excluirConta(
   await supabase.auth.signOut();
   redirect("/login?conta_apagada=1");
 }
+
+/** Restaurar de fábrica: apaga só o que o dono marcou e recomeça do zero. A trava de verdade está na função do banco (só dono, só o próprio negócio). */
+export async function restaurarDeFabrica(itens: string[], confirmacao: string): Promise<{ ok: boolean; erro?: string }> {
+  if (confirmacao.trim().toUpperCase() !== "RESTAURAR") return { ok: false, erro: "Digite RESTAURAR para confirmar." };
+  const escolhidos = [...new Set(itens)].filter((i) => ["base", "robo", "catalogo", "midias", "relatorios", "implantacao"].includes(i));
+  if (escolhidos.length === 0) return { ok: false, erro: "Escolha pelo menos uma opção." };
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { ok: false, erro: "Sessão expirada, faça login de novo." };
+  const { error } = await supabase.rpc("restaurar_fabrica", { p_itens: escolhidos });
+  if (error) {
+    console.error("[restaurar_fabrica]", error.message);
+    return { ok: false, erro: error.message.includes("dono") ? "Só o dono do negócio pode restaurar de fábrica." : "Não consegui restaurar agora. Nada foi apagado. Tente de novo." };
+  }
+  for (const p of ["/dashboard", "/dashboard/boas-vindas", "/base-conhecimento", "/catalogo", "/robo", "/robo/regras", "/midias", "/relatorios", "/assinatura"]) revalidatePath(p);
+  return { ok: true };
+}
