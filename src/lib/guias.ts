@@ -162,7 +162,7 @@ export const GUIAS: Guia[] = [
     poster: "/ajuda/catalogo.jpg",
     duracao: "0:21",
     palavras: ["estoque","produto","serviço","insumo","compras","preço"],
-    titulo: "Catálogo Prod e Serv e gestão de estoque",
+    titulo: "Catálogo e gestão de estoque",
     href: "/catalogo",
     resumo: "Seus serviços, produtos e pacotes. O estoque é opcional e só vale para produtos.",
     passos: [

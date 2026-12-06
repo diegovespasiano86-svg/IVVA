@@ -17,7 +17,7 @@ const PERGUNTAS_TESTE = [
 ];
 
 /** A Ivva acompanha o dono: comemora o que já entrou, pergunta o que falta (um assunto por vez) e leva à simulação. */
-export default function GuiaIvva({ guia }: { guia: Guia }) {
+export default function GuiaIvva({ guia, geral }: { guia: Guia; geral?: { pct: number; href: string; falta: string } }) {
   const [escolhido, setEscolhido] = useState<string | null>(null);
   const [pulados, setPulados] = useState<string[]>([]);
   const [removendo, remover] = useTransition();
@@ -31,7 +31,9 @@ export default function GuiaIvva({ guia }: { guia: Guia }) {
   const fala = !guia.temAlgo
     ? "Oi, eu sou a Ivva! Cole as informações do seu negócio ou envie um arquivo: eu separo tudo para você. Se preferir, responda uma pergunta por vez aqui embaixo."
     : faltando.length === 0
-      ? "Parabéns, seu robô está completo! Agora é hora de testar como se fosse um cliente."
+      ? geral
+        ? `Base completa! Mas o cadastro do negócio está em ${geral.pct}%: falta ${geral.falta}. Até chegar a 100% o robô pode errar.`
+        : "Parabéns, seu robô está completo! Agora é hora de testar como se fosse um cliente."
       : essenciais === 0
         ? `Parabéns, o essencial está pronto! Já dá para simular. Com ${faltando.length === 1 ? "mais 1 assunto" : `mais ${faltando.length} assuntos`} seu robô fica ainda melhor.`
         : `Percebi que você já colocou informações, parabéns! Ainda ${essenciais === 1 ? "falta 1 assunto essencial" : `faltam ${essenciais} assuntos essenciais`} para deixar seu robô redondo.`;
@@ -46,8 +48,14 @@ export default function GuiaIvva({ guia }: { guia: Guia }) {
             <div className="h-2 flex-1 overflow-hidden rounded-full bg-surface-soft" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
               <div className="h-full rounded-full bg-gradient-to-r from-[#2fbf9f] via-[#8b7fe8] to-[#ff6b5b]" style={{ width: `${pct}%` }} />
             </div>
-            <span className="text-[12px] font-extrabold text-ink-soft">{pct}%</span>
+            <span className="text-[12px] font-extrabold text-ink-soft">{geral ? `Base ${pct}%` : `${pct}%`}</span>
           </div>
+          {geral && (
+            <p className="mt-1.5 text-[12px] font-semibold text-ink-soft">
+              Cadastro do negócio (Implantação): <b>{geral.pct}%</b> ·{" "}
+              <Link href={geral.href} className="text-purple underline">continuar: {geral.falta} →</Link>
+            </p>
+          )}
           <div className="mt-2.5 flex flex-wrap gap-1.5">
             {guia.passos.map((p) =>
               p.feito ? (
@@ -121,7 +129,7 @@ export default function GuiaIvva({ guia }: { guia: Guia }) {
             ))}
           </ol>
           <Link href="/robo/simulador" className="btn btn-primary btn-md mt-2.5">
-            Simular e calibrar
+            Testar o robô
           </Link>
         </div>
       </details>

@@ -23,11 +23,10 @@ const ABAS = [
   { id: "ia", label: "Resultado da IA" },
   { id: "retorno", label: "Retorno da ivva" },
   { id: "atendimento", label: "Atendimento" },
-  { id: "financeiro", label: "Financeiro" },
+  { id: "financeiro", label: "Financeiro e comissões" },
   { id: "clientes", label: "Clientes" },
   { id: "avaliacoes", label: "Avaliações" },
   { id: "robo", label: "Desempenho do robô" },
-  { id: "faturamento", label: "Faturamento e comissões" },
 ] as const;
 type Aba = (typeof ABAS)[number]["id"];
 
@@ -38,7 +37,8 @@ const FORMA: Record<string, string> = { pix: "Pix", credito: "Crédito", debito:
 
 export default async function RelatoriosPage({ searchParams }: { searchParams: Promise<{ aba?: string; periodo?: string; profissional?: string; custo?: string; hora?: string }> }) {
   const sp = await searchParams;
-  const aba: Aba = ABAS.some((a) => a.id === sp.aba) ? (sp.aba as Aba) : "geral";
+  // "faturamento" era uma aba à parte: links antigos caem em Financeiro e comissões
+  const aba: Aba = sp.aba === "faturamento" ? "financeiro" : ABAS.some((a) => a.id === sp.aba) ? (sp.aba as Aba) : "geral";
   const periodo = lerPeriodo(sp.periodo);
   const desde = periodo.desde.toISOString();
 
@@ -98,7 +98,16 @@ export default async function RelatoriosPage({ searchParams }: { searchParams: P
       {aba === "ia" && <ResultadoIA supabase={supabase} desde={desde} periodo={periodo} />}
       {aba === "retorno" && <RetornoAba supabase={supabase} desde={desde} periodo={periodo} plano={plano} custoExtra={sp.custo} valorHora={sp.hora} />}
       {aba === "atendimento" && <Atendimento supabase={supabase} desde={desde} />}
-      {aba === "financeiro" && <Financeiro supabase={supabase} desde={desde} periodo={periodo} comissoes={temRecurso(plano, "comissao_automatica")} />}
+      {aba === "financeiro" && (
+        <>
+          <Financeiro supabase={supabase} desde={desde} periodo={periodo} comissoes={temRecurso(plano, "comissao_automatica")} />
+          <div className="mt-5">
+            <FeatureLock liberado={temRecurso(plano, "comissao_automatica")} titulo="Faturamento e comissões por profissional" planoNecessario="Profissional" variante="chart" className="px-4 py-4">
+              <FaturamentoAba supabase={supabase} desde={desde} periodoChave={periodo.chave} profissionalId={sp.profissional} />
+            </FeatureLock>
+          </div>
+        </>
+      )}
       {aba === "clientes" && <Clientes supabase={supabase} desde={desde} periodo={periodo} />}
       {aba === "avaliacoes" && (
         <FeatureLock liberado={temRecurso(plano, "sac_avaliacoes")} titulo="Avaliações dos clientes" planoNecessario="Profissional" variante="chart" className="px-4 py-4">
@@ -106,11 +115,6 @@ export default async function RelatoriosPage({ searchParams }: { searchParams: P
         </FeatureLock>
       )}
       {aba === "robo" && <DesempenhoRobo desde={desde} />}
-      {aba === "faturamento" && (
-        <FeatureLock liberado={temRecurso(plano, "comissao_automatica")} titulo="Faturamento e comissões por profissional" planoNecessario="Profissional" variante="chart" className="px-4 py-4">
-          <FaturamentoAba supabase={supabase} desde={desde} periodoChave={periodo.chave} profissionalId={sp.profissional} />
-        </FeatureLock>
-      )}
 
       <section className="card mt-6 px-5 py-4 print:hidden">
         <h2 className="flex items-center gap-2 text-[15px] font-extrabold">

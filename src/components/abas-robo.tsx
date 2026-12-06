@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Bot, FlaskConical, GraduationCap, Images, MessageCircle, ShoppingBag, SlidersHorizontal, Zap } from "lucide-react";
+import { Bot, FlaskConical, GraduationCap, Images, MessageCircle, ShoppingBag, SlidersHorizontal } from "lucide-react";
 import PageHeader from "@/components/page-header";
 
 const ABAS = [
@@ -8,7 +8,6 @@ const ABAS = [
   { href: "/robo", rotulo: "Jeito de atender", icone: MessageCircle, sobre: "Como ele se apresenta e conversa com seus clientes." },
   { href: "/robo/regras", rotulo: "Regras do robô", icone: SlidersHorizontal, sobre: "Quando atende, chama você, pergunta, vende, resgata e encerra." },
   { href: "/robo/vendas", rotulo: "Vendas e pedidos", icone: ShoppingBag, sobre: "Pedidos, orçamentos, pagamento e aprovação da sua equipe." },
-  { href: "/robo/automacoes", rotulo: "Automações", icone: Zap, sobre: "O que ele faz sozinho: vendas, pós-atendimento e comandos." },
   { href: "/robo/simulador", rotulo: "Testar", icone: FlaskConical, sobre: "Converse como se fosse o cliente. Nada é enviado de verdade." },
 ] as const;
 
@@ -19,7 +18,7 @@ export default function AbasRobo({ ativa }: { ativa: AbaRobo }) {
   const atual = ABAS.find((a) => a.href === ativa)!;
   return (
     <>
-      <PageHeader icon={Bot} title="Meu robô" subtitle={atual.sobre} />
+      <PageHeader icon={Bot} title={atual.rotulo} subtitle={atual.sobre} />
       <nav aria-label="Áreas do robô" className="card mb-4 flex w-fit max-w-full flex-wrap gap-1 p-1.5">
         {ABAS.map((a) => (
           <Link key={a.href} href={a.href} className={`tab group flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-[10px] transition-all duration-300 hover:bg-purple/10 ${a.href === ativa ? "bg-purple/15 !text-purple" : ""}`} aria-selected={a.href === ativa} aria-current={a.href === ativa ? "page" : undefined}>

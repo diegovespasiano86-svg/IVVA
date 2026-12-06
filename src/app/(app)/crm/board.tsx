@@ -303,8 +303,8 @@ export default function CrmBoard({
                 }`}
               >
                 {lista.length === 0 ? (
-                  <div className="card border-dashed px-3 py-6 text-center text-[12px] text-ink-faint">
-                    {emFoco ? "Solte aqui" : "Vazio"}
+                  <div className="rounded-[14px] border border-dashed border-border px-3 py-6 text-center text-[12px] font-semibold text-ink-soft">
+                    {emFoco ? "Solte aqui" : "Arraste um contato para cá"}
                   </div>
                 ) : (
                   lista.map((contato) => (

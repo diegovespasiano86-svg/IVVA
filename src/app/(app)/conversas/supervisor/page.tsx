@@ -102,12 +102,12 @@ export default async function SupervisorPage() {
           { titulo: "Por pessoa", texto: "Veja quem assumiu conversas e o tempo de resposta." },
           { titulo: "Regras", texto: "Defina o prazo que você considera bom." },
         ]}
-        atalhos={[{ href: "/conversas", label: "Abrir a caixa" }, { href: "/conversas/desempenho", label: "Ver desempenho" }]}
+        atalhos={[{ href: "/conversas", label: "Abrir a caixa" }, { href: "/relatorios?aba=robo", label: "Ver desempenho" }]}
       />
 
       <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
         <KpiCard label="Esperando a equipe" numero={esperando} href="/conversas" acao="Responder" accent={esperando > 0} />
-        <KpiCard label="Primeira resposta da equipe" value={formatarDuracao(mediana([...tempo.values()]))} hint={`Meta: até ${regras.resposta_min} min`} href="/conversas/desempenho" acao="Ver desempenho" />
+        <KpiCard label="Primeira resposta da equipe" value={formatarDuracao(mediana([...tempo.values()]))} hint={`Meta: até ${regras.resposta_min} min`} href="/relatorios?aba=robo" acao="Ver desempenho" />
         <KpiCard label="Dentro do prazo" value={tempo.size ? `${Math.round((dentro / tempo.size) * 100)}%` : "—"} hint={`${tempo.size} conversas com resposta da equipe`} />
         <KpiCard label="Nota dos clientes" value={notas.length ? (notas.reduce((s, n) => s + n, 0) / notas.length).toFixed(1) + " ★" : "—"} hint={`${notas.length} avaliações`} href="/sac" acao="Ler avaliações" />
       </div>

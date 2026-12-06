@@ -15,6 +15,8 @@ export default async function ImplantacaoFaixa() {
   }
   const a = imp.atual;
   if (!a) return null;
+  const pendentes = imp.etapas.filter((e) => !e.blocos.every((b) => b.feito));
+  const feitas = imp.etapas.length - pendentes.length;
   return (
     <section className="ip-inicio-trilha">
       <span className="ip-anel" style={{ "--p": imp.pct, "--t": "92px", width: 92, height: 92 } as React.CSSProperties} role="img" aria-label={`${imp.pct}% do cadastro pronto`}>
@@ -24,7 +26,9 @@ export default async function ImplantacaoFaixa() {
         <p className="ip-olho-escuro">
           <Rocket size={13} strokeWidth={2.2} /> Implantação · {imp.pct}% do cadastro pronto
         </p>
-        <h2>Etapa {a.etapa} de {imp.etapas.length} · falta pouco para o robô atender sozinho</h2>
+        <h2>
+          {feitas} de {imp.etapas.length} etapas feitas · falta: {pendentes.map((e) => e.titulo).join(", ")}
+        </h2>
         <div className="ip-barra">
           <i style={{ width: `${imp.pct}%` }} />
         </div>

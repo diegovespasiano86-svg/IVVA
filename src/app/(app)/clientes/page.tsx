@@ -1,7 +1,8 @@
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, Download, Filter, ListChecks, Search, Tag, Upload, UserRound, Users } from "lucide-react";
+import { ChevronLeft, ChevronRight, Download, Filter, Search, Upload, UserRound, Users } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import PageHeader from "@/components/page-header";
+import SubAbas from "@/components/sub-abas";
 import { carregarTermos } from "@/lib/termos-servidor";
 import EmptyState from "@/components/empty-state";
 import { ESTILO_ETIQUETA, SEGMENTOS_RFV, formatarTelefone, rotuloSegmento, type CorEtiqueta } from "@/lib/clientes";
@@ -106,6 +107,7 @@ export default async function ClientesPage({ searchParams }: { searchParams: Pro
 
   return (
     <div>
+      <SubAbas rotulo="Áreas de clientes" abas={[{ href: "/clientes", rotulo: "Lista" }, { href: "/crm", rotulo: "Funil" }, { href: "/clientes/etiquetas", rotulo: "Etiquetas" }, { href: "/clientes/listas", rotulo: "Listas" }]} ativa="/clientes" />
       <PageHeader
         icon={Users}
         title="Clientes"
@@ -126,20 +128,41 @@ export default async function ClientesPage({ searchParams }: { searchParams: Pro
       />
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        {filtros.map((f) => (
+        {filtros.filter((f, i) => i < 4 || f.id === seg).map((f) => (
           <Link
-            key={f.id}
-            href={link({ seg: f.id === "todos" ? undefined : f.id })}
-            aria-current={seg === f.id ? "page" : undefined}
-            title={SEGMENTOS_RFV.find((s) => s.id === f.id)?.dica}
-            className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12.5px] font-bold transition-colors ${
-              seg === f.id ? "bg-ink-deep text-white" : "bg-surface text-ink-soft ring-1 ring-border hover:text-ink hover:ring-purple/40"
-            }`}
-          >
-            {f.label}
-            <span className={`rounded-full px-1.5 text-[11px] ${seg === f.id ? "bg-white/20" : "bg-surface-soft"}`}>{contagem[f.id] ?? 0}</span>
-          </Link>
+    key={f.id}
+    href={link({ seg: f.id === "todos" ? undefined : f.id })}
+    aria-current={seg === f.id ? "page" : undefined}
+    title={SEGMENTOS_RFV.find((s) => s.id === f.id)?.dica}
+    className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12.5px] font-bold transition-colors ${
+      seg === f.id ? "bg-ink-deep text-white" : "bg-surface text-ink-soft ring-1 ring-border hover:text-ink hover:ring-purple/40"
+    }`}
+  >
+    {f.label}
+    <span className={`rounded-full px-1.5 text-[11px] ${seg === f.id ? "bg-white/20" : "bg-surface-soft"}`}>{contagem[f.id] ?? 0}</span>
+  </Link>
         ))}
+        {filtros.length > 4 && (
+          <details className="relative">
+            <summary className="flex cursor-pointer list-none items-center gap-1 rounded-full bg-surface px-3 py-1.5 text-[12.5px] font-bold text-ink-soft ring-1 ring-border hover:text-ink">Mais filtros ▾</summary>
+            <div className="absolute left-0 top-9 z-20 flex w-[min(92vw,420px)] flex-wrap gap-2 rounded-2xl border border-border bg-surface p-3 shadow-[0_24px_48px_-16px_rgba(20,18,27,0.35)]">
+              {filtros.filter((f, i) => i >= 4 && f.id !== seg).map((f) => (
+                <Link
+    key={f.id}
+    href={link({ seg: f.id === "todos" ? undefined : f.id })}
+    aria-current={seg === f.id ? "page" : undefined}
+    title={SEGMENTOS_RFV.find((s) => s.id === f.id)?.dica}
+    className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12.5px] font-bold transition-colors ${
+      seg === f.id ? "bg-ink-deep text-white" : "bg-surface text-ink-soft ring-1 ring-border hover:text-ink hover:ring-purple/40"
+    }`}
+  >
+    {f.label}
+    <span className={`rounded-full px-1.5 text-[11px] ${seg === f.id ? "bg-white/20" : "bg-surface-soft"}`}>{contagem[f.id] ?? 0}</span>
+  </Link>
+              ))}
+            </div>
+          </details>
+        )}
       </div>
 
       <form action="/clientes" className="mb-4 flex flex-wrap items-center gap-2">
@@ -171,14 +194,6 @@ export default async function ClientesPage({ searchParams }: { searchParams: Pro
         <button type="submit" className="btn btn-secondary btn-md">
           Filtrar
         </button>
-        <span className="ml-auto flex gap-2">
-          <Link href="/clientes/etiquetas" className="btn btn-ghost btn-sm">
-            <Tag size={14} /> Etiquetas
-          </Link>
-          <Link href="/clientes/listas" className="btn btn-ghost btn-sm">
-            <ListChecks size={14} /> Listas
-          </Link>
-        </span>
       </form>
 
       {filtrada.length > 0 && (

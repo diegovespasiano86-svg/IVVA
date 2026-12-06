@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import {
   Bell,
+  FlaskConical,
   ChevronDown,
   LogOut,
   MessageCircle,
@@ -26,7 +27,7 @@ import TourDaTela from "@/components/ajuda/tour-da-tela";
 import AtalhoRobo from "@/components/atalho-robo";
 import { SuporteModal } from "@/components/suporte/falar-com-suporte";
 import { guiasDoPerfil, norm } from "@/lib/ajuda-busca";
-import { navGroupsForRole, type NavGroup, type Role } from "@/lib/nav";
+import { ATALHOS_BUSCA, navGroupsForRole, type NavGroup, type Role } from "@/lib/nav";
 import type { Termos } from "@/lib/termos";
 
 const MOBILE_PRIORITY = ["inicio", "conversas", "agenda", "clientes"];
@@ -59,7 +60,7 @@ function readPin() {
 }
 
 function groupActive(pathname: string, g: NavGroup) {
-  return g.items.some((i) => isActive(pathname, i.href));
+  return g.items.some((i) => isActive(pathname, i.href) || (i.tambem ?? []).some((h) => isActive(pathname, h)));
 }
 
 export default function AppShell({
@@ -302,7 +303,17 @@ export default function AppShell({
               <Search size={19} />
             </button>
             {roboStatus && <AtalhoRobo status={roboStatus} />}
-            <ModoTema />
+            {role === "dono" && roboStatus && (
+              <Link
+                href="/robo/simulador"
+                title="Testar o robô: converse como se fosse o cliente. Nada é enviado de verdade."
+                aria-label="Testar o robô"
+                className="mr-1 hidden h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-white/10 px-3 text-[12.5px] font-bold text-white hover:bg-white/15 sm:flex"
+              >
+                <FlaskConical size={14} aria-hidden="true" />
+                <span className="hidden lg:inline">Testar o robô</span>
+              </Link>
+            )}
             <AjudaFlutuante ehDono={role === "dono"} />
             <Link
               href={firstAlert === "/crm" ? "/crm?view=tarefas" : (firstAlert ?? "/dashboard")}
@@ -375,6 +386,9 @@ export default function AppShell({
                   >
                     Políticas e privacidade
                   </Link>
+                  <div className="mt-1 rounded-xl bg-[#241d3d] px-3 py-2.5">
+                    <ModoTema />
+                  </div>
                   <Aparencia />
                   <form action={logout}>
                     <button
@@ -521,6 +535,11 @@ function Palette({ groups, ehDono, onClose }: { groups: NavGroup[]; ehDono: bool
     () => groups.flatMap((g) => g.items.map((i) => ({ href: i.href, label: i.label, group: g.label, extra: "" }))),
     [groups],
   );
+  // telas que viraram aba ou atalho: continuam achando-se pela busca
+  const atalhos = useMemo(
+    () => ATALHOS_BUSCA.filter((a) => a.roles.includes(ehDono ? "dono" : "profissional") && !groups.some((g) => g.items.some((i) => i.href === a.href))).map((a) => ({ href: a.href, label: a.label, group: a.group, extra: "" })),
+    [groups, ehDono],
+  );
   // guias e vídeos da ajuda também aparecem na busca (por título e palavras-chave)
   const ajuda = useMemo(
     () => guiasDoPerfil(ehDono).map((g) => ({ href: `/ajuda?abrir=${g.id}`, label: g.titulo, group: g.video ? "Guias · vídeo" : "Guias", extra: (g.palavras ?? []).join(" ") })),
@@ -529,12 +548,12 @@ function Palette({ groups, ehDono, onClose }: { groups: NavGroup[]; ehDono: bool
   const results = useMemo(() => {
     const n = norm(q.trim());
     if (!n) return all;
-    const termos = n.split(/s+/);
-    return [...all, ...ajuda].filter((r) => {
+    const termos = n.split(/\s+/);
+    return [...all, ...atalhos, ...ajuda].filter((r) => {
       const texto = norm(`${r.label} ${r.group} ${r.extra}`);
       return termos.every((t) => texto.includes(t));
     });
-  }, [all, ajuda, q]);
+  }, [all, atalhos, ajuda, q]);
 
   useEffect(() => inputRef.current?.focus(), []);
 

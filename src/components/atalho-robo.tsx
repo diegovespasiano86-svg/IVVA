@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
+import { CHAVE_PCT, EVENTO_PCT } from "@/components/implantacao-pilula";
 import { createPortal } from "react-dom";
 import { TriangleAlert } from "lucide-react";
 import { desconectarWhatsApp } from "@/app/(app)/conta/actions";
@@ -27,7 +28,25 @@ const PILULA = "mr-1 shrink-0 items-center gap-2 whitespace-nowrap rounded-full 
  * Atalho do robô no topo. Conectado: o clique abre um menu com Pausar/Retomar e, separado,
  * Desconectar (que ainda pede confirmação no meio da tela). Desconectado: leva para Canais.
  */
+function assinarPct(cb: () => void) {
+  window.addEventListener(EVENTO_PCT, cb);
+  return () => window.removeEventListener(EVENTO_PCT, cb);
+}
+function lerPct(): number {
+  try {
+    const v = Number(sessionStorage.getItem(CHAVE_PCT));
+    return Number.isFinite(v) && v > 0 ? v : 100;
+  } catch {
+    return 100;
+  }
+}
+
 export default function AtalhoRobo({ status }: { status: RoboStatus }) {
+  const pctImplantacao = useSyncExternalStore(assinarPct, lerPct, () => 100);
+  // Ligado, mas com o cadastro incompleto: amarelo e honesto (o robô só sabe o que está cadastrado).
+  const aprendendo = status === "ativo" && pctImplantacao < 100;
+  const rotuloAtual = aprendendo ? `Robô ligado · aprendendo (${pctImplantacao}%)` : ROTULO[status];
+  const corAtual = aprendendo ? "bg-[#ffb648]" : COR[status];
   const [confirmando, setConfirmando] = useState(false);
   const [erro, setErro] = useState(false);
   const [saindo, iniciar] = useTransition();
@@ -93,14 +112,14 @@ export default function AtalhoRobo({ status }: { status: RoboStatus }) {
             setErroPausa("");
             setMenu((m) => !m);
           }}
-          title={`${ROTULO[status]}. Clique para pausar, retomar ou desconectar.`}
-          aria-label={`${ROTULO[status]}. Abrir opções do robô`}
+          title={`${rotuloAtual}.${aprendendo ? " O cadastro do negócio ainda não está completo: ele pode errar. " : " "}Clique para pausar, retomar ou desconectar.`}
+          aria-label={`${rotuloAtual}. Abrir opções do robô`}
           aria-haspopup="menu"
           aria-expanded={menu}
           className={`${PILULA} flex h-8 w-8 justify-center sm:h-auto sm:w-auto sm:px-3 sm:py-1.5`}
         >
-          <span className={`h-2 w-2 rounded-full ${COR[status]}`} />
-          <span className="hidden sm:inline">{ROTULO[status]}</span>
+          <span className={`h-2 w-2 rounded-full ${corAtual}`} />
+          <span className="hidden sm:inline">{rotuloAtual}</span>
         </button>
         {menu && (
           <div role="menu" className="absolute right-0 top-10 z-[65] w-[260px] rounded-2xl border border-border bg-surface p-1.5 text-left text-ink shadow-[0_24px_48px_-16px_rgba(20,18,27,0.45)]">

@@ -1,8 +1,6 @@
 import AbasRobo from "@/components/abas-robo";
 import { createClient } from "@/lib/supabase/server";
 import AssistantForm from "./assistant-form";
-import Auditoria from "../base-conhecimento/auditoria";
-import { LIMITE_TEXTO_LONGO } from "@/lib/blocos-conhecimento";
 import LinkPublico from "./link-publico";
 import TermosForm from "../conta/termos-form";
 import { termosDoSegmento, limparTermosPersonalizados } from "@/lib/termos";
@@ -59,8 +57,6 @@ export default async function RoboPage() {
     .select("status, is_coexistence")
     .maybeSingle();
 
-  const { data: base } = await supabase.from("knowledge_base").select("id, conteudo").order("created_at", { ascending: true });
-
   return (
     <div>
       <AbasRobo ativa="/robo" />
@@ -77,11 +73,11 @@ export default async function RoboPage() {
       )}
 
       {conta?.is_coexistence && (
-        <div className="mb-4 rounded-[12px] border border-coral/30 bg-coral/5 px-4 py-3.5">
-          <p className="mb-1.5 flex items-center gap-1.5 text-[13px] font-extrabold text-coral">
-            ⚠️ Observação — WhatsApp conectado em modo &ldquo;app + ivva juntos&rdquo;
-          </p>
-          <p className="text-[12.5px] leading-relaxed text-ink">
+        <details className="mb-4 rounded-[12px] border border-coral/30 bg-coral/5 px-4 py-3.5">
+          <summary className="flex cursor-pointer items-center gap-1.5 text-[13px] font-extrabold text-coral">
+            ⚠️ WhatsApp conectado em modo &ldquo;app + ivva juntos&rdquo;: o que muda (clique para ler)
+          </summary>
+          <p className="mt-1.5 text-[12.5px] leading-relaxed text-ink">
             Seu número continua funcionando no app do WhatsApp Business do
             celular ao mesmo tempo que a ivva atende por ele. Combine isso
             com sua equipe antes de usar:
@@ -97,16 +93,7 @@ export default async function RoboPage() {
               pra criar novas pelo app.
             </li>
           </ul>
-        </div>
-      )}
-
-      {pode(perfil, "robo") && (
-        <div className="max-w-[760px]">
-          <Auditoria
-            base={(base ?? []).filter((e) => e.conteudo.length <= LIMITE_TEXTO_LONGO).map((e) => ({ id: e.id, texto: e.conteudo }))}
-            regras={tenant?.identidade_assistente?.regras ?? []}
-          />
-        </div>
+        </details>
       )}
 
       {pode(perfil, "robo") && <LinkPublico />}

@@ -15,7 +15,7 @@ export default async function FaturamentoAba({
   periodoChave: string;
   profissionalId?: string;
 }) {
-  const linkProf = (id?: string) => `/relatorios?aba=faturamento&periodo=${periodoChave}${id ? `&profissional=${id}` : ""}`;
+  const linkProf = (id?: string) => `/relatorios?aba=financeiro&periodo=${periodoChave}${id ? `&profissional=${id}` : ""}`;
 
   const inicio6meses = new Date();
   inicio6meses.setMonth(inicio6meses.getMonth() - 5);

@@ -1,5 +1,6 @@
 import EmptyState from "@/components/empty-state";
 import PageHeader from "@/components/page-header";
+import SubAbas from "@/components/sub-abas";
 import { Users } from "lucide-react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
@@ -135,31 +136,21 @@ export default async function CrmPage({
 
   return (
     <div>
-      <PageHeader icon={Users} title="CRM + Funil de Vendas" subtitle={<>{souDono ? `Funil de ${termos.clientes.toLowerCase()}` : "Seus contatos"} — {listaContatos.length}{" "} {listaContatos.length === 1 ? "contato" : "contatos"} no total.</>} actions={<><div className="flex items-center gap-2">
+      {souDono && <SubAbas rotulo="Áreas de clientes" abas={[{ href: "/clientes", rotulo: "Lista" }, { href: "/crm", rotulo: "Funil" }, { href: "/clientes/etiquetas", rotulo: "Etiquetas" }, { href: "/clientes/listas", rotulo: "Listas" }]} ativa="/crm" />}
+      <PageHeader icon={Users} title={`Funil de ${termos.clientes.toLowerCase()}`} subtitle={<>{souDono ? `Funil de ${termos.clientes.toLowerCase()}` : "Seus contatos"} — {listaContatos.length}{" "} {listaContatos.length === 1 ? "contato" : "contatos"} no total.</>} actions={<><div className="flex items-center gap-2">
           {souDono && aba === "funil" && (
             <StageManager estagios={listaEstagios} />
           )}
           {aba === "funil" && !semCadastroProfissional && (
-            <form action={criarContato} className="flex gap-2">
-              <input
-                name="nome"
-                placeholder="Nome do cliente"
-                required
-                className="input w-[150px]"
-              />
-              <input
-                name="telefone"
-                placeholder="Telefone (WhatsApp)"
-                required
-                className="input w-[160px]"
-              />
-              <button
-                type="submit"
-                className="btn shrink-0 whitespace-nowrap bg-ink px-4 py-2 text-[13px] text-white"
-              >
-                + Novo contato
-              </button>
-            </form>
+            <details className="relative">
+              <summary className="btn shrink-0 cursor-pointer list-none whitespace-nowrap bg-ink px-4 py-2 text-[13px] text-white">+ Novo contato</summary>
+              <form action={criarContato} className="card absolute right-0 top-11 z-30 flex w-[min(92vw,300px)] flex-col gap-2 p-4 shadow-[0_24px_48px_-16px_rgba(20,18,27,0.35)]">
+                <p className="text-[13px] font-extrabold">Novo contato</p>
+                <input name="nome" placeholder="Nome do cliente" required aria-label="Nome do cliente" className="input w-full" />
+                <input name="telefone" placeholder="Telefone (WhatsApp)" required aria-label="Telefone" className="input w-full" />
+                <button type="submit" className="btn btn-primary btn-md justify-center">Salvar contato</button>
+              </form>
+            </details>
           )}
         </div></>} />
 

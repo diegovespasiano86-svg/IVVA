@@ -92,7 +92,8 @@ export function rotuloDoMenu(rotulo: string, t: Termos): string {
     "Base de clientes": `Base de ${t.clientes.toLowerCase()}`,
     Calendário: "Calendário",
     "Catálogo e estoque": "Catálogo e estoque",
-    "Catálogo Prod e Serv": "Catálogo Prod e Serv",
+    "Funil de clientes": `Funil de ${t.clientes.toLowerCase()}`,
+    "Catálogo Prod e Serv": "Catálogo",
     "Gestão de estoque": "Gestão de estoque",
   };
   return mapa[rotulo] ?? rotulo;

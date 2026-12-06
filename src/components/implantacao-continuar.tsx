@@ -12,5 +12,6 @@ export default async function ImplantacaoContinuar() {
   } catch (e) {
     console.error("[implantação] pílula", e instanceof Error ? e.message : e);
   }
-  return dados ? <ImplantacaoPilula {...dados} /> : null;
+  // sem etapa pendente = 100%: avisa o topo para tirar o "aprendendo"
+  return <ImplantacaoPilula {...(dados ?? { pct: 100, titulo: "", href: "/dashboard/boas-vindas" })} />;
 }

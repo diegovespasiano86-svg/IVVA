@@ -1,12 +1,13 @@
 import Guia from "@/components/guia";
 import Link from "next/link";
-import { Boxes, Package, Upload } from "lucide-react";
+import { Boxes, Package } from "lucide-react";
 import PageHeader from "@/components/page-header";
 import EmptyState from "@/components/empty-state";
 import { createClient } from "@/lib/supabase/server";
 import { temRecurso } from "@/lib/planos";
 import { custoDaFicha, rotuloTipo } from "@/lib/catalogo";
 import { carregarTermos } from "@/lib/termos-servidor";
+import { carregarTipoNegocio } from "@/lib/tipo-negocio";
 import type { Termos } from "@/lib/termos";
 import ProdutoForm from "@/components/produto-form";
 import { urlDaMidia } from "@/lib/midias";
@@ -15,6 +16,7 @@ import { pode } from "@/lib/permissoes";
 import BaixarCsv from "@/components/baixar-csv";
 import { CartoesEstoque, Duracao, SaudeCatalogo, Vitrine } from "./saude";
 import Palco from "@/components/palco";
+import SubAbas from "@/components/sub-abas";
 
 const IDS_FILTRO = ["todos", "servico", "venda", "insumo"] as const;
 
@@ -45,6 +47,7 @@ export default async function CatalogoVisao(props: { searchParams: Promise<{ tip
   const estoqueLiberado = temRecurso((perfil?.tenants as unknown as { plano: string } | null)?.plano, "estoque");
 
   const termos = await carregarTermos(supabase);
+  const { tipo: tipoNegocio } = await carregarTipoNegocio(supabase);
   const FILTROS = [
     { id: "todos", label: "Todos" },
     { id: "servico", label: termos.servicos },
@@ -87,26 +90,25 @@ export default async function CatalogoVisao(props: { searchParams: Promise<{ tip
 
   return (
     <div>
+      <SubAbas rotulo="Áreas do catálogo" abas={[{ href: "/catalogo", rotulo: "Catálogo" }, { href: "/estoque", rotulo: "Gestão de estoque" }]} ativa={noEstoque ? "/estoque" : "/catalogo"} />
       {!noEstoque && (
         <Palco
           variante="cat"
-          olho="Catálogo Prod e Serv"
+          olho="Catálogo"
           titulo="Sua"
           realce="vitrine"
           fim="no WhatsApp"
-          texto={<>Foto, preço e descrição em um lugar só. O robô mostra e vende o que está aqui.{emAlerta > 0 && <> · <b>{emAlerta} em alerta de estoque</b></>}</>}
+          texto={<>Foto, preço e descrição em um lugar só. O robô mostra e vende o que está aqui.{tipoNegocio !== "produtos" && itens.filter((i) => i.ativo && i.tipo === "servico").length === 0 && <> · <b>Você presta serviços: cadastre os seus serviços abaixo.</b></>}{emAlerta > 0 && <> · <b>{emAlerta} em alerta de estoque</b></>}</>}
           numeros={[{ valor: itens.filter((i) => i.ativo && i.tipo !== "insumo").length, rotulo: "itens à venda" }, { valor: itens.filter((i) => i.ativo && i.tipo === "servico").length, rotulo: "serviços" }]}
           anel={{ pct: (itens.filter((i) => i.tipo !== "insumo" && (i.fotos?.length ?? 0) > 0).length / Math.max(1, itens.filter((i) => i.tipo !== "insumo").length)) * 100, rotulo: "com foto" }}
         >
           {ehDono && <a href="#cadastrar" className="btn-claro">＋ Cadastrar item</a>}
           {ehDono && <Link href="/catalogo/importar" className="btn-vidro">Importar de planilha</Link>}
-          <Link href="/midias" className="btn-vidro">Fotos e vídeos</Link>
-          <Link href="/estoque" className="btn-vidro">Gestão de estoque</Link>
         </Palco>
       )}
       {noEstoque && <PageHeader
         icon={noEstoque ? Boxes : Package}
-        title={noEstoque ? "Gestão de estoque" : "Catálogo Prod e Serv"}
+        title={noEstoque ? "Gestão de estoque" : "Catálogo"}
         subtitle={
           noEstoque ? (
             <>
@@ -135,7 +137,7 @@ export default async function CatalogoVisao(props: { searchParams: Promise<{ tip
       {noEstoque ? (
         <p className="mb-4 rounded-xl bg-surface-soft px-4 py-2.5 text-[12.5px] text-ink-soft">
           Aqui fica só o controle de quantidade: saldos, entradas, perdas e compras. Para cadastrar produtos e serviços (preço, descrição e fotos), use o{" "}
-          <Link href="/catalogo" className="font-bold text-purple underline-offset-2 hover:underline">Catálogo Prod e Serv</Link>. O controle é opcional e vale só para produtos.
+          <Link href="/catalogo" className="font-bold text-purple underline-offset-2 hover:underline">Catálogo</Link>. O controle é opcional e vale só para produtos.
         </p>
       ) : (
         <p className="mb-4 rounded-xl bg-surface-soft px-4 py-2.5 text-[12.5px] text-ink-soft">
@@ -200,13 +202,6 @@ export default async function CatalogoVisao(props: { searchParams: Promise<{ tip
         )
       ) : (
         <>
-          {ehDono && !noEstoque && (
-            <div className="mb-3 flex justify-end">
-              <Link href="/catalogo/importar" className="btn btn-secondary btn-md">
-                <Upload size={15} /> Importar de planilha
-              </Link>
-            </div>
-          )}
           {ehDono && !noEstoque && <div id="cadastrar" className="scroll-mt-20" />}
           {ehDono && !noEstoque && <ProdutoForm tenantId={tenantId} estoqueLiberado={estoqueLiberado} termos={termos} />}
 
@@ -230,7 +225,7 @@ export default async function CatalogoVisao(props: { searchParams: Promise<{ tip
               <EmptyState
                 icon={Package}
                 title={noEstoque ? "Nenhum item com controle de estoque" : "Nenhum item por aqui"}
-                text={noEstoque ? "Ative o controle de estoque nos produtos de venda e nos insumos, direto no Catálogo Prod e Serv." : ehDono ? "Cadastre serviços, produtos de venda e insumos acima. Eles aparecem no Checkout; o controle de estoque é opcional em cada item." : "O administrador ainda não cadastrou itens."}
+                text={noEstoque ? "Ative o controle de estoque nos produtos de venda e nos insumos, direto no Catálogo." : ehDono ? "Cadastre serviços, produtos de venda e insumos acima. Eles aparecem no Checkout; o controle de estoque é opcional em cada item." : "O administrador ainda não cadastrou itens."}
               />
             </div>
           ) : !noEstoque && !emLista ? (

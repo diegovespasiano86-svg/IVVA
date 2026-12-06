@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { StatusTile } from "@/components/charts";
 import { formatarDuracao, mediana } from "@/lib/relatorios";
@@ -6,7 +7,8 @@ import { formatarDuracao, mediana } from "@/lib/relatorios";
 // Tolerância antes de contar como "sem resposta": o robô costuma responder em segundos.
 const TOLERANCIA_MS = 5 * 60 * 1000;
 
-async function carregarAtendimento() {
+/** Lido uma vez por requisição: o Início usa o mesmo número no cartão do topo e no bloco "Atendimento agora". */
+export const carregarAtendimento = cache(async function carregarAtendimento() {
   const supabase = await createClient();
   const seteDias = new Date(Date.now() - 7 * 86400000).toISOString();
 
@@ -57,7 +59,7 @@ async function carregarAtendimento() {
   const comAtendente = (abertas ?? []).filter((c) => c.status === "humano").length;
 
   return { semResposta: esperas.length, maiorEspera, comAtendente, med, amostra: tempos.length };
-}
+});
 
 /** Atendimento agora: quem está esperando resposta e quanto tempo o negócio leva para responder. */
 export default async function AtendimentoAgora() {

@@ -24,6 +24,7 @@ export default async function LinkPublico() {
             Compartilhe no Instagram ou no cartão: o cliente tira dúvidas com o robô sem precisar de login. Ele responde só com a sua base de conhecimento. Com o link ligado, o cliente também pode marcar horário sozinho no endereço terminado em /agendar.
           </p>
           {url && <CopiarLink url={url} />}
+          <a href="/canais#links" className="mt-1.5 inline-block text-[12px] font-bold text-purple">Ver todos os seus links juntos, em Canais →</a>
         </div>
       </div>
       <form action={definirLinkPublico}>

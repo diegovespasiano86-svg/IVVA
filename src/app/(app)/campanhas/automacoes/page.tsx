@@ -6,6 +6,7 @@ import Link from "next/link";
 import { ArrowLeft, Bell, Cake, Clock, HeartHandshake, MessageCircleHeart, Mic, RefreshCw, Star, Users, Zap, type LucideIcon } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import PageHeader from "@/components/page-header";
+import SubAbas, { ABAS_AUTOMACOES } from "@/components/sub-abas";
 import EmptyState from "@/components/empty-state";
 import { temRecurso, planoMinimoPara, nomePlano, type Recurso } from "@/lib/planos";
 import { pode } from "@/lib/permissoes";
@@ -68,7 +69,7 @@ export default async function AutomacoesPage() {
     { titulo: "Pós-venda", texto: "Pergunta como foi o atendimento depois que ele termina.", icon: HeartHandshake, ativa: !!c.pos_venda_ativo, exemplo: c.pos_venda_mensagem || ex.posVenda, campo: "pos_venda_mensagem", entrega: "Mensagem automática depois do atendimento." },
     {
       titulo: "Sentimos sua falta",
-      texto: "Cria tarefas para a equipe chamar clientes que sumiram.",
+      texto: "Cria tarefas para a equipe chamar clientes que sumiram. É aqui que se liga o resgate de quem sumiu; as tarefas aparecem em Oportunidades.",
       icon: Users,
       ativa: !!c.reengajamento_ativo,
       recurso: "reengajamento_automatico",
@@ -92,13 +93,14 @@ export default async function AutomacoesPage() {
       <PageHeader
         icon={Zap}
         title="Automações"
-        subtitle="Mensagens e tarefas que o robô faz sozinho, sem você precisar lembrar."
+        subtitle="Tudo o que a ivva faz sozinha, num lugar só: modelos prontos, o liga e desliga e as sequências."
         actions={
           <Link href="/robo/automacoes" className="btn btn-primary btn-md">
-            Configurar no robô
+            Ligar e ajustar
           </Link>
         }
       />
+      <SubAbas rotulo="Áreas das automações" abas={ABAS_AUTOMACOES} ativa="/campanhas/automacoes" />
       <Guia
         id="automacoes"
         titulo={"Automação ou campanha?"}
@@ -107,10 +109,40 @@ export default async function AutomacoesPage() {
         atalhos={[{ href: "/campanhas", label: "Ver disparos" }]}
       />
       <div className="mb-4 grid gap-3.5 sm:grid-cols-3">
-        <KpiCard label="Ligadas" numero={lista.filter((a) => a.ativa && !(a.recurso && !temRecurso(plano, a.recurso))).length} hint={`de ${lista.length} modelos`} href="/robo/automacoes" acao="Ajustar" />
+        <KpiCard label="Ligadas" numero={lista.filter((a) => a.ativa && !(a.recurso && !temRecurso(plano, a.recurso))).length} hint={`de ${lista.length} modelos`} href="/robo/automacoes" acao="Ligar e ajustar" />
         <KpiCard label="Clientes para chamar" numero={tarefas ?? 0} hint="Oportunidades pendentes" href="/tarefas" acao="Ver oportunidades" />
-        <KpiCard label="Cadências" value="Sequências" hint="Acompanhar quem não respondeu" href="/campanhas/cadencias" acao="Abrir" />
+        <KpiCard label="Sequências" value="Acompanhar" hint="Quem ainda não respondeu" href="/campanhas/cadencias" acao="Abrir" />
       </div>
+      <section className="card mb-5 px-5 py-4" aria-label="Linha do tempo das automações">
+        <p className="text-[14px] font-bold">O que a ivva faz sozinha com um cliente</p>
+        <p className="mb-3 text-[12px] text-ink-faint">Do primeiro contato até voltar a comprar. Verde = ligada; cinza = desligada.</p>
+        <ol className="grid gap-2 md:grid-cols-5">
+          {[
+            { quando: "Na conversa", itens: ["Resposta por áudio", "Recuperar conversa esfriada"] },
+            { quando: "Antes do horário", itens: ["Lembrete de horário"] },
+            { quando: "Depois do atendimento", itens: ["Pós-venda", "Pedido de avaliação no Google"] },
+            { quando: c.reengajamento_dias_inatividade ? `Após ${c.reengajamento_dias_inatividade} dias sem voltar` : "Quando some", itens: ["Sentimos sua falta", "Lista de espera"] },
+            { quando: "No aniversário", itens: ["Aniversário", "Indicação com recompensa"] },
+          ].map((f, i) => (
+            <li key={f.quando} className="rounded-[12px] border border-border bg-surface-soft px-3 py-2.5">
+              <p className="text-[11px] font-extrabold uppercase tracking-[0.08em] text-ink-faint">{i + 1} · {f.quando}</p>
+              <ul className="mt-1.5 flex flex-col gap-1">
+                {f.itens.map((t) => {
+                  const a = lista.find((x) => x.titulo === t);
+                  const on = !!a && a.ativa && !(a.recurso && !temRecurso(plano, a.recurso));
+                  return (
+                    <li key={t} className="flex items-center gap-1.5 text-[12.5px] font-semibold">
+                      <span className={`h-2 w-2 shrink-0 rounded-full ${on ? "bg-teal" : "bg-ink-faint/50"}`} aria-hidden />
+                      <span className={on ? "text-ink" : "text-ink-soft"}>{t}</span>
+                      <span className="sr-only">{on ? " (ligada)" : " (desligada)"}</span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </li>
+          ))}
+        </ol>
+      </section>
       <h2 className="mb-2 text-[15px] font-extrabold">Modelos prontos do ivva</h2>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {lista.map((a) => {
@@ -144,7 +176,7 @@ export default async function AutomacoesPage() {
                     </form>
                   </Janela>
                 )}
-                {!a.fixa && <Link href={bloqueada ? "/assinatura" : "/robo/automacoes"} className="btn btn-ghost btn-sm">{bloqueada ? "Ver planos" : "⚙ Configurar"}</Link>}
+                {!a.fixa && <Link href={bloqueada ? "/assinatura" : "/robo/automacoes"} className="btn btn-ghost btn-sm">{bloqueada ? "Ver planos" : "⚙ Ligar e ajustar"}</Link>}
               </div>
             </section>
           );
@@ -156,9 +188,13 @@ export default async function AutomacoesPage() {
         </Link>
       </div>
       <p className="mt-5 text-[12.5px] text-ink-soft">
-        Para ligar, desligar ou ajustar cada uma, vá em{" "}
+        Para ligar, desligar ou ajustar cada uma, use a aba{" "}
         <Link href="/robo/automacoes" className="font-bold text-purple hover:underline">
-          Meu robô &gt; Automações
+          Ligar e ajustar
+        </Link>
+        . O resgate de conversas esfriadas tem detalhes (horário, número de mensagens) em{" "}
+        <Link href="/robo/regras" className="font-bold text-purple hover:underline">
+          Meu robô &gt; Regras do robô
         </Link>
         .
       </p>

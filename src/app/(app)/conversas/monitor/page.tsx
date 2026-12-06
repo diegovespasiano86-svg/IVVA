@@ -125,7 +125,7 @@ export default async function MonitorPage() {
         titulo={"Como usar o Monitor"}
         texto={"Mostra o que o robô está fazendo e onde a equipe precisa entrar."}
         passos={[{ titulo: "Precisam de você", texto: "Comece por aqui: são clientes esperando a equipe." }, { titulo: "Com o robô", texto: "Conversas em andamento. Dá para abrir e acompanhar." }, { titulo: "Atividade recente", texto: "As últimas respostas do robô e da equipe." }]}
-        atalhos={[{ href: "/conversas", label: "Abrir a caixa de atendimento" }, { href: "/conversas/desempenho", label: "Ver desempenho" }, { href: "/robo/simulador", label: "Testar o robô" }]}
+        atalhos={[{ href: "/conversas", label: "Abrir a caixa de atendimento" }, { href: "/relatorios?aba=robo", label: "Ver desempenho" }, { href: "/robo/simulador", label: "Testar o robô" }]}
       />
 
       <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">

@@ -66,7 +66,7 @@ export default async function CampanhasPage({ searchParams }: { searchParams: Pr
           <EmptyState
             icon={Megaphone}
             title="Você ainda não fez nenhuma campanha"
-            text="Comece por um modelo pronto, como “Sentimos sua falta”, que traz de volta clientes que sumiram."
+            text="Campanha é um envio que você decide agora. Para trazer de volta quem sumiu, de forma automática, ligue a automação “Sentimos sua falta” em Divulgar > Automações."
             action={{ href: "/campanhas/nova", label: "Criar a primeira campanha" }}
           />
         ) : (
@@ -118,12 +118,19 @@ export default async function CampanhasPage({ searchParams }: { searchParams: Pr
                       <td className="text-[12.5px] text-ink-soft">{new Date(c.created_at).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}</td>
                       <td className="text-right">
                         {c.status === "rascunho" && (
-                          <form action={excluirRascunho}>
-                            <input type="hidden" name="id" value={c.id} />
-                            <button type="submit" className="text-[12px] font-semibold text-ink-faint hover:text-coral" title="Apagar este rascunho">
-                              Excluir
-                            </button>
-                          </form>
+                          <details className="relative inline-block text-left">
+                            <summary aria-label="Mais ações deste rascunho" title="Mais ações" className="flex h-8 w-8 cursor-pointer list-none items-center justify-center rounded-lg text-[18px] font-bold leading-none text-ink-soft hover:bg-surface-soft">
+                              ⋯
+                            </summary>
+                            <div className="absolute right-0 top-9 z-20 w-[190px] rounded-xl border border-border bg-surface p-1.5 shadow-[0_24px_48px_-16px_rgba(20,18,27,0.35)]">
+                              <form action={excluirRascunho}>
+                                <input type="hidden" name="id" value={c.id} />
+                                <button type="submit" className="block w-full rounded-lg px-3 py-2 text-left text-[13px] font-bold text-coral hover:bg-[#fdece9]" title="Apagar este rascunho">
+                                  Excluir rascunho
+                                </button>
+                              </form>
+                            </div>
+                          </details>
                         )}
                       </td>
                     </tr>

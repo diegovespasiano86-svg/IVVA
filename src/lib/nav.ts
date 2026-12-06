@@ -4,14 +4,10 @@ import {
   CalendarDays,
   Clapperboard,
   Flag,
-  PlayCircle,
   Home,
   Megaphone,
   MessageSquare,
-  Package,
-  Plug,
   Settings,
-  Sun,
   ShieldCheck,
   Users,
   Wallet,
@@ -26,7 +22,22 @@ export type NavLeaf = {
   href: string;
   label: string;
   roles: Role[];
+  /** outras telas que pertencem a este item (viram aba ou atalho): contam para o destaque do menu e para a permissão */
+  tambem?: string[];
 };
+
+/** Telas que saíram do menu mas continuam acessíveis pela busca Ctrl+K (nenhuma tela foi apagada). */
+export const ATALHOS_BUSCA: { href: string; label: string; group: string; roles: Role[] }[] = [
+  { href: "/crm", label: "Funil de clientes", group: "Clientes", roles: ["dono", "profissional"] },
+  { href: "/clientes/etiquetas", label: "Etiquetas", group: "Clientes", roles: ["dono"] },
+  { href: "/clientes/listas", label: "Listas", group: "Clientes", roles: ["dono"] },
+  { href: "/estoque", label: "Gestão de estoque", group: "Vender", roles: ["dono", "profissional"] },
+  { href: "/midias", label: "Fotos e vídeos", group: "Meu robô", roles: ["dono"] },
+  { href: "/robo/automacoes", label: "Automações do robô", group: "Divulgar", roles: ["dono"] },
+  { href: "/campanhas/cadencias", label: "Sequências (cadências e envio)", group: "Divulgar", roles: ["dono"] },
+  { href: "/dashboard/hoje", label: "ivva Hoje (agora dentro do Início)", group: "ivva Início", roles: ["dono", "profissional"] },
+  { href: "/ajuda?abrir=boas-vindas", label: "Comece por aqui (vídeo)", group: "Ajuda", roles: ["dono", "profissional"] },
+];
 
 export type NavGroup = {
   id: string;
@@ -65,25 +76,19 @@ export const NAV_GROUPS: NavGroup[] = [
     curto: "Início",
     icon: Home,
     marca: "inicio",
-    items: [{ href: "/dashboard", label: "Início", roles: AMBOS }],
-  },
-  {
-    id: "hoje",
-    label: "ivva Hoje",
-    icon: Sun,
-    marca: "hoje",
-    items: [{ href: "/dashboard/hoje", label: "ivva Hoje · Painel", roles: AMBOS }],
+    items: [{ href: "/dashboard", label: "Início", roles: AMBOS, tambem: ["/dashboard/hoje"] }],
   },
   {
     id: "conversas",
-    label: "Conversas",
+    label: "Atender",
+    curto: "Atender",
     icon: MessageSquare,
     separado: true,
     items: [
       { href: "/conversas", label: "Caixa de atendimento", roles: AMBOS },
-      { href: "/conversas/monitor", label: "Monitor do robô", roles: AMBOS },
       { href: "/pedidos", label: "Pedidos e orçamentos", roles: AMBOS },
       { href: "/sac", label: "SAC", roles: AMBOS },
+      { href: "/conversas/monitor", label: "Monitor do robô", roles: AMBOS },
       { href: "/conversas/supervisor", label: "Supervisor", roles: DONO },
     ],
   },
@@ -92,23 +97,9 @@ export const NAV_GROUPS: NavGroup[] = [
     label: "Clientes",
     icon: Users,
     items: [
-      { href: "/clientes", label: "Base de clientes", roles: DONO },
-      { href: "/crm", label: "CRM + Funil de Vendas", roles: AMBOS },
-      { href: "/clientes/etiquetas", label: "Etiquetas", roles: DONO },
-      { href: "/clientes/listas", label: "Listas", roles: DONO },
-    ],
-  },
-  {
-    id: "campanhas",
-    label: "Campanhas",
-    icon: Megaphone,
-    items: [
-      { href: "/campanhas", label: "Disparos", roles: DONO },
-      { href: "/campanhas/automacoes", label: "Automações", roles: DONO },
-      { href: "/campanhas/cadencias", label: "Cadências e envio", roles: DONO },
-      { href: "/campanhas/posts", label: "Calendário de posts", roles: DONO },
-      { href: "/campanhas/site", label: "Site, chat e blog", roles: DONO },
-      { href: "/campanhas/trafego", label: "Tráfego pago", roles: DONO },
+      { href: "/clientes", label: "Clientes", roles: DONO },
+      { href: "/crm", label: "Funil de clientes", roles: AMBOS },
+      { href: "/tarefas", label: "Oportunidades", roles: DONO },
     ],
   },
   {
@@ -117,26 +108,29 @@ export const NAV_GROUPS: NavGroup[] = [
     icon: CalendarDays,
     items: [
       { href: "/calendario", label: "Calendário", roles: AMBOS },
-      { href: "/tarefas", label: "Oportunidades", roles: DONO },
-      { href: "/calendario/tarefas", label: "Avisos e tarefas", roles: AMBOS },
+      { href: "/calendario/tarefas", label: "Mural da equipe", roles: AMBOS },
     ],
   },
   {
     id: "financeiro",
-    label: "Financeiro",
+    label: "Vender",
     icon: Wallet,
     items: [
-      { href: "/checkout", label: "Checkout", roles: AMBOS },
-      { href: "/financeiro", label: "Fluxo de caixa e contas", roles: DONO },
+      { href: "/catalogo", label: "Catálogo", roles: AMBOS, tambem: ["/estoque"] },
+      { href: "/checkout", label: "Registrar venda", roles: AMBOS },
+      { href: "/financeiro", label: "Financeiro", roles: DONO },
     ],
   },
   {
-    id: "estoque",
-    label: "Catálogo e estoque",
-    icon: Package,
+    id: "campanhas",
+    label: "Divulgar",
+    icon: Megaphone,
     items: [
-      { href: "/catalogo", label: "Catálogo Prod e Serv", roles: AMBOS },
-      { href: "/estoque", label: "Gestão de estoque", roles: AMBOS },
+      { href: "/campanhas", label: "Campanhas", roles: DONO },
+      { href: "/campanhas/automacoes", label: "Automações", roles: DONO, tambem: ["/robo/automacoes", "/campanhas/cadencias"] },
+      { href: "/campanhas/posts", label: "Calendário de posts", roles: DONO },
+      { href: "/campanhas/site", label: "Site, chat e blog", roles: DONO },
+      { href: "/campanhas/trafego", label: "Tráfego pago", roles: DONO },
     ],
   },
   {
@@ -144,30 +138,20 @@ export const NAV_GROUPS: NavGroup[] = [
     label: "Meu robô",
     icon: Bot,
     items: [
-      { href: "/base-conhecimento", label: "Base de conhecimento", roles: DONO },
-      { href: "/midias", label: "Fotos e vídeos", roles: DONO },
+      { href: "/base-conhecimento", label: "Base de conhecimento", roles: DONO, tambem: ["/midias"] },
       { href: "/robo", label: "Jeito de atender", roles: DONO },
+      { href: "/robo/regras", label: "Regras do robô", roles: DONO },
       { href: "/robo/vendas", label: "Vendas e pedidos", roles: DONO },
-      { href: "/robo/automacoes", label: "Automações do robô", roles: DONO },
       { href: "/robo/simulador", label: "Testar o robô", roles: DONO },
     ],
   },
   {
     id: "relatorios",
-    label: "Relatórios",
+    label: "Resultados",
     icon: BarChart3,
     items: [
       { href: "/relatorios", label: "Relatórios e exportação", roles: DONO },
       { href: "/relatorios/evolucao", label: "Evolução do negócio", roles: DONO },
-    ],
-  },
-  {
-    id: "canais",
-    label: "Canais",
-    icon: Plug,
-    items: [
-      { href: "/canais", label: "WhatsApp e canais", roles: DONO },
-      { href: "/integracoes", label: "Integrações e API", roles: DONO },
     ],
   },
   {
@@ -185,21 +169,16 @@ export const NAV_GROUPS: NavGroup[] = [
   },
   {
     id: "config",
-    label: "Configurações",
+    label: "Ajustes",
     icon: Settings,
     bottom: true,
-    items: [{ href: "/equipe", label: "Equipe", roles: DONO },
-      { href: "/assinatura", label: "Minha assinatura", roles: DONO },
-      { href: "/indique", label: "Indique e ganhe", roles: DONO }],
-  },
-  {
-    id: "videos",
-    label: "Vídeos de ajuda",
-    icon: PlayCircle,
-    bottom: true,
     items: [
-      { href: "/ajuda?abrir=boas-vindas", label: "Comece por aqui", roles: AMBOS },
-      { href: "/ajuda", label: "Todos os vídeos e guias", roles: AMBOS },
+      { href: "/canais", label: "WhatsApp e canais", roles: DONO },
+      { href: "/integracoes", label: "Integrações e API", roles: DONO },
+      { href: "/equipe", label: "Equipe", roles: DONO },
+      { href: "/assinatura", label: "Minha assinatura", roles: DONO },
+      { href: "/indique", label: "Indique e ganhe", roles: DONO },
+      { href: "/ajuda", label: "Ajuda e vídeos", roles: AMBOS },
     ],
   },
 ];
@@ -247,8 +226,10 @@ export function rotaPermitida(role: Role, pathname: string, permissoes?: unknown
   let melhor: NavLeaf | null = null;
   for (const grupo of NAV_GROUPS) {
     for (const item of grupo.items) {
-      const casa = pathname === item.href || pathname.startsWith(item.href + "/");
-      if (casa && (!melhor || item.href.length > melhor.href.length)) melhor = item;
+      for (const h of [item.href, ...(item.tambem ?? [])]) {
+        const casa = pathname === h || pathname.startsWith(h + "/");
+        if (casa && (!melhor || h.length > melhor.href.length)) melhor = { ...item, href: h };
+      }
     }
   }
   return melhor ? melhor.roles.includes(role) : false;

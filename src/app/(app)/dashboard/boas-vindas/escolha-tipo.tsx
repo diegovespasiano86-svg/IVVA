@@ -52,7 +52,7 @@ export function CapaEscolha({
       <div className="capa-topo">
         <Image src="/ivva/ivva.webp" alt="Ivva" width={84} height={84} priority />
         <div>
-          <p className="olho"><span className="capa-etapa">Etapa 1 de 5</span> Oi! Eu sou a Ivva</p>
+          <p className="olho"><span className="capa-etapa">Etapa 1 de 5</span> Implantação · Oi! Eu sou a Ivva</p>
           <h1 className="no-accent">
             O que o seu <span className="serif">negócio</span> faz?
           </h1>

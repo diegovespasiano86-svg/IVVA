@@ -4,6 +4,7 @@ import { ListOrdered } from "lucide-react";
 import Guia from "@/components/guia";
 import PageHeader from "@/components/page-header";
 import KpiCard from "@/components/kpi-card";
+import SubAbas, { ABAS_AUTOMACOES } from "@/components/sub-abas";
 import { sessaoDono } from "@/lib/dono";
 import { carregarTipoNegocio, type TipoNegocio } from "@/lib/tipo-negocio";
 import { formatarDataCurta } from "@/lib/crm-tarefas";
@@ -11,7 +12,7 @@ import EditorCadencia from "./editor";
 import { pararInscricao, type Passo } from "./actions";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Cadências e envio" };
+export const metadata = { title: "Sequências" };
 
 const modelo = (tipo: TipoNegocio): Passo[] => [
   { dia: 0, texto: "Oi, {nome}! Aqui está a informação que você pediu. Ficou alguma dúvida?" },
@@ -37,7 +38,8 @@ export default async function CadenciasPage(props: { searchParams: Promise<{ c?:
 
   return (
     <div>
-      <PageHeader icon={ListOrdered} title="Cadências e envio" subtitle="Uma sequência de contatos, em dias diferentes, para quem ainda não respondeu." />
+      <PageHeader icon={ListOrdered} title="Sequências" subtitle="Uma sequência de contatos, em dias diferentes, para quem ainda não respondeu." />
+      <SubAbas rotulo="Áreas das automações" abas={ABAS_AUTOMACOES} ativa="/campanhas/cadencias" />
       <Guia
         id="cadencias"
         titulo="O que é uma cadência e para que serve"

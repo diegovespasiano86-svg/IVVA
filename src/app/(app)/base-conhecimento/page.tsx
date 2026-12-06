@@ -7,7 +7,8 @@ import { organizarAutomaticamente } from "./blocos-actions";
 import { CATEGORIAS, CATEGORIAS_VISIVEIS, LIMITE_TEXTO_LONGO, type CategoriaId } from "@/lib/blocos-conhecimento";
 import Organizador from "./organizador";
 import GuiaIvva from "./guia-ivva";
-import { carregarGuia } from "@/lib/guia-robo";
+import { carregarImplantacao } from "@/lib/implantacao";
+import { linkBloco } from "@/lib/implantacao-link";
 import ArquivoItem from "./arquivo-item";
 import NichoSeletor from "./nicho-seletor";
 import BlocoCard, { type EntradaBloco } from "./bloco-card";
@@ -20,7 +21,7 @@ export const maxDuration = 60;
 export default async function BaseConhecimentoPage() {
   const supabase = await createClient();
 
-  const [{ data: entradas }, { data: arquivos }, { data: sugestoes }, { data: tenant }, guia] = await Promise.all([
+  const [{ data: entradas }, { data: arquivos }, { data: sugestoes }, { data: tenant }, imp] = await Promise.all([
     supabase.from("knowledge_base").select("id, conteudo, categoria, created_at").order("created_at", { ascending: true }),
     supabase
       .from("knowledge_files")
@@ -32,8 +33,9 @@ export default async function BaseConhecimentoPage() {
       .eq("confirmado", false)
       .order("created_at", { ascending: false }),
     supabase.from("tenants").select("segmento, identidade_assistente").maybeSingle(),
-    carregarGuia(supabase),
+    carregarImplantacao(supabase),
   ]);
+  const guia = imp.guia;
 
   const arquivosComUrl = await Promise.all(
     (arquivos ?? []).map(async (a) => {
@@ -66,7 +68,7 @@ export default async function BaseConhecimentoPage() {
         {curtas.length} {curtas.length === 1 ? "item" : "itens"} · {temasPreenchidos} de {CATEGORIAS_VISIVEIS.length} assuntos preenchidos
       </p>
 
-      <GuiaIvva guia={guia} />
+      <GuiaIvva guia={guia} geral={imp.atual ? { pct: imp.pct, href: linkBloco(imp.atual.k), falta: imp.atual.titulo } : undefined} />
 
       {/* ---- cole tudo: a Ivva separa e cadastra ---- */}
       <section className="card mb-5 px-5 py-4">

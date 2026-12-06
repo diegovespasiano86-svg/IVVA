@@ -4,6 +4,8 @@ import Barras from "@/components/barras";
 import { VBarChart } from "@/components/charts";
 import CountUp from "@/components/count-up";
 import { createClient } from "@/lib/supabase/server";
+import { carregarAtendimento } from "@/components/atendimento-agora";
+import { formatarDuracao } from "@/lib/relatorios";
 import type { TipoNegocio } from "@/lib/tipo-negocio";
 
 const FUSO = "America/Sao_Paulo";
@@ -39,13 +41,16 @@ export async function AcoesDoDia({ tipo, esperando }: { tipo: TipoNegocio; esper
   const supabase = await createClient();
   const produtos = tipo !== "servicos";
   const hoje = new Date().toLocaleDateString("en-CA", { timeZone: FUSO });
-  const [{ count: aceite }, { count: agendaHoje }, { count: chamar }] = await Promise.all([
+  const [{ count: aceite }, { count: agendaHoje }, { count: chamar }, atendimento] = await Promise.all([
     supabase.from("pedidos").select("id", { count: "exact", head: true }).eq("status", "novo"),
     supabase.from("appointments").select("id", { count: "exact", head: true }).eq("status", "agendado").gte("data_hora", `${hoje}T00:00:00-03:00`).lte("data_hora", `${hoje}T23:59:59-03:00`),
     supabase.from("outreach_tasks").select("id", { count: "exact", head: true }).eq("status", "pendente"),
+    carregarAtendimento().catch(() => null),
   ]);
+  // A mesma conta do bloco "Atendimento agora": quem a equipe precisa atender OU quem ficou sem resposta há mais de 5 min.
+  const espera = Math.max(esperando, atendimento?.semResposta ?? 0);
   const cartoes = [
-    { n: esperando, titulo: "Responder quem está esperando", sub: esperando ? "Pessoas aguardando a equipe" : "Ninguém na fila", href: "/conversas", Icon: MessageSquare, cor: "from-[#ff6b5b] to-[#ff9a8d]" },
+    { n: espera, titulo: "Responder quem está esperando", sub: espera ? `${espera === 1 ? "1 pessoa espera" : `${espera} pessoas esperam`}${atendimento?.maiorEspera ? ` · maior espera ${formatarDuracao(atendimento.maiorEspera)}` : ""}` : "Ninguém esperando", href: "/conversas", Icon: MessageSquare, cor: "from-[#ff6b5b] to-[#ff9a8d]" },
     produtos
       ? { n: aceite ?? 0, titulo: "Aceitar pedidos", sub: "O cliente aguarda a confirmação", href: "/pedidos", Icon: ClipboardCheck, cor: "from-[#e8a33d] to-[#f2c46d]" }
       : { n: agendaHoje ?? 0, titulo: "Conferir a agenda de hoje", sub: "Horários marcados para hoje", href: "/calendario", Icon: CalendarClock, cor: "from-[#e8a33d] to-[#f2c46d]" },

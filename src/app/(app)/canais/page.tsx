@@ -3,6 +3,7 @@ import { Camera, Mail, MessagesSquare, Plug } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import DivulgarWhatsApp from "./divulgar-whatsapp";
 import WhatsAppCartao from "./whatsapp-cartao";
+import LinksDivulgacao from "./links-divulgacao";
 
 // As ações desta tela falam com a Meta (conexão do WhatsApp); damos mais tempo que o padrão da Vercel.
 export const maxDuration = 60;
@@ -26,6 +27,8 @@ export default async function CanaisPage() {
       <WhatsAppCartao />
 
       {ativo && conta?.display_phone_number && <DivulgarWhatsApp telefone={conta.display_phone_number} negocio="" />}
+
+      <LinksDivulgacao />
 
       <h2 className="mb-3 text-[14px] font-extrabold">Outros canais</h2>
       <div className="grid gap-3.5 md:grid-cols-3">

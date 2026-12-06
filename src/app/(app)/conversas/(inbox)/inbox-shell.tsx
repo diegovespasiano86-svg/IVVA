@@ -157,7 +157,7 @@ export default function InboxShell({
         className={`wa-lista ${selecionada ? "hidden md:flex" : "flex"} w-full shrink-0 flex-col border-r md:w-[340px] xl:w-[420px]`}
       >
         <div className="flex h-[59px] shrink-0 items-center justify-between pl-5 pr-3">
-          <h1 className="text-[22px] font-bold">Atendimento</h1>
+          <h1 className="text-[22px] font-bold">Caixa de atendimento</h1>
           <Menu rotulo="Mais opções" botao={<EllipsisVertical size={20} />}>
             <button type="button" onClick={() => mudar((m) => ({ ...m, naoLidas: [], vistas: { ...m.vistas, ...Object.fromEntries(items.map((i) => [i.id, i.quando])) } }))}>
               <Check size={17} /> Marcar todas como lidas
@@ -165,7 +165,7 @@ export default function InboxShell({
             <Link href="/conversas/monitor">
               <Activity size={17} /> Monitor
             </Link>
-            <Link href="/conversas/desempenho">
+            <Link href="/relatorios?aba=robo">
               <BarChart3 size={17} /> Desempenho
             </Link>
           </Menu>
@@ -194,9 +194,9 @@ export default function InboxShell({
               </button>
             )}
           </div>
-          <div className="mt-2 flex flex-wrap gap-2">
+          <div className="mt-2 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:thin]" role="group" aria-label="Filtros das conversas">
             {FILTROS.map((f) => (
-              <button key={f.id} type="button" className="wa-chip" title={EXPLICA[f.id]} aria-pressed={filtro === f.id} onClick={() => setFiltro(f.id)}>
+              <button key={f.id} type="button" className="wa-chip shrink-0 whitespace-nowrap" title={EXPLICA[f.id]} aria-pressed={filtro === f.id} onClick={() => setFiltro(f.id)}>
                 {f.label}
                 {f.n ? ` ${f.n}` : ""}
               </button>

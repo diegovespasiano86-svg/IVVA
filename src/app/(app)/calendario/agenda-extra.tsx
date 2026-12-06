@@ -16,6 +16,7 @@ export async function LinkAgenda({ podeLigar }: { podeLigar: boolean }) {
       <div className="min-w-0 flex-1">
         <p className="text-[14px] font-bold">🔗 Link para o cliente agendar sozinho</p>
         <p className="text-[12.5px] text-ink-soft">O cliente escolhe o serviço e um horário livre, dentro do seu expediente, sem passar pela conversa. O horário entra aqui na agenda e o cliente no CRM.</p>
+        <a href="/canais#links" className="text-[12px] font-bold text-purple">Todos os seus links ficam juntos em Canais →</a>
         {url ? <CopiarLink url={url} /> : <p className="mt-1 text-[12px] text-ink-faint">{podeLigar ? "Ligue o link para gerar o endereço." : data === null ? "O administrador liga o link em Meu robô." : "O link está desligado."}</p>}
       </div>
       {podeLigar && (

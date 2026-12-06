@@ -4,7 +4,6 @@ import { LineAreaChart, HBarList, VBarChart, StatusTile, CardVazio } from "@/com
 import { FeatureLock } from "@/components/feature-lock";
 import { temRecurso, nomePlano } from "@/lib/planos";
 import Palco from "@/components/palco";
-import AbrirIvva from "@/components/abrir-ivva";
 import IvvaEmNumeros from "@/components/ivva-em-numeros";
 import ResultadoEmReais from "@/components/resultado-em-reais";
 import AtendimentoAgora from "@/components/atendimento-agora";
@@ -13,6 +12,7 @@ import KpiCard from "@/components/kpi-card";
 import Link from "next/link";
 import ImplantacaoFaixa from "@/components/implantacao-faixa";
 import GraficosDoNegocio, { AcoesDoDia } from "@/components/inicio-negocio";
+import InicioHoje from "@/components/inicio-hoje";
 import { carregarTipoNegocio } from "@/lib/tipo-negocio";
 import { CalendarDays, ClipboardList, MessageSquare, Users, Wallet } from "lucide-react";
 
@@ -176,10 +176,8 @@ export default async function DashboardPage() {
       <Palco
         olho={new Date().toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo", weekday: "long", day: "numeric", month: "long" })}
         titulo={`${saudacao}${primeiroNome ? `, ${primeiroNome}` : ""}!`}
-        texto={ehDono ? <>Este mês: <b>{money.format(faturamentoMes)}</b> registrados e {conversas ?? 0} conversas. Separei por onde começar.</> : <>Separei por onde começar hoje.</>}
+        texto={<>Separei por onde começar hoje. Os números do mês estão logo abaixo (este mês: {conversas ?? 0} conversas).</>}
       >
-        <AbrirIvva className="btn btn-sm keep-light bg-white text-[#2b2466] hover:bg-white/90" />
-        <Link href="/dashboard/hoje" className="btn-vidro">Abrir ivva Hoje</Link>
         {ehDono && <Link href="/relatorios/evolucao" className="btn-vidro">Ver minha evolução</Link>}
       </Palco>
 
@@ -192,17 +190,28 @@ export default async function DashboardPage() {
       <AcoesDoDia tipo={tipo} esperando={temSac ? aguardandoHumano ?? 0 : 0} />
 
       <div className="mb-4">
+        <Suspense fallback={<div className="skeleton h-[220px] !rounded-2xl" />}>
+          <InicioHoje />
+        </Suspense>
+      </div>
+
+      <div className="mb-4">
         <AtendimentoAgora />
       </div>
 
       <div className="grid grid-cols-2 gap-3.5 md:grid-cols-[repeat(auto-fit,minmax(190px,1fr))]">
-        <KpiCard label="Conversas este mês" numero={conversas ?? 0} icon={MessageSquare} spark={pontosLinha.map((p) => p.valor)} href={ehDono ? "/conversas/desempenho" : "/conversas"} acao="Ver desempenho" />
+        <KpiCard label="Conversas este mês" numero={conversas ?? 0} icon={MessageSquare} spark={pontosLinha.map((p) => p.valor)} href={ehDono ? "/relatorios?aba=robo" : "/conversas"} acao="Ver desempenho" />
         <KpiCard label="Contatos no CRM" numero={contatos ?? 0} icon={Users} href="/crm" acao="Abrir CRM" />
         {tipo !== "produtos" && <KpiCard label={termos.agendamentosFuturos} numero={agendamentos ?? 0} icon={CalendarDays} href="/calendario" acao="Abrir agenda" />}
         {tipo !== "servicos" && <KpiCard label="Pedidos em 30 dias" numero={pedidos30 ?? 0} icon={ClipboardList} href="/pedidos" acao="Ver pedidos" />}
         {/* Valores do negócio são do administrador. */}
         {ehDono && <KpiCard label="Faturamento do mês" value={money.format(faturamentoMes)} icon={Wallet} accent href="/financeiro" acao="Abrir financeiro" />}
       </div>
+      <p className="mt-1.5 text-[11.5px] text-ink-faint">Números do mês corrente (desde o dia 1). “Pedidos” e os gráficos abaixo usam o período escrito em cada cartão.</p>
+
+      <details className="grupo-graficos mt-4">
+        <summary className="btn btn-secondary btn-sm cursor-pointer">Gráficos e acompanhamento (clique para abrir)</summary>
+        <div className="mt-3">
 
       <div className="mt-4 grid gap-3.5 lg:grid-cols-[1.4fr_1fr]">
         <div className="card px-5 py-4">
@@ -234,7 +243,7 @@ export default async function DashboardPage() {
 
       </div>
 
-      <div className="mt-3.5 grid gap-3.5 md:grid-cols-3">
+      <div className="mt-3.5 grid gap-3.5 md:grid-cols-2">
         <FeatureLock
           liberado={temSac}
           titulo="Central de atendimento"
@@ -258,7 +267,7 @@ export default async function DashboardPage() {
               valor={aguardandoHumano ?? 0}
               tom={(aguardandoHumano ?? 0) > 0 ? "atencao" : "bom"}
             /></Link>
-            <Link href="/conversas/desempenho" className="rounded-lg hover:bg-surface-soft"><StatusTile
+            <Link href="/relatorios?aba=robo" className="rounded-lg hover:bg-surface-soft"><StatusTile
               label="Intervenções humanas (mês)"
               valor={intervencoesHumanas ?? 0}
               tom="neutro"
@@ -286,13 +295,6 @@ export default async function DashboardPage() {
             <Link href="/sac" className="mt-2 inline-block text-[12px] font-bold text-purple">Ver avaliações →</Link>
           </div>
         </FeatureLock>
-        {ehDono && (
-        <div className="card h-full px-5 py-4">
-          <StatusTile label="Faturamento do mês" valor={money.format(faturamentoMes)} tom="bom" />
-          <p className="mt-1.5 text-[11.5px] text-ink-faint">Somando toda a equipe</p>
-          <Link href="/financeiro" className="mt-2 inline-block text-[12px] font-bold text-purple">Abrir financeiro →</Link>
-        </div>
-        )}
       </div>
 
       <div className="mt-3.5">
@@ -349,6 +351,8 @@ export default async function DashboardPage() {
         )}
       </div>
       )}
+        </div>
+      </details>
     </div>
   );
 }

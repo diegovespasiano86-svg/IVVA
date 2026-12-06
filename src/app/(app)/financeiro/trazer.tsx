@@ -27,7 +27,7 @@ export default function TrazerLancamentos() {
   }
 
   return (
-    <section className="card mb-4 px-5 py-4">
+    <section id="importar" className="card mb-4 scroll-mt-20 px-5 py-4">
       <h2 className="text-[15px] font-extrabold">Já registra vendas ou contas em outro lugar? Traga para cá</h2>
       <p className="mt-0.5 text-[12.5px] text-ink-soft">O fluxo de caixa só fica certo se as entradas e as saídas estiverem aqui. Não lance de novo o que já passou pelo Checkout.</p>
       <div className="mt-3 grid gap-2.5 md:grid-cols-3">
