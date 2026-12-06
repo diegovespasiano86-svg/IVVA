@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import {
   ChevronDown,
   CircleHelp,
@@ -136,6 +137,11 @@ export default function BlocoCard({
 
       {aberto && (
         <div>
+          {categoria === "horarios" && (
+            <p className="border-t border-border bg-[#e6eefc] px-5 py-2.5 text-[12.5px] text-ink-soft">
+              O horário de atendimento da agenda é definido na <Link href="/calendario" className="font-bold underline">Agenda</Link>. Aqui escreva só o que o robô deve explicar (feriados, exceções, avisos).
+            </p>
+          )}
           {entradas.length === 0 && !adicionando && (
             <p className="border-t border-border px-5 py-5 text-center text-[12.5px] text-ink-faint">Ainda não há nada neste bloco.</p>
           )}
