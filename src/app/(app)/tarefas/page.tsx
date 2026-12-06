@@ -46,7 +46,7 @@ export default async function TarefasPage() {
   return (
     <div>
       <SubAbas rotulo="Áreas de clientes" abas={[{ href: "/clientes", rotulo: "Lista" }, { href: "/crm", rotulo: "Funil" }, { href: "/tarefas", rotulo: "Oportunidades" }, { href: "/clientes/etiquetas", rotulo: "Etiquetas" }, { href: "/clientes/listas", rotulo: "Listas" }]} ativa="/tarefas" />
-      <PageHeader icon={ListChecks} title="Oportunidades de venda" subtitle={<>{pendentes.length} pendentes de {tarefas?.length ?? 0} no total.</>} />
+      <PageHeader icon={ListChecks} title="Oportunidades" subtitle={<>{pendentes.length} pendentes de {tarefas?.length ?? 0} no total.</>} />
 
       <Guia
         id="oportunidades"
