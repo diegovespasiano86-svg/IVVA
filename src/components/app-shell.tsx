@@ -20,6 +20,8 @@ import { Logo, LogoMark } from "@/components/logo";
 import MotionEffects from "@/components/motion-effects";
 import Aparencia from "@/components/aparencia";
 import ModoTema from "@/components/modo-tema";
+import SubAbas from "@/components/sub-abas";
+import BotaoVoltarAdmin from "@/components/ver-como/botao-voltar-admin";
 import TemaApp from "@/components/tema-app";
 import EntradaTela from "@/components/entrada-tela";
 import AjudaFlutuante from "@/components/ajuda/flutuante";
@@ -73,8 +75,11 @@ export default function AppShell({
   termos,
   suporte,
   admin = false,
+  verComo = false,
   children,
 }: {
+  /** o admin está vendo a conta de um cliente: mostra o botão de voltar ao painel */
+  verComo?: boolean;
   role: Role;
   /** o que o administrador liberou para quem tem acesso Usuário */
   permissoes?: unknown;
@@ -96,6 +101,17 @@ export default function AppShell({
   const [suporteAberto, setSuporteAberto] = useState(false);
   const router = useRouter();
   const groups = useMemo(() => navGroupsForRole(role, termos, admin, permissoes), [role, termos, admin, permissoes]);
+  // Atalho para as outras telas da mesma pasta do menu (mesmo padrão de Clientes e Funil), em todas as pastas.
+  // Fora: Início/Implantação (1 tela só), Clientes (tem as próprias abas) e a Caixa de atendimento (tela cheia).
+  const abasDoGrupo = useMemo(() => {
+    if (pathname === "/conversas") return null;
+    const g = groups.find(
+      (x) => !["boas-vindas", "inicio", "clientes", "admin-ivva"].includes(x.id) && x.items.length > 1 && x.items.some((i) => i.href === pathname || (i.tambem ?? []).includes(pathname)),
+    );
+    if (!g) return null;
+    const atual = g.items.find((i) => i.href === pathname || (i.tambem ?? []).includes(pathname))!;
+    return { rotulo: g.label, ativa: atual.href, abas: g.items.map((i) => ({ href: i.href, rotulo: i.label })) };
+  }, [groups, pathname]);
 
   const [hovered, setHovered] = useState(false);
   const pinned = useSyncExternalStore(subscribePin, readPin, () => false);
@@ -302,7 +318,9 @@ export default function AppShell({
             >
               <Search size={19} />
             </button>
+            {verComo && <BotaoVoltarAdmin />}
             {roboStatus && <AtalhoRobo status={roboStatus} />}
+            <ModoTema />
             {role === "dono" && roboStatus && (
               <Link
                 href="/robo/simulador"
@@ -386,9 +404,6 @@ export default function AppShell({
                   >
                     Políticas e privacidade
                   </Link>
-                  <div className="mt-1 rounded-xl bg-[#241d3d] px-3 py-2.5">
-                    <ModoTema />
-                  </div>
                   <Aparencia />
                   <form action={logout}>
                     <button
@@ -443,7 +458,7 @@ export default function AppShell({
         </div>
 
         {/* ---------- conteúdo ---------- */}
-        <main className="min-w-0 flex-1 overflow-x-hidden px-4 pb-24 pt-4 md:px-7 md:pb-6 md:pt-5"><div className="mx-auto w-full max-w-[1320px]">{children}</div></main>
+        <main className="min-w-0 flex-1 overflow-x-hidden px-4 pb-24 pt-4 md:px-7 md:pb-6 md:pt-5"><div className="mx-auto w-full max-w-[1320px]">{abasDoGrupo && <SubAbas rotulo={`Telas de ${abasDoGrupo.rotulo}`} abas={abasDoGrupo.abas} ativa={abasDoGrupo.ativa} />}{children}</div></main>
       </div>
 
       {/* ---------- barra inferior (celular) ---------- */}

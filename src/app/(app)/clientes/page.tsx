@@ -107,7 +107,7 @@ export default async function ClientesPage({ searchParams }: { searchParams: Pro
 
   return (
     <div>
-      <SubAbas rotulo="Áreas de clientes" abas={[{ href: "/clientes", rotulo: "Lista" }, { href: "/crm", rotulo: "Funil" }, { href: "/clientes/etiquetas", rotulo: "Etiquetas" }, { href: "/clientes/listas", rotulo: "Listas" }]} ativa="/clientes" />
+      <SubAbas rotulo="Áreas de clientes" abas={[{ href: "/clientes", rotulo: "Lista" }, { href: "/crm", rotulo: "Funil" }, { href: "/tarefas", rotulo: "Oportunidades" }, { href: "/clientes/etiquetas", rotulo: "Etiquetas" }, { href: "/clientes/listas", rotulo: "Listas" }]} ativa="/clientes" />
       <PageHeader
         icon={Users}
         title="Clientes"

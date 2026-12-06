@@ -141,6 +141,27 @@ export default async function DashboardPage() {
   const { tipo } = await carregarTipoNegocio(supabase);
   const { count: pedidos30 } = await supabase.from("pedidos").select("id", { count: "exact", head: true }).gte("criado_em", new Date(now.valueOf() - 30 * 86400000).toISOString()).neq("tipo", "orcamento").not("status", "in", "(cancelado,recusado)");
 
+  // Séries curtas (14 dias) para a linha com bolinha em cada cartão de número
+  const fim14 = new Date(now.valueOf() + 14 * 86400000);
+  const [{ data: novosContatos }, { data: proxAgend }, { data: pedidos14 }, { data: pagos14 }] = await Promise.all([
+    supabase.from("contacts").select("created_at").gte("created_at", inicio14dias.toISOString()).limit(3000),
+    supabase.from("appointments").select("data_hora").eq("status", "agendado").gte("data_hora", now.toISOString()).lte("data_hora", fim14.toISOString()).limit(3000),
+    supabase.from("pedidos").select("criado_em").gte("criado_em", inicio14dias.toISOString()).neq("tipo", "orcamento").not("status", "in", "(cancelado,recusado)").limit(3000),
+    ehDono
+      ? supabase.from("payments").select("created_at, valor_total").gte("created_at", inicio14dias.toISOString()).limit(3000)
+      : Promise.resolve({ data: [] as { created_at: string; valor_total: number | null }[] }),
+  ]);
+  const serie14 = (inicio: Date, itens: { dia: string; v: number }[]) => {
+    const m = new Map<string, number>();
+    for (let i = 0; i < 14; i++) m.set(new Date(inicio.valueOf() + i * 86400000).toISOString().slice(0, 10), 0);
+    for (const it of itens) if (m.has(it.dia)) m.set(it.dia, (m.get(it.dia) ?? 0) + it.v);
+    return [...m.values()];
+  };
+  const sparkContatos = serie14(inicio14dias, (novosContatos ?? []).map((c) => ({ dia: c.created_at.slice(0, 10), v: 1 })));
+  const sparkAgenda = serie14(now, (proxAgend ?? []).map((a) => ({ dia: String(a.data_hora).slice(0, 10), v: 1 })));
+  const sparkPedidos = serie14(inicio14dias, (pedidos14 ?? []).map((p) => ({ dia: String(p.criado_em).slice(0, 10), v: 1 })));
+  const sparkFat = serie14(inicio14dias, (pagos14 ?? []).map((p) => ({ dia: p.created_at.slice(0, 10), v: Number(p.valor_total ?? 0) })));
+
   // Funil do CRM — na ordem configurada pelo dono, contando quantos
   // contatos estão em cada etapa agora.
   const contagemFunil = new Map<string, number>();
@@ -201,17 +222,17 @@ export default async function DashboardPage() {
 
       <div className="grid grid-cols-2 gap-3.5 md:grid-cols-[repeat(auto-fit,minmax(190px,1fr))]">
         <KpiCard label="Conversas este mês" numero={conversas ?? 0} icon={MessageSquare} spark={pontosLinha.map((p) => p.valor)} href={ehDono ? "/relatorios?aba=robo" : "/conversas"} acao="Ver desempenho" />
-        <KpiCard label="Contatos no CRM" numero={contatos ?? 0} icon={Users} href="/crm" acao="Abrir CRM" />
-        {tipo !== "produtos" && <KpiCard label={termos.agendamentosFuturos} numero={agendamentos ?? 0} icon={CalendarDays} href="/calendario" acao="Abrir agenda" />}
-        {tipo !== "servicos" && <KpiCard label="Pedidos em 30 dias" numero={pedidos30 ?? 0} icon={ClipboardList} href="/pedidos" acao="Ver pedidos" />}
+        <KpiCard label="Contatos no CRM" numero={contatos ?? 0} icon={Users} spark={sparkContatos} href="/crm" acao="Abrir CRM" />
+        {tipo !== "produtos" && <KpiCard label={termos.agendamentosFuturos} numero={agendamentos ?? 0} icon={CalendarDays} spark={sparkAgenda} href="/calendario" acao="Abrir agenda" />}
+        {tipo !== "servicos" && <KpiCard label="Pedidos em 30 dias" numero={pedidos30 ?? 0} icon={ClipboardList} spark={sparkPedidos} href="/pedidos" acao="Ver pedidos" />}
         {/* Valores do negócio são do administrador. */}
-        {ehDono && <KpiCard label="Faturamento do mês" value={money.format(faturamentoMes)} icon={Wallet} accent href="/financeiro" acao="Abrir financeiro" />}
+        {ehDono && <KpiCard label="Faturamento do mês" value={money.format(faturamentoMes)} kind="brl" icon={Wallet} accent spark={sparkFat} href="/financeiro" acao="Abrir financeiro" />}
       </div>
       <p className="mt-1.5 text-[11.5px] text-ink-faint">Números do mês corrente (desde o dia 1). “Pedidos” e os gráficos abaixo usam o período escrito em cada cartão.</p>
 
-      <details className="grupo-graficos mt-4">
-        <summary className="btn btn-secondary btn-sm cursor-pointer">Gráficos e acompanhamento (clique para abrir)</summary>
-        <div className="mt-3">
+      <section className="mt-5" aria-label="Gráficos e acompanhamento">
+        <h2 className="text-[15px] font-extrabold">Gráficos e acompanhamento</h2>
+        <div className="mt-1">
 
       <div className="mt-4 grid gap-3.5 lg:grid-cols-[1.4fr_1fr]">
         <div className="card px-5 py-4">
@@ -352,7 +373,7 @@ export default async function DashboardPage() {
       </div>
       )}
         </div>
-      </details>
+      </section>
     </div>
   );
 }

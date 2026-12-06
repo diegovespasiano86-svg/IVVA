@@ -1465,3 +1465,13 @@ html[data-density="compact"] main .card table thead th {
 .ip-etapa-info b{color:var(--ink)}
 .capa-etapa{display:inline-block;margin-right:8px;padding:3px 10px;border-radius:99px;background:#fff;color:#33258a;font-weight:800;letter-spacing:.06em}
 @media (max-width:640px){.ip-enum{width:46px;height:46px;font-size:22px}.ip-etapa-cab h3{font-size:18px}}
+
+/* Título do funil: um pouco mais forte e com sombra suave, porque é o nome do quadro principal */
+.titulo-funil {
+  color: #3b2fa0;
+  text-shadow: 0 2px 12px rgba(109, 91, 224, 0.35);
+}
+[data-theme="dark"] .titulo-funil {
+  color: #d9d3ff;
+  text-shadow: 0 2px 14px rgba(139, 127, 232, 0.55);
+}

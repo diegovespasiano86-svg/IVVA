@@ -1,6 +1,7 @@
 import Guia from "@/components/guia";
 import EmptyState from "@/components/empty-state";
 import PageHeader from "@/components/page-header";
+import SubAbas from "@/components/sub-abas";
 import { ListChecks } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import AssistenteOportunidade from "./assistente";
@@ -44,6 +45,7 @@ export default async function TarefasPage() {
 
   return (
     <div>
+      <SubAbas rotulo="Áreas de clientes" abas={[{ href: "/clientes", rotulo: "Lista" }, { href: "/crm", rotulo: "Funil" }, { href: "/tarefas", rotulo: "Oportunidades" }, { href: "/clientes/etiquetas", rotulo: "Etiquetas" }, { href: "/clientes/listas", rotulo: "Listas" }]} ativa="/tarefas" />
       <PageHeader icon={ListChecks} title="Oportunidades de venda" subtitle={<>{pendentes.length} pendentes de {tarefas?.length ?? 0} no total.</>} />
 
       <Guia

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Pencil } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { salvarFases } from "./actions";
 
@@ -81,10 +82,13 @@ export default function StageManager({ estagios }: { estagios: Estagio[] }) {
   return (
     <>
       <button
+        type="button"
         onClick={abrir}
-        className="btn border border-border bg-surface px-3.5 py-2 text-[12.5px]"
+        title="Editar o funil: renomear, reordenar, criar ou excluir fases"
+        aria-label="Editar as fases do funil"
+        className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-surface text-ink-soft transition-colors hover:border-purple/50 hover:bg-purple/10 hover:text-purple"
       >
-        Editar fases do funil
+        <Pencil size={15} aria-hidden="true" />
       </button>
 
       {aberto && (

@@ -136,11 +136,8 @@ export default async function CrmPage({
 
   return (
     <div>
-      {souDono && <SubAbas rotulo="Áreas de clientes" abas={[{ href: "/clientes", rotulo: "Lista" }, { href: "/crm", rotulo: "Funil" }, { href: "/clientes/etiquetas", rotulo: "Etiquetas" }, { href: "/clientes/listas", rotulo: "Listas" }]} ativa="/crm" />}
-      <PageHeader icon={Users} title={`Funil de ${termos.clientes.toLowerCase()}`} subtitle={<>{souDono ? `Funil de ${termos.clientes.toLowerCase()}` : "Seus contatos"} — {listaContatos.length}{" "} {listaContatos.length === 1 ? "contato" : "contatos"} no total.</>} actions={<><div className="flex items-center gap-2">
-          {souDono && aba === "funil" && (
-            <StageManager estagios={listaEstagios} />
-          )}
+      {souDono && <SubAbas rotulo="Áreas de clientes" abas={[{ href: "/clientes", rotulo: "Lista" }, { href: "/crm", rotulo: "Funil" }, { href: "/tarefas", rotulo: "Oportunidades" }, { href: "/clientes/etiquetas", rotulo: "Etiquetas" }, { href: "/clientes/listas", rotulo: "Listas" }]} ativa="/crm" />}
+      <PageHeader icon={Users} title={<span className="inline-flex flex-wrap items-center gap-2"><span className="titulo-funil">{`Funil de ${termos.clientes.toLowerCase()}`}</span>{souDono && aba === "funil" && <StageManager estagios={listaEstagios} />}</span>} subtitle={<>{souDono ? `Funil de ${termos.clientes.toLowerCase()}` : "Seus contatos"} — {listaContatos.length}{" "} {listaContatos.length === 1 ? "contato" : "contatos"} no total.</>} actions={<><div className="flex items-center gap-2">
           {aba === "funil" && !semCadastroProfissional && (
             <details className="relative">
               <summary className="btn shrink-0 cursor-pointer list-none whitespace-nowrap bg-ink px-4 py-2 text-[13px] text-white">+ Novo contato</summary>

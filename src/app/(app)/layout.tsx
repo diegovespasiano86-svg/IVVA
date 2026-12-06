@@ -203,6 +203,7 @@ export default async function AppLayout({
       role={role}
       permissoes={perfil.permissoes}
       admin={Boolean((perfil as { is_platform_admin?: boolean | null }).is_platform_admin)}
+      verComo={verComo}
       negocio={tenantNome}
       nome={perfil.nome}
       alertHrefs={alertHrefs}

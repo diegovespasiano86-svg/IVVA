@@ -8,7 +8,7 @@ export default function PageHeader({
   actions,
 }: {
   icon?: LucideIcon;
-  title: string;
+  title: React.ReactNode;
   subtitle?: React.ReactNode;
   actions?: React.ReactNode;
 }) {

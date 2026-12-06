@@ -4,6 +4,7 @@ import { Users } from "lucide-react";
 import Guia from "@/components/guia";
 import PageHeader from "@/components/page-header";
 import KpiCard from "@/components/kpi-card";
+import { VBarChart } from "@/components/charts";
 import { createClient } from "@/lib/supabase/server";
 import { carregarTipoNegocio } from "@/lib/tipo-negocio";
 import { formatarDuracao, mediana } from "@/lib/relatorios";
@@ -88,7 +89,6 @@ export default async function SupervisorPage() {
   const horas = Array.from({ length: 24 }, () => 0);
   for (const c of conversas ?? []) horas[Number(new Date(c.created_at).toLocaleString("en-US", { timeZone: "America/Sao_Paulo", hour: "2-digit", hourCycle: "h23" }))]++;
   const faixas = [8, 10, 12, 14, 16, 18, 20].map((h) => ({ h, v: horas[h] + horas[h + 1] }));
-  const maior = Math.max(...faixas.map((f) => f.v), 1);
 
   return (
     <div>
@@ -150,15 +150,7 @@ export default async function SupervisorPage() {
         <section className="card px-5 py-4">
           <p className="text-[14px] font-bold">Melhores horários</p>
           <p className="mb-3 text-[12px] text-ink-faint">Quando chegam mais conversas: escale quem atende.</p>
-          <div className="flex h-[140px] items-end gap-2">
-            {faixas.map((f) => (
-              <div key={f.h} className="flex flex-1 flex-col items-center justify-end gap-1">
-                <span className="text-[11px] font-bold">{f.v}</span>
-                <span className="w-full rounded-t-md bg-gradient-to-t from-[#2fbf9f] to-[#8b7fe8]" style={{ height: `${Math.max(4, (f.v / maior) * 95)}px` }} />
-                <span className="text-[11px] text-ink-faint">{f.h}h</span>
-              </div>
-            ))}
-          </div>
+          <VBarChart itens={faixas.map((f) => ({ rotulo: `${f.h}h`, valor: f.v }))} />
         </section>
 
         <form action={salvarRegrasEquipe} className="card flex flex-col gap-3 px-5 py-4">
