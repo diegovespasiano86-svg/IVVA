@@ -63,19 +63,19 @@ export default function RestaurarFabrica() {
 
       {aberto && (
         <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/55 p-4" role="dialog" aria-modal="true" aria-labelledby="rf-jan" onClick={(e) => { if (e.target === e.currentTarget && !pendente) fechar(); }}>
-          <div className="max-h-[92vh] w-full max-w-[520px] overflow-auto rounded-2xl bg-surface p-5 shadow-2xl">
+          <div className="max-h-[92vh] w-full max-w-[520px] overflow-auto rounded-2xl bg-white p-5 text-[#1a1726] shadow-2xl">
             {!confirmar ? (
               <>
                 <h3 id="rf-jan" className="text-[18px] font-extrabold">O que você quer apagar?</h3>
-                <p className="mt-1 text-[13px] text-ink-soft">Marque só o que deve voltar ao começo.</p>
+                <p className="mt-1 text-[13px] text-[#5b5675]">Marque só o que deve voltar ao começo.</p>
                 <ul className="mt-3 flex flex-col gap-2">
                   {OPCOES.map((o) => (
                     <li key={o.id}>
-                      <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-border px-3.5 py-3 hover:border-coral/50">
+                      <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-[#d9d5e8] px-3.5 py-3 hover:border-coral/50">
                         <input type="checkbox" checked={marcados.includes(o.id)} onChange={() => alternar(o.id)} className="mt-1 h-4 w-4 accent-[#ff6b5b]" />
                         <span>
                           <b className="block text-[14px]">{o.titulo}</b>
-                          <small className="text-[12.5px] text-ink-soft">{o.texto}</small>
+                          <small className="text-[12.5px] text-[#5b5675]">{o.texto}</small>
                         </span>
                       </label>
                     </li>
@@ -99,9 +99,9 @@ export default function RestaurarFabrica() {
                     <li key={n}>{n}</li>
                   ))}
                 </ul>
-                <p className="mt-3 text-[12.5px] text-ink-soft">Não dá para desfazer. Se quiser guardar uma cópia, exporte seus dados antes.</p>
+                <p className="mt-3 text-[12.5px] text-[#5b5675]">Não dá para desfazer. Se quiser guardar uma cópia, exporte seus dados antes.</p>
                 <label htmlFor="rf-txt" className="!mt-4 !text-coral">Digite RESTAURAR para confirmar</label>
-                <input id="rf-txt" value={texto} onChange={(e) => setTexto(e.target.value)} autoComplete="off" className="input" />
+                <input id="rf-txt" value={texto} onChange={(e) => setTexto(e.target.value)} autoComplete="off" className="input !bg-white !text-[#1a1726]" />
                 {erro && <p role="alert" className="mt-2 text-[12.5px] font-semibold text-coral">{erro}</p>}
                 <div className="mt-4 flex justify-end gap-2">
                   <button type="button" disabled={pendente} onClick={() => setConfirmar(false)} className="btn btn-ghost btn-md">Voltar</button>
