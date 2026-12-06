@@ -41,7 +41,7 @@ export type HorarioAgenda = { resumo: string; horas: string[] };
 /** Horários escritos no texto (9h, 09:30, 18h30) que não batem com o horário da Agenda. */
 function horariosDiferentes(texto: string, oficial?: HorarioAgenda): string[] {
   if (!oficial) return [];
-  const achados = [...texto.matchAll(/(\d{1,2})\s*(?:h|:)\s*(\d{2})?/gi)].map((m) => `${m[1].padStart(2, "0")}:${m[2] ?? "00"}`).filter((h) => Number(h.slice(0, 2)) < 24);
+  const achados = [...texto.matchAll(/(\d{1,2})\s*(?:h|:)\s*(\d{2})?/gi)].map((m) => `${m[1].padStart(2, "0")}:${m[2] ?? "00"}`).filter((h) => Number(h.slice(0, 2)) < 24);
   return [...new Set(achados)].filter((h) => !oficial.horas.includes(h) && h !== "23:59");
 }
 
