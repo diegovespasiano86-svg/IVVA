@@ -86,7 +86,6 @@ function Cartoes({ imp, vitrine, negocio }: { imp: Implantacao; vitrine: { id: s
               <b>{assistente}</b> {sabado ? `Abrimos sim, das ${sabado.abre} às ${sabado.fecha}!` : imp.horarios ? "No sábado estamos fechados." : "Vou confirmar com a equipe…"}
             </i>
           </span>
-          <Anel pct={pctBase} tamanho={58} />
         </>
       );
     return (

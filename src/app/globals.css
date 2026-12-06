@@ -1483,3 +1483,9 @@ html[data-density="compact"] main .card table thead th {
 .passo .ip-passo-anel{top:14px;right:16px}
 .passo.grande .ip-passo-anel small,.passo.p-tipo .ip-passo-anel small,.passo.p-agenda .ip-passo-anel small,.passo.p-catalogo .ip-passo-anel small{color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.35)}
 .passo .ip-passo-anel .ip-anel{box-shadow:0 2px 8px rgba(0,0,0,.18)}
+/* anel de cada etapa: só o arco (sem círculo branco no meio nem halo); número direto sobre o cartão */
+.passo .ip-passo-anel .ip-anel{box-shadow:none;background:none}
+.passo .ip-passo-anel .ip-anel::before{inset:0;border:0;background:conic-gradient(#fff calc(var(--p) * 1%),rgba(255,255,255,.3) 0);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 6px),#000 calc(100% - 5px));mask:radial-gradient(farthest-side,transparent calc(100% - 6px),#000 calc(100% - 5px))}
+.passo .ip-passo-anel .ip-anel b{color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.4)}
+.passo:not(.grande):not(.p-tipo):not(.p-agenda):not(.p-catalogo) .ip-passo-anel .ip-anel::before{background:conic-gradient(var(--purple) calc(var(--p) * 1%),rgba(127,127,140,.25) 0)}
+.passo:not(.grande):not(.p-tipo):not(.p-agenda):not(.p-catalogo) .ip-passo-anel .ip-anel b{color:var(--purple);text-shadow:none}
