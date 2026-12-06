@@ -125,7 +125,7 @@ export function VBarChart({
                 textAnchor="middle"
                 fontSize="10.5"
                 fontWeight={sobre || destaque ? 700 : 400}
-                fill={sobre || destaque ? "var(--ink)" : "var(--ink-faint)"}
+                fill={sobre || destaque ? "var(--ink)" : "var(--ink-soft)"}
               >
                 {item.rotulo}
               </text>

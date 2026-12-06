@@ -33,7 +33,7 @@ export const TEMA = {
   forte: "var(--purple)",
   inicio: "var(--chart-a)",
   fim: "var(--chart-b)",
-  suave: "color-mix(in srgb, var(--purple) 34%, var(--mix))",
+  suave: "color-mix(in srgb, var(--purple) 58%, var(--mix))",
   muitoSuave: "color-mix(in srgb, var(--purple) 12%, var(--mix))",
   degradeH: "linear-gradient(90deg, var(--chart-a), var(--chart-b))",
 } as const;
