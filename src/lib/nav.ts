@@ -177,6 +177,7 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: "/integracoes", label: "Integrações e API", roles: DONO },
       { href: "/equipe", label: "Equipe", roles: DONO },
       { href: "/assinatura", label: "Minha assinatura", roles: DONO },
+      { href: "/restaurar", label: "Restaurar", roles: DONO },
       { href: "/indique", label: "Indique e ganhe", roles: DONO },
       { href: "/ajuda", label: "Ajuda e vídeos", roles: AMBOS },
     ],
