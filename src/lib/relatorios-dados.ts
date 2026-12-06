@@ -104,6 +104,9 @@ export async function carregarDataset(supabase: Sb, tipo: TipoDataset, periodo: 
     };
   }
 
+  // A fase é guardada pela chave (contato_feito); no relatório vai o nome que o dono vê no funil.
+  const { data: fases } = await supabase.from("funnel_stages").select("key, label");
+  const nomeFase = new Map((fases ?? []).map((f) => [f.key as string, f.label as string]));
   const { data } = await supabase
     .from("contacts")
     .select("created_at, nome, telefone, email, instagram, status_funil, como_conheceu, tipo_relacionamento, aceita_mensagem_automatica")
@@ -120,7 +123,7 @@ export async function carregarDataset(supabase: Sb, tipo: TipoDataset, periodo: 
       c.telefone ?? "",
       c.email ?? "",
       c.instagram ?? "",
-      c.status_funil ?? "",
+      (c.status_funil && nomeFase.get(c.status_funil)) || c.status_funil || "",
       c.como_conheceu ?? "",
       c.tipo_relacionamento ?? "",
       c.aceita_mensagem_automatica === false ? "Não" : "Sim",

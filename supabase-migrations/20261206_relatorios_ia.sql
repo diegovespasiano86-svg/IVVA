@@ -59,9 +59,10 @@ begin
   if p_fonte = 'clientes' then
     select coalesce(jsonb_agg(l), '[]'::jsonb) into v from (
       select jsonb_build_array(to_char(c.created_at at time zone 'America/Sao_Paulo', 'DD/MM/YYYY HH24:MI'), coalesce(c.nome,''), coalesce(c.telefone,''),
-        coalesce(c.email,''), coalesce(c.instagram,''), coalesce(c.status_funil::text,''), coalesce(c.como_conheceu,''), coalesce(c.tipo_relacionamento::text,''),
+        coalesce(c.email,''), coalesce(c.instagram,''), coalesce(fs.label, c.status_funil::text, ''), coalesce(c.como_conheceu,''), coalesce(c.tipo_relacionamento::text,''),
         case when c.aceita_mensagem_automatica = false then 'Não' else 'Sim' end) as l
-      from contacts c where c.tenant_id = p_tenant and c.created_at >= p_desde order by c.created_at desc limit 5000) x;
+      from contacts c left join funnel_stages fs on fs.tenant_id = c.tenant_id and fs.key = c.status_funil::text
+      where c.tenant_id = p_tenant and c.created_at >= p_desde order by c.created_at desc limit 5000) x;
   elsif p_fonte = 'conversas' then
     select coalesce(jsonb_agg(l), '[]'::jsonb) into v from (
       select jsonb_build_array(to_char(cv.created_at at time zone 'America/Sao_Paulo', 'DD/MM/YYYY HH24:MI'), coalesce(ct.nome,''), coalesce(ct.telefone,''),

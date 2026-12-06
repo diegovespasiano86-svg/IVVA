@@ -5,9 +5,10 @@ import { Check, Pencil, RotateCcw, X } from "lucide-react";
 import { renomearFunil } from "./actions";
 
 /** Título do funil com ícones ao lado: lápis renomeia o funil; o ícone de voltar restaura o nome padrão. */
-export default function FunilNome({ nome, padrao, editavel }: { nome: string | null; padrao: string; editavel: boolean }) {
+export default function FunilNome({ nome: nomeSalvo, padrao, editavel }: { nome: string | null; padrao: string; editavel: boolean }) {
   const [editando, setEditando] = useState(false);
-  const [valor, setValor] = useState(nome ?? padrao);
+  const [nome, setNome] = useState<string | null>(nomeSalvo);
+  const [valor, setValor] = useState(nomeSalvo ?? padrao);
   const [erro, setErro] = useState("");
   const [pendente, iniciar] = useTransition();
   const exibido = nome || padrao;
@@ -16,6 +17,9 @@ export default function FunilNome({ nome, padrao, editavel }: { nome: string | n
     iniciar(async () => {
       const r = await renomearFunil(novo);
       if (r.ok) {
+        const novoNome = novo.trim() || null;
+        setNome(novoNome);
+        setValor(novoNome ?? padrao);
         setEditando(false);
         setErro("");
       } else setErro(r.erro ?? "Não consegui salvar.");
