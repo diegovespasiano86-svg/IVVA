@@ -1,3 +1,4 @@
+import { resumoHorario, type HorariosSemana } from "@/lib/horario";
 import { Lightbulb, Wand2 } from "lucide-react";
 import AbasRobo from "@/components/abas-robo";
 import OutrasFormas from "./outras-formas";
@@ -32,10 +33,12 @@ export default async function BaseConhecimentoPage() {
       .select("id, pergunta_cliente, conteudo_sugerido, created_at")
       .eq("confirmado", false)
       .order("created_at", { ascending: false }),
-    supabase.from("tenants").select("segmento, identidade_assistente").maybeSingle(),
+    supabase.from("tenants").select("segmento, identidade_assistente, horarios_semana").maybeSingle(),
     carregarImplantacao(supabase),
   ]);
   const guia = imp.guia;
+  const semanaAgenda = tenant?.horarios_semana as HorariosSemana | null;
+  const horarioAgenda = semanaAgenda && Object.keys(semanaAgenda).length ? { resumo: resumoHorario(semanaAgenda), horas: [...new Set(Object.values(semanaAgenda).flatMap((d) => [d.abre, d.fecha]))] } : undefined;
 
   const arquivosComUrl = await Promise.all(
     (arquivos ?? []).map(async (a) => {
@@ -165,7 +168,7 @@ export default async function BaseConhecimentoPage() {
                   dica="Preços agora ficam no Catálogo. Estes textos continuam valendo; passe para o Catálogo e apague aqui."
                 />
               ) : (
-                <BlocoCard key={c.id} categoria={c.id} entradas={porTema.get(c.id) ?? []} />
+                <BlocoCard key={c.id} categoria={c.id} entradas={porTema.get(c.id) ?? []} horarioAgenda={c.id === "horarios" ? horarioAgenda : undefined} />
               ),
             )}
           </div>

@@ -576,3 +576,14 @@ export async function excluirTarefaCrm(id: string): Promise<ResultadoTarefa> {
   revalidatePath("/dashboard");
   return {};
 }
+
+/** Nome do funil mostrado no título. Vazio volta ao nome padrão. Não muda as fases nem os clientes. */
+export async function renomearFunil(nome: string): Promise<{ ok: boolean; erro?: string }> {
+  const ctx = await contexto();
+  if (!ctx || !pode(ctx, "clientes")) return { ok: false, erro: "Sem permissão." };
+  const limpo = String(nome ?? "").trim().slice(0, 60);
+  const { error } = await ctx.supabase.from("tenants").update({ funil_nome: limpo || null }).eq("id", ctx.tenant_id);
+  if (error) return { ok: false, erro: "Não consegui salvar o nome agora." };
+  revalidatePath("/crm");
+  return { ok: true };
+}

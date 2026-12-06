@@ -1,3 +1,4 @@
+import FunilNome from "./funil-nome";
 import EmptyState from "@/components/empty-state";
 import PageHeader from "@/components/page-header";
 import SubAbas from "@/components/sub-abas";
@@ -53,6 +54,8 @@ export default async function CrmPage({
   const veTodos = pode(perfil, "equipe", "ver");
   const { data: cfgEmpresa } = await supabase.from("bot_settings").select("usa_empresa").maybeSingle();
   const usaEmpresa = Boolean(cfgEmpresa?.usa_empresa);
+  const { data: tenantFunil } = await supabase.from("tenants").select("funil_nome").maybeSingle();
+  const funilNome = (tenantFunil?.funil_nome as string | null | undefined) ?? null;
   // Duas telas: Funil e Tarefas. A revisão do histórico do WhatsApp (só do administrador) é aberta
   // pelo aviso que aparece no Funil quando há sugestões esperando, e não ocupa uma aba fixa.
   const aba = view === "tarefas" || view === "dashboard" ? "tarefas" : view === "historico" && souDono ? "historico" : "funil";
@@ -137,7 +140,7 @@ export default async function CrmPage({
   return (
     <div>
       {souDono && <SubAbas rotulo="Áreas de clientes" abas={[{ href: "/clientes", rotulo: "Lista" }, { href: "/crm", rotulo: "Funil" }, { href: "/tarefas", rotulo: "Oportunidades" }, { href: "/clientes/etiquetas", rotulo: "Etiquetas" }, { href: "/clientes/listas", rotulo: "Listas" }]} ativa="/crm" />}
-      <PageHeader icon={Users} title={<span className="inline-flex flex-wrap items-center gap-2"><span className="titulo-funil">{`Funil de ${termos.clientes.toLowerCase()}`}</span>{souDono && aba === "funil" && <StageManager estagios={listaEstagios} />}</span>} subtitle={<>{souDono ? `Funil de ${termos.clientes.toLowerCase()}` : "Seus contatos"} — {listaContatos.length}{" "} {listaContatos.length === 1 ? "contato" : "contatos"} no total.</>} actions={<><div className="flex items-center gap-2">
+      <PageHeader icon={Users} title={<span className="inline-flex flex-wrap items-center gap-2"><FunilNome nome={funilNome} padrao={`Funil de ${termos.clientes.toLowerCase()}`} editavel={souDono && aba === "funil"} />{souDono && aba === "funil" && <StageManager estagios={listaEstagios} />}</span>} subtitle={<>{souDono ? `Funil de ${termos.clientes.toLowerCase()}` : "Seus contatos"} — {listaContatos.length}{" "} {listaContatos.length === 1 ? "contato" : "contatos"} no total.</>} actions={<><div className="flex items-center gap-2">
           {aba === "funil" && !semCadastroProfissional && (
             <details className="relative">
               <summary className="btn shrink-0 cursor-pointer list-none whitespace-nowrap bg-ink px-4 py-2 text-[13px] text-white">+ Novo contato</summary>
