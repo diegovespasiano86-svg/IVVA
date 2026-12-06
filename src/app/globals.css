@@ -1489,3 +1489,5 @@ html[data-density="compact"] main .card table thead th {
 .passo .ip-passo-anel .ip-anel b{color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.4)}
 .passo:not(.grande):not(.p-tipo):not(.p-agenda):not(.p-catalogo) .ip-passo-anel .ip-anel::before{background:conic-gradient(var(--purple) calc(var(--p) * 1%),rgba(127,127,140,.25) 0)}
 .passo:not(.grande):not(.p-tipo):not(.p-agenda):not(.p-catalogo) .ip-passo-anel .ip-anel b{color:var(--purple);text-shadow:none}
+.passo .ip-passo-anel{top:16px;right:18px}
+.passo .ip-passo-anel .ip-anel b{font-size:12px;letter-spacing:-.02em}
