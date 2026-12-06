@@ -149,11 +149,11 @@ export default function IaRelatorio({ salvos, planoLiberado = true }: { salvos: 
                 onClick={() =>
                   iniciar(async () => {
                     const r = await salvarRelatorio(spec);
-                    aviso(r.ok ? "ok" : "erro", r.ok ? "Salvo em Meus relatórios. Agora você pode fixar no Início ou receber por e-mail." : (r.erro ?? "Não consegui salvar."));
+                    aviso(r.ok ? "ok" : "erro", r.ok ? "Salvo em Meus painéis. Agora você pode fixar no Início ou receber por e-mail." : (r.erro ?? "Não consegui salvar."));
                   })
                 }
               >
-                Salvar em Meus relatórios
+                Salvar em Meus painéis
               </button>
             ) : (
               <span className="badge badge-brand self-center">Salvo</span>
@@ -208,8 +208,8 @@ export default function IaRelatorio({ salvos, planoLiberado = true }: { salvos: 
         </div>
       )}
 
-      <section aria-label="Meus relatórios">
-        <h3 className="mb-2 text-[15px] font-extrabold">Meus relatórios</h3>
+      <section aria-label="Meus painéis">
+        <h3 className="mb-2 text-[15px] font-extrabold">Meus painéis</h3>
         <div className="card overflow-hidden">
           {salvos.length === 0 ? (
             <p className="px-5 py-8 text-center text-[13px] text-ink-soft">Gere um relatório e salve para montar o seu painel. Você pode fixar até 5 no Início.</p>

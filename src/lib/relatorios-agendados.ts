@@ -41,7 +41,7 @@ export async function enviarRelatoriosAgendados(supabase: SupabaseClient, secret
         <p style="color:#6b6785;margin:0 0 14px">${esc(r.negocio)} · ${res.total} registros · ${esc(descreverFiltros(spec))}</p>
         ${res.total ? `<table style="border-collapse:collapse;font-size:13px"><tr>${cab}</tr>${corpo}</table>` : "<p>Nenhum registro neste recorte.</p>"}
         ${res.linhas.length > 30 ? "<p style=\"color:#6b6785\">Mostrando só o começo. Veja tudo no sistema em Relatórios → Peça à Ivva.</p>" : ""}
-        <p style="color:#6b6785;font-size:12px;margin-top:18px">Você recebe este relatório ${esc(ROTULO[r.envio] ?? r.envio)}. Para parar, abra Relatórios → Peça à Ivva → Meus relatórios.</p></div>`;
+        <p style="color:#6b6785;font-size:12px;margin-top:18px">Você recebe este relatório ${esc(ROTULO[r.envio] ?? r.envio)}. Para parar, abra Relatórios → Peça à Ivva → Meus painéis.</p></div>`;
       const texto = `${spec.titulo}\n${r.negocio} · ${res.total} registros\n${res.linhas.slice(0, 30).map((l) => l.map((v, j) => celula(v, res.colunas[j])).join(" | ")).join("\n")}`;
 
       const ok = await enviarEmail({ para: r.envio_para, assunto: `Seu relatório: ${spec.titulo}`, html, texto });
