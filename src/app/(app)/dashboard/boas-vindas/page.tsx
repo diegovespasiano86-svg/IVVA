@@ -124,6 +124,10 @@ function Cartoes({ imp, vitrine, negocio }: { imp: Implantacao; vitrine: { id: s
               className={`passo ${e.n <= 3 ? "grande" : ""} ${e.n === 1 ? "p-tipo" : e.n === 2 ? "p-agenda" : e.n === 3 ? "p-catalogo" : ""} ${agora ? "ip-passo-agora" : ""}`}
             >
               <span className="num">{ok ? "✓" : e.n}</span>
+              <span className="ip-passo-anel" title={`${f} de ${e.blocos.length} partes feitas`}>
+                <Anel pct={Math.round((f / e.blocos.length) * 100)} tamanho={50} />
+                <small>{f} de {e.blocos.length}</small>
+              </span>
               <span className="ip-passo-etapa">Etapa {e.n} de {etapas.length}</span>
               {mini(e.n)}
               <strong>{e.titulo}</strong>
