@@ -43,6 +43,10 @@ function empresaCurta(empresa: string | null | undefined): string {
 
 export type Estagio = { id: string; key: string; label: string };
 
+/** Uma cor de destaque por fase, pela ordem do funil (só visual; o banco não muda). */
+const CORES_FASE = ["#7c5cff", "#2fa4e7", "#19b394", "#e8a33d", "#ff6b5b", "#d9549a", "#6b7bd6", "#4aa35a"];
+const corDaFase = (i: number) => CORES_FASE[i % CORES_FASE.length];
+
 type Nota = {
   id: string;
   tipo: string;
@@ -261,7 +265,8 @@ export default function CrmBoard({
       {/* Faixa interna: cresce com a maior coluna, então TODAS as colunas têm a mesma altura
           (título congelado e área de soltar valem para a coluna inteira, mesmo rolando 300 cartões). */}
       <div className="flex min-h-full w-full gap-3.5 pb-2">
-        {estagios.map((estagio) => {
+        {estagios.map((estagio, idx) => {
+          const cor = corDaFase(idx);
           const lista = porEstagio.get(estagio.key) ?? [];
           const emFoco = colunaAlvo === estagio.key;
           return (
@@ -288,11 +293,15 @@ export default function CrmBoard({
               }}
             >
               {/* Título da fase congelado: os cartões sobem e somem atrás dele ao rolar. */}
-              <div className="sticky top-0 z-10 mb-1 flex items-center justify-between bg-bg px-2 py-2 shadow-[0_6px_6px_-6px_rgba(20,18,27,0.18)]">
-                <p className={`min-w-0 break-words ${D.tit} font-bold uppercase tracking-wide text-ink-faint`}>
+              <div
+                style={{ borderTop: `4px solid ${cor}`, background: `color-mix(in srgb, ${cor} 12%, var(--bg))` }}
+                className="sticky top-0 z-10 mb-1 flex items-center justify-between gap-2 rounded-t-[10px] px-2 py-2 shadow-[0_6px_6px_-6px_rgba(20,18,27,0.18)]"
+              >
+                <p className={`flex min-w-0 items-center gap-1.5 break-words ${D.tit} font-extrabold uppercase tracking-wide text-ink`}>
+                  <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: cor }} />
                   {estagio.label}
                 </p>
-                <span className="rounded-full bg-surface-soft px-2 py-0.5 text-[11px] font-bold text-ink-soft">
+                <span style={{ background: cor }} className="rounded-full px-2 py-0.5 text-[11px] font-bold text-white">
                   {lista.length}
                 </span>
               </div>
