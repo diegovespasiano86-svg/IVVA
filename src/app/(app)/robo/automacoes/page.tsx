@@ -23,7 +23,7 @@ export default async function AutomacoesDoRoboPage() {
 
   return (
     <div>
-      <PageHeader icon={Zap} title="Automações" subtitle="Ligue, desligue e ajuste o que o robô faz sozinho." />
+      <PageHeader icon={Zap} title="Automações do robô" subtitle="Ligue, desligue e ajuste o que o robô faz sozinho." />
       <SubAbas rotulo="Áreas das automações" abas={ABAS_AUTOMACOES} ativa="/robo/automacoes" />
       <div className="card max-w-[760px] px-5 py-4">
         <p className="mb-1 text-[14px] font-bold">O que o robô faz sozinho</p>

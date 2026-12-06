@@ -302,7 +302,7 @@ export default function AppShell({
           <button
             type="button"
             onClick={() => setPaletteOpen(true)}
-            className="mx-auto hidden h-9 w-full max-w-[420px] items-center gap-2 rounded-[10px] bg-white/10 px-3 text-[13px] text-white/70 hover:bg-white/15 md:flex"
+            className="mx-auto hidden h-9 w-full max-w-[420px] items-center gap-2 rounded-[10px] bg-white/10 px-3 text-[13px] text-white/90 hover:bg-white/15 md:flex"
           >
             <Search size={16} />
             <span className="flex-1 text-left">Buscar telas e ações</span>

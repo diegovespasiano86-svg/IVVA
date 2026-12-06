@@ -22,7 +22,7 @@ export default async function CanaisPage() {
 
   return (
     <div>
-      <PageHeader icon={Plug} title="Canais" subtitle="Por onde o seu robô conversa com os clientes." />
+      <PageHeader icon={Plug} title="WhatsApp e canais" subtitle="Por onde o seu robô conversa com os clientes." />
 
       <WhatsAppCartao />
 

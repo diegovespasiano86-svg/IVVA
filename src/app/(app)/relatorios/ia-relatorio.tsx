@@ -11,6 +11,7 @@ import {
   fixarRelatorio,
   gerarRelatorio,
   renomearRelatorio,
+  restaurarRelatorio,
   rodarRelatorio,
   salvarRelatorio,
 } from "./ia-actions";
@@ -54,6 +55,7 @@ export default function IaRelatorio({ salvos, planoLiberado = true }: { salvos: 
   const [novoNome, setNovoNome] = useState("");
   const [agendando, setAgendando] = useState(false);
   const [pendente, iniciar] = useTransition();
+  const [apagado, setApagado] = useState<Salvo | null>(null);
 
   const aviso = (tipo: "ok" | "erro", texto: string) => setMsg({ tipo, texto });
 
@@ -208,6 +210,25 @@ export default function IaRelatorio({ salvos, planoLiberado = true }: { salvos: 
         </div>
       )}
 
+      {apagado && (
+        <p role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-surface-soft px-4 py-2.5 text-[13px] font-semibold">
+          <span>Painel “{apagado.titulo}” apagado.</span>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={() =>
+              iniciar(async () => {
+                const r = await restaurarRelatorio({ titulo: apagado.titulo, spec: apagado.spec, painel: apagado.painel, envio: apagado.envio });
+                if (r.ok) setApagado(null);
+                else aviso("erro", r.erro ?? "Não consegui desfazer.");
+              })
+            }
+          >
+            Desfazer
+          </button>
+        </p>
+      )}
+
       <section aria-label="Meus painéis">
         <h3 className="mb-2 text-[15px] font-extrabold">Meus painéis</h3>
         <div className="card overflow-hidden">
@@ -284,9 +305,14 @@ export default function IaRelatorio({ salvos, planoLiberado = true }: { salvos: 
                       title="Apagar"
                       aria-label="Apagar"
                       disabled={pendente}
-                      onClick={() => {
-                        if (window.confirm(`Apagar o relatório “${s.titulo}”?`)) iniciar(async () => void (await apagarRelatorio(s.id)));
-                      }}
+                      onClick={() =>
+                        iniciar(async () => {
+                          const r = await apagarRelatorio(s.id);
+                          if (!r.ok) return aviso("erro", r.erro ?? "Não consegui apagar.");
+                          setApagado(s);
+                          window.setTimeout(() => setApagado((a) => (a?.id === s.id ? null : a)), 8000);
+                        })
+                      }
                     >
                       <Trash2 size={15} />
                     </button>

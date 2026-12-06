@@ -151,10 +151,9 @@ export default async function CalendarioPage({ searchParams }: { searchParams: P
     <div>
       <Palco
         variante="ag"
-        olho={`Calendário · ${new Date().toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo", weekday: "long", day: "numeric", month: "long" })}`}
-        titulo={tipo === "produtos" ? "Entregas e" : tipo === "ambos" ? "Serviços e" : "Sua"}
-        realce={tipo === "produtos" ? "retiradas" : tipo === "ambos" ? "entregas" : "agenda"}
-        fim={tipo === "servicos" ? "de hoje" : undefined}
+        olho={`Sua agenda · ${new Date().toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo", weekday: "long", day: "numeric", month: "long" })}`}
+        titulo=""
+        realce="Calendário"
         texto={tipo === "produtos" ? "O que sai para o cliente e o que ele vem buscar." : tipo === "ambos" ? "Cores e ícones separam o serviço marcado da entrega e da retirada de produto." : "O robô marca e você atende. Tudo o que entra pelo WhatsApp aparece aqui."}
         lado={proximo ? (
           <a href="#agenda" className="proximo">

@@ -132,3 +132,28 @@ export async function agendarRelatorio(id: string, envio: "diario" | "semanal" |
   revalidatePath("/relatorios");
   return { ok: true };
 }
+
+/** Desfazer de "apagar": recoloca o relatório como estava (nome, pedido, fixado e envio). */
+export async function restaurarRelatorio(item: { titulo: string; spec: unknown; painel: boolean; envio: "diario" | "semanal" | "mensal" | null }): Promise<{ ok: boolean; erro?: string }> {
+  const c = await contexto();
+  if (!c) return { ok: false, erro: "Entre na sua conta." };
+  let spec: Spec;
+  try {
+    spec = normalizarSpec(item.spec);
+  } catch {
+    return { ok: false, erro: "Não consegui desfazer." };
+  }
+  const { error } = await c.supabase.from("relatorios_salvos").insert({
+    tenant_id: c.tenantId,
+    titulo: String(item.titulo ?? spec.titulo).slice(0, 80),
+    spec,
+    painel: Boolean(item.painel),
+    envio: item.envio,
+    envio_para: item.envio ? c.user.email ?? null : null,
+    criado_por: c.user.id,
+  });
+  if (error) return { ok: false, erro: "Não consegui desfazer." };
+  revalidatePath("/relatorios");
+  revalidatePath("/dashboard");
+  return { ok: true };
+}

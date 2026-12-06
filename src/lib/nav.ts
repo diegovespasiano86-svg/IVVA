@@ -150,7 +150,7 @@ export const NAV_GROUPS: NavGroup[] = [
     label: "Resultados",
     icon: BarChart3,
     items: [
-      { href: "/relatorios", label: "Relatórios e exportação", roles: DONO },
+      { href: "/relatorios", label: "Relatórios", roles: DONO },
       { href: "/relatorios/evolucao", label: "Evolução do negócio", roles: DONO },
     ],
   },

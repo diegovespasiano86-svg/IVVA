@@ -21,7 +21,7 @@ export default async function AjudaPage({ searchParams }: { searchParams: Promis
     <div className="mx-auto max-w-[960px]">
       <PageHeader
         icon={CircleHelp}
-        title="Guias e vídeos"
+        title="Ajuda e vídeos"
         subtitle="Busque por uma palavra, assista aos vídeos passo a passo ou abra o guia de cada tela. Prefere perguntar? Use o botão Pergunte a Ivva."
       />
 

@@ -94,10 +94,9 @@ export default async function CatalogoVisao(props: { searchParams: Promise<{ tip
       {!noEstoque && (
         <Palco
           variante="cat"
-          olho="Catálogo"
-          titulo="Sua"
-          realce="vitrine"
-          fim="no WhatsApp"
+          olho="Sua vitrine no WhatsApp"
+          titulo=""
+          realce="Catálogo"
           texto={<>Foto, preço e descrição em um lugar só. O robô mostra e vende o que está aqui.{tipoNegocio !== "produtos" && itens.filter((i) => i.ativo && i.tipo === "servico").length === 0 && <> · <b>Você presta serviços: cadastre os seus serviços abaixo.</b></>}{emAlerta > 0 && <> · <b>{emAlerta} em alerta de estoque</b></>}</>}
           numeros={[{ valor: itens.filter((i) => i.ativo && i.tipo !== "insumo").length, rotulo: "itens à venda" }, { valor: itens.filter((i) => i.ativo && i.tipo === "servico").length, rotulo: "serviços" }]}
           anel={{ pct: (itens.filter((i) => i.tipo !== "insumo" && (i.fotos?.length ?? 0) > 0).length / Math.max(1, itens.filter((i) => i.tipo !== "insumo").length)) * 100, rotulo: "com foto" }}

@@ -32,7 +32,7 @@ export default async function AvisosTarefasPage() {
 
   return (
     <div>
-      <PageHeader icon={ClipboardCheck} title="Avisos e tarefas" subtitle="O mural e os afazeres da equipe. O cliente nunca vê." />
+      <PageHeader icon={ClipboardCheck} title="Mural da equipe" subtitle="Avisos e tarefas da equipe. O cliente nunca vê." />
       <Guia
         id="avisos"
         titulo="Para que serve e o que acontece"

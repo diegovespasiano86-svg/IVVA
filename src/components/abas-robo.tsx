@@ -8,7 +8,7 @@ const ABAS = [
   { href: "/robo", rotulo: "Jeito de atender", icone: MessageCircle, sobre: "Como ele se apresenta e conversa com seus clientes." },
   { href: "/robo/regras", rotulo: "Regras do robô", icone: SlidersHorizontal, sobre: "Quando atende, chama você, pergunta, vende, resgata e encerra." },
   { href: "/robo/vendas", rotulo: "Vendas e pedidos", icone: ShoppingBag, sobre: "Pedidos, orçamentos, pagamento e aprovação da sua equipe." },
-  { href: "/robo/simulador", rotulo: "Testar", icone: FlaskConical, sobre: "Converse como se fosse o cliente. Nada é enviado de verdade." },
+  { href: "/robo/simulador", rotulo: "Testar o robô", icone: FlaskConical, sobre: "Converse como se fosse o cliente. Nada é enviado de verdade." },
 ] as const;
 
 export type AbaRobo = (typeof ABAS)[number]["href"];
