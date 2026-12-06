@@ -4,6 +4,7 @@ import TravaLeitura from "@/components/trava-leitura";
 import AvisoAtendimento from "@/components/aviso-atendimento";
 import AvisoPedidos from "@/components/aviso-pedidos";
 import ImplantacaoContinuar from "@/components/implantacao-continuar";
+import ImplantacaoVolta from "@/components/implantacao-volta";
 import { PLANO_LABEL, type PlanoId } from "@/lib/planos";
 import { getFimDoTeste, buscarSessaoPagaPorEmail } from "@/lib/stripe";
 import { redirect } from "next/navigation";
@@ -272,6 +273,11 @@ export default async function AppLayout({
             })}{" "}
             por segurança de qualidade do número. O atendimento a clientes continua normal.
           </Alert>
+        )}
+        {role === "dono" && (
+          <Suspense fallback={null}>
+            <ImplantacaoVolta />
+          </Suspense>
         )}
         <TravaLeitura role={role} permissoes={perfil.permissoes}>{children}</TravaLeitura>
         {role === "dono" && !diagnostico && (

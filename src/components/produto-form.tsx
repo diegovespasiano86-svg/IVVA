@@ -83,7 +83,7 @@ export default function ProdutoForm({ tenantId, estoqueLiberado, termos }: { ten
     }
     const falhas = paraCliente && fotos.length > 0 ? await enviarArquivos(tenantId, r.id, "foto", fotos.map((f) => f.file), LIMITES.item.foto, LIMITES.total.foto) : [];
     setErros(falhas.length ? ["O item foi salvo, mas a foto não: coloque de novo na lista.", ...falhas] : []);
-    setOk(`"${campos.nome}" cadastrado. Já aparece no Catálogo e em Fotos e vídeos.`);
+    setOk(`"${campos.nome}" cadastrado. Já aparece no Catálogo e em Fotos e vídeos.${r.primeiro ? " Primeiro item com preço! Cadastre mais ou volte para a implantação." : ""}`);
     fotos.forEach((f) => URL.revokeObjectURL(f.url));
     setFotos([]);
     setCampos(VAZIO);

@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { temRecurso } from "@/lib/planos";
 import { pode } from "@/lib/permissoes";
 
-export type EstadoCatalogo = { erro: string | null; ok?: boolean; id?: string };
+export type EstadoCatalogo = { erro: string | null; ok?: boolean; id?: string; primeiro?: boolean };
 
 const TIPOS = ["servico", "venda", "insumo"] as const;
 const MOTIVOS_MOVIMENTO = ["entrada", "ajuste", "perda", "uso"] as const;
@@ -83,12 +83,19 @@ export async function criarItem(_prev: EstadoCatalogo, formData: FormData): Prom
     await ctx.supabase.rpc("estoque_movimentar", { p_product_id: criado.id, p_delta: inicial, p_tipo: "entrada", p_motivo: "Estoque inicial" });
   }
 
+  // primeiro item com preço do negócio: a tela comemora e mostra o próximo passo
+  let primeiro = false;
+  if (preco > 0 && tipo !== "insumo") {
+    const { count } = await ctx.supabase.from("products").select("id", { count: "exact", head: true }).eq("tenant_id", ctx.tenantId).gt("preco", 0).neq("tipo", "insumo");
+    primeiro = count === 1;
+  }
+
   revalidatePath("/catalogo");
   revalidatePath("/dashboard/boas-vindas");
   revalidatePath("/estoque");
   revalidatePath("/checkout");
   revalidatePath("/midias");
-  return { erro: null, ok: true, id: criado.id as string };
+  return { erro: null, ok: true, id: criado.id as string, primeiro };
 }
 
 /** Atualiza os dados de um item (não mexe no saldo: isso é movimentação). */

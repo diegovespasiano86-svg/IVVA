@@ -4,7 +4,7 @@ import { Check } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { urlDaMidia } from "@/lib/midias";
 import { carregarImplantacao, type Bloco, type BlocoId, type Etapa, type Implantacao } from "@/lib/implantacao";
-import { linkBloco } from "@/lib/implantacao-link";
+import { linkBloco, linkTela } from "@/lib/implantacao-link";
 import { resumoHorario } from "@/lib/horario";
 import AbrirIvva from "@/components/abrir-ivva";
 import { CapaEscolha } from "./escolha-tipo";
@@ -302,7 +302,7 @@ export default async function BoasVindasPage({ searchParams }: { searchParams: P
                           {b.tela && (
                             <span>
                               Precisa de mais?{" "}
-                              <Link href={b.tela.href} className="ip-link">
+                              <Link href={linkTela(b.tela.href, b.k)} className="ip-link">
                                 Ajustes avançados: abrir {b.tela.nome} →
                               </Link>
                             </span>

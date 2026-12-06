@@ -1492,3 +1492,8 @@ html[data-density="compact"] main .card table thead th {
 .passo .ip-passo-anel{top:16px;right:18px}
 .passo .ip-passo-anel .ip-anel b{font-size:12px;letter-spacing:-.02em}
 .ip-caminho4 .passo > .num{display:none}
+
+/* faixa "Você veio da implantação · Voltar" */
+.ip-volta{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin:0 0 14px;padding:10px 14px;border-radius:14px;background:#efeaff;border:1px solid #d6caff;color:#2b1d63;font-size:13.5px}
+.ip-volta span{flex:1;min-width:220px}
+.ip-volta svg{color:#6d5be0;flex:none}
