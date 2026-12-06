@@ -213,7 +213,7 @@ export default async function DashboardPage() {
 
       <div className="mb-4">
         <Suspense fallback={<div className="skeleton h-[220px] !rounded-2xl" />}>
-          <InicioHoje />
+          <InicioHoje esperando={temSac ? aguardandoHumano ?? 0 : 0} />
         </Suspense>
       </div>
 

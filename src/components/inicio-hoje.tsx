@@ -8,7 +8,7 @@ const FUSO = "America/Sao_Paulo";
 const hora = (iso: string) => new Date(iso).toLocaleTimeString("pt-BR", { timeZone: FUSO, hour: "2-digit", minute: "2-digit" });
 
 /** O dia do dono dentro do Início: por onde começar, agenda de hoje, cobrança, pergunta e sugestões. Só mostra dado real do negócio. */
-export default async function InicioHoje() {
+export default async function InicioHoje({ esperando = 0 }: { esperando?: number }) {
   const supabase = await createClient();
   const escopo = await obterEscopo(supabase);
   const veEquipe = escopo?.role === "dono" || Boolean(escopo?.veEquipe);
@@ -47,6 +47,7 @@ export default async function InicioHoje() {
   const nomeDe = (c: unknown) => (c as { nome: string } | null)?.nome ?? "Contato";
 
   const comecar = [
+    ...(esperando > 0 ? [{ texto: `${esperando} ${esperando === 1 ? "pessoa espera" : "pessoas esperam"} sua resposta`, href: "/conversas", acao: "Responder" }] : []),
     ...(pedidos ?? []).map((p) => ({ texto: `Aceitar ${p.tipo === "orcamento" ? "orçamento" : "pedido"} #${p.numero} · ${nomeDe(p.contacts)}`, href: "/pedidos", acao: "Abrir" })),
     ...(pendentes > 0 ? [{ texto: `${pendentes} ${pendentes === 1 ? "tarefa do CRM" : "tarefas do CRM"} para hoje ou atrasadas`, href: "/crm?view=tarefas", acao: "Ver tarefas" }] : []),
   ];
