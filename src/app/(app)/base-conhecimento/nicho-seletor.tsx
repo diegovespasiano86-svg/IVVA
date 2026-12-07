@@ -2,7 +2,7 @@
 
 import { useActionState, useRef, useState } from "react";
 import ConfirmaNegocio from "@/components/confirma-negocio";
-import { Building2, CheckCircle2, Dumbbell, Flower2, PawPrint, Scale, Scissors, Shapes, Smile, Sparkles, Store, UtensilsCrossed, Wrench, type LucideIcon } from "lucide-react";
+import { Building2, CheckCircle2, Dumbbell, Factory, Flower2, Headset, PawPrint, Scale, Scissors, Shapes, Smile, Sparkles, Store, UtensilsCrossed, Wrench, type LucideIcon } from "lucide-react";
 import { SEGMENTOS } from "@/lib/segmentos";
 import { aplicarModeloNicho } from "./blocos-actions";
 
@@ -19,6 +19,8 @@ const ICONE_NICHO: Record<string, LucideIcon> = {
   restaurante: UtensilsCrossed,
   "servicos-gerais": Wrench,
   floricultura: Flower2,
+  fabrica: Factory,
+  "empresa-sac": Headset,
   outro: Shapes,
 };
 

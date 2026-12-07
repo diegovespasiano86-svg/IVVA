@@ -73,6 +73,15 @@ const POR_SEGMENTO: Record<string, Partial<Termos>> = {
     profissional: "Técnico", profissionais: "Técnicos",
     agendamento: "Visita", agendamentos: "Visitas",
   },
+  fabrica: {
+    profissional: "Vendedor", profissionais: "Vendedores",
+    agendamento: "Visita", agendamentos: "Visitas",
+  },
+  "empresa-sac": {
+    profissional: "Atendente", profissionais: "Atendentes",
+    agendamento: "Atendimento", agendamentos: "Atendimentos",
+    servico: "Solicitação", servicos: "Solicitações",
+  },
   floricultura: {
     profissional: "Atendente", profissionais: "Atendentes",
     agendamento: "Encomenda", agendamentos: "Encomendas",
