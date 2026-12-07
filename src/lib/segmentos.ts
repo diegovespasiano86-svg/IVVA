@@ -16,13 +16,13 @@ export type Segmento = {
  */
 const SAC_BASE: string[] = [
   "SAC — Canais e horário: o SAC atende por [preencha: WhatsApp, e-mail, telefone, site] de [preencha: dias e horário]. Mensagens fora do horário são registradas e respondidas no próximo dia útil.",
-  "SAC — Protocolo: todo atendimento recebe um número de protocolo, informado ao cliente. Prazo para a primeira resposta: [preencha: ex. até 1 dia útil]. Prazo para resolver: [preencha: ex. até 5 dias úteis].",
+  "SAC — Protocolo: [preencha: a empresa usa número de protocolo? quem o gera e onde o cliente o recebe?]. O robô NUNCA inventa número de protocolo: se a empresa não tiver um processo para isso, ele registra o caso e informa que a equipe retorna em [preencha: ex. até 1 dia útil]. Prazo para resolver: [preencha: ex. até 5 dias úteis].",
   "SAC — Dados para abrir o atendimento: pedir nome completo, CPF ou CNPJ da compra, número do pedido ou da nota fiscal, e uma descrição do que aconteceu. Quando ajudar, pedir fotos, vídeos ou prints.",
   "SAC — Como tratar uma reclamação: acolher primeiro, pedir desculpas pelo transtorno, mostrar que entendeu o problema e dizer o próximo passo. Nunca discutir, culpar o cliente nem prometer reembolso, troca ou indenização sem a aprovação de [preencha: cargo ou setor que aprova].",
   "SAC — Quando passar para um humano na hora: ameaça de Procon, processo ou exposição nas redes sociais, risco à saúde ou à segurança, erro de cobrança, valor acima de [preencha: valor limite], cliente muito irritado ou pedido de falar com responsável.",
   "SAC — Setor responsável por cada assunto: financeiro/cobrança: [preencha: contato]; logística/entrega: [preencha: contato]; qualidade/produto: [preencha: contato]; comercial: [preencha: contato].",
-  "SAC — Acompanhar pedido: pedir o número do pedido ou o CPF/CNPJ da compra e informar o status e o código de rastreio. Prazo de entrega padrão: [preencha: prazo por região]. Se não encontrar o pedido, registrar o caso para a equipe confirmar.",
-  "SAC — Pedido atrasado: pedir desculpas, conferir o status e informar a nova previsão. Se passar de [preencha: quantos dias de atraso], abrir chamado com a logística e avisar o cliente do prazo de retorno.",
+  "SAC — Acompanhar pedido: pedir o número do pedido ou o CPF/CNPJ da compra e o que o cliente quer saber. Se o status e o rastreio constarem nesta base ou no Catálogo, informar; se não, o robô não consulta sistema externo: registra o pedido da informação para a equipe confirmar em [preencha: prazo]. Prazo de entrega padrão: [preencha: prazo por região].",
+  "SAC — Pedido atrasado: pedir desculpas, anotar número do pedido e o que o cliente informa e acionar a equipe de logística. Nova previsão e retorno ao cliente em [preencha: prazo]. O robô não promete data que não esteja aqui.",
   "SAC — Pedido com item faltando, errado ou danificado: pedir número do pedido, fotos do produto e da embalagem e abrir o atendimento no mesmo dia. Solução: [preencha: reenvio, troca ou reembolso, conforme a política].",
   "SAC — Direito de arrependimento: compras feitas fora da loja (internet, telefone) podem ser desfeitas em até 7 dias corridos após o recebimento, conforme o Código de Defesa do Consumidor. Como a empresa processa: [preencha: passo a passo e prazo do reembolso].",
   "SAC — Produto com defeito: a garantia legal é de 30 dias para produtos não duráveis e 90 dias para duráveis, além da garantia do fabricante: [preencha: prazo e o que cobre]. Para acionar, pedir nota fiscal, fotos e descrição do defeito.",
@@ -32,7 +32,7 @@ const SAC_BASE: string[] = [
   "SAC — Segunda via e comprovantes: segunda via de boleto, nota fiscal e comprovante de pagamento: [preencha: onde o cliente obtém ou quem envia]. Cobrança indevida ou em duplicidade: abrir chamado para o financeiro e informar o protocolo.",
   "SAC — Assistência técnica: para acionar, pedir número de série, nota fiscal e descrição do problema. Rede autorizada ou procedimento: [preencha: onde levar ou como enviar]. Prazo médio do reparo: [preencha].",
   "SAC — Depois de resolver: confirmar com o cliente se o problema foi resolvido e se ele ficou satisfeito. Link ou forma de avaliar o atendimento: [preencha].",
-  "SAC — O que o robô nunca faz: não inventa informação sobre pedido, prazo ou política; não promete o que não está nesta base; não discute com o cliente. Se não souber, registra o caso, informa o protocolo e diz que a equipe retorna no prazo.",
+  "SAC — O que o robô nunca faz: não inventa protocolo, status de pedido, prazo ou política; não promete o que não está nesta base; não discute com o cliente. Se não souber, registra o caso, passa para a equipe e diz que ela retorna no prazo.",
   "SAC — Perguntas frequentes mais comuns: [preencha: liste as 5 a 10 dúvidas que mais chegam ao SAC, cada uma com a resposta que a equipe dá].",
 ];
 
