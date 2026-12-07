@@ -2,6 +2,8 @@ import { type NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { erroDeContaWhatsApp, sendWhatsAppInteractiveButtons } from "@/lib/whatsapp";
 import { podeEnviarAutomatico } from "@/lib/automacao";
+import { estiloDoTenant, nomeParaEnvio } from "@/lib/estilo-tenant";
+import type { Estilo } from "@/lib/estilo-robo";
 
 // Roda 1x por dia (2º e último cron disponível no plano Hobby da Vercel).
 // Por isso a janela é generosa (20h-32h antes do horário) em vez de um
@@ -41,6 +43,7 @@ export async function GET(request: NextRequest) {
   }[];
 
   let enviados = 0;
+  const estilos = new Map<string, Estilo>();
   let falhas = 0;
   let pausadosPorQualidade = 0;
 
@@ -58,7 +61,8 @@ export async function GET(request: NextRequest) {
       hour: "2-digit",
       minute: "2-digit",
     });
-    const primeiroNome = p.contact_nome?.trim().split(/\s+/)[0] ?? "";
+    const estilo = await estiloDoTenant(supabase, secret, p.tenant_id, estilos);
+    const primeiroNome = nomeParaEnvio(p.contact_nome, estilo.tratamento);
     const texto =
       `Oi${primeiroNome ? " " + primeiroNome : ""}! Passando pra lembrar do seu ${p.servico || "horário"}` +
       `${p.professional_nome ? ` com ${p.professional_nome}` : ""}, ${dataFmt}. Confirma pra gente?`;

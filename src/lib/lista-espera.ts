@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { podeEnviarAutomatico } from "@/lib/automacao";
+import { estiloDoTenant, nomeParaEnvio } from "@/lib/estilo-tenant";
 import { sendWhatsAppText } from "@/lib/whatsapp";
 
 /**
@@ -31,7 +32,7 @@ export async function avisarProximoListaEspera(tenantId: string, professionalId:
     } | null;
     if (!item?.ok || !item.contact_telefone || !item.phone_number_id || !item.access_token) return false;
 
-    const primeiroNome = item.contact_nome?.trim().split(/\s+/)[0] ?? "";
+    const primeiroNome = nomeParaEnvio(item.contact_nome, (await estiloDoTenant(supabase, secret, tenantId)).tratamento);
     const texto = `Oi${primeiroNome ? " " + primeiroNome : ""}! Abriu uma vaga com ${item.professional_nome ?? "a gente"}${
       item.preferencia_horario ? ` (${item.preferencia_horario})` : ""
     } — quer confirmar? Responde aqui que eu já deixo marcado.`;

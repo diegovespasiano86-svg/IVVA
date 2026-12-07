@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { podeEnviarAutomatico } from "@/lib/automacao";
-import { primeiroNome } from "@/lib/robo-humano";
+import { estiloDoTenant, nomeParaEnvio } from "@/lib/estilo-tenant";
+import type { Estilo } from "@/lib/estilo-robo";
 import { textoResgate } from "@/lib/texto-resgate";
 import { sendWhatsAppText } from "@/lib/whatsapp";
 
@@ -24,11 +25,12 @@ export async function enviarResgates(supabase: SupabaseClient, secret: string) {
     return 0;
   }
   let enviados = 0;
+  const estilos = new Map<string, Estilo>();
   const inicio = Date.now();
   for (const l of (data ?? []) as Linha[]) {
     if (Date.now() - inicio > 20_000) break;
     if (!(await podeEnviarAutomatico(supabase, secret, { tenantId: l.tenant_id, telefone: l.contact_telefone }))) continue;
-    const texto = textoResgate(l.toque, primeiroNome(l.contact_nome), l.proposta, l.texto_dono);
+    const texto = textoResgate(l.toque, nomeParaEnvio(l.contact_nome, (await estiloDoTenant(supabase, secret, l.tenant_id, estilos)).tratamento), l.proposta, l.texto_dono);
     // Marca antes de enviar: se algo falhar, não repete a cada 5 minutos.
     const { error: marca } = await supabase.rpc("robo_resgate_registrar", { p_secret: secret, p_conversation_id: l.conversation_id, p_toque: l.toque });
     if (marca) continue;
