@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 
-import { startTransition, useActionState, useMemo, useState } from "react";
+import { startTransition, useActionState, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CHAVE_TEXTO_COLADO, TEXTO_PARA_ORGANIZAR } from "../base-conhecimento/evento-organizar";
 import { atualizarIdentidadeAssistente } from "./actions";
@@ -123,12 +123,21 @@ export default function AssistantForm({
     );
   }
 
-  const exemplo = useMemo(() => {
-    if (foco === "tom") return [{ de: "robo" as const, texto: presetAtivo?.exemplo ?? EXEMPLO_PADRAO }];
-    if (foco === "quebra_gelo") return conversaExemplo({ nome, negocio, ativo: qg.ativo, mensagens: qg.mensagens, tom: qg.tom, uf });
-    return exemploDoGrupo(foco, est[foco]);
+  // A conversa de exemplo vai ganhando um bloco para cada coisa que o dono escolhe, na ordem da tela.
+  const blocos = useMemo(() => {
+    const out: { id: Foco; titulo: string; msgs: { de: "cliente" | "robo"; texto: string }[] }[] = [];
+    if (presetAtivo || foco === "tom") out.push({ id: "tom", titulo: "Tom de voz", msgs: [{ de: "robo", texto: presetAtivo?.exemplo ?? EXEMPLO_PADRAO }] });
+    if (qg.ativo || foco === "quebra_gelo") out.push({ id: "quebra_gelo", titulo: "Quebra-gelo", msgs: conversaExemplo({ nome, negocio, ativo: qg.ativo, mensagens: qg.mensagens, tom: qg.tom, uf }) });
+    for (const g of Object.keys(GRUPOS) as GrupoId[]) {
+      if (est[g] || foco === g) out.push({ id: g, titulo: GRUPOS[g].titulo, msgs: exemploDoGrupo(g, est[g]) });
+    }
+    return out;
   }, [foco, presetAtivo, nome, negocio, qg, uf, est]);
-  const tituloExemplo = foco === "tom" ? "Tom de voz" : foco === "quebra_gelo" ? "Quebra-gelo" : GRUPOS[foco].titulo;
+  const painel = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = painel.current?.querySelector<HTMLElement>(`[data-bloco="${foco}"]`);
+    el?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [foco, est, qg, tom]);
   const nEscolhas = Object.keys(est).length;
 
   return (
@@ -351,9 +360,9 @@ export default function AssistantForm({
 
       {/* A página rola dentro de um contêiner que impede o "sticky": no computador o quadro fica fixo e acompanha a rolagem. */}
       <aside aria-label="Exemplo de como fica">
-        <div className="flex flex-col gap-1.5 rounded-[12px] bg-surface-soft p-3.5 lg:fixed lg:top-[76px] lg:max-h-[calc(100vh-96px)] lg:w-[330px] lg:overflow-auto">
+        <div ref={painel} className="flex flex-col gap-1.5 rounded-[12px] bg-surface-soft p-3.5 lg:fixed lg:top-[76px] lg:max-h-[calc(100vh-96px)] lg:w-[330px] lg:overflow-auto">
           <p className="text-[11px] font-bold uppercase tracking-wide text-ink-faint">Assim fica</p>
-          <p className="text-[13px] font-bold">{tituloExemplo}</p>
+          <p className="text-[11.5px] text-ink-faint">A conversa vai ganhando personalidade conforme você escolhe.</p>
           {foco === "quebra_gelo" && (
             <label className="flex items-center gap-2 text-[12px] font-semibold text-ink-soft">
               Cliente de
@@ -366,10 +375,16 @@ export default function AssistantForm({
               </select>
             </label>
           )}
-          {exemplo.map((m, i) => (
-            <p key={i} className={`max-w-[92%] rounded-2xl px-3 py-1.5 text-[13px] leading-snug ${m.de === "robo" ? "self-start bg-white text-[#1a1726] shadow-sm" : "self-end bg-[#d9fdd3] text-[#1a1726]"}`}>
-              {m.texto}
-            </p>
+          {blocos.length === 0 && <p className="rounded-2xl bg-white px-3 py-1.5 text-[13px] text-[#1a1726] shadow-sm">{EXEMPLO_PADRAO}</p>}
+          {blocos.map((b) => (
+            <div key={b.id} data-bloco={b.id} className={`flex flex-col gap-1.5 rounded-[10px] p-1.5 transition-colors ${b.id === foco ? "bg-purple/10 ring-1 ring-purple/40" : ""}`}>
+              <p className="text-[10.5px] font-bold uppercase tracking-wide text-purple">{b.titulo}</p>
+              {b.msgs.map((m, i) => (
+                <p key={i} className={`max-w-[92%] rounded-2xl px-3 py-1.5 text-[13px] leading-snug ${m.de === "robo" ? "self-start bg-white text-[#1a1726] shadow-sm" : "self-end bg-[#d9fdd3] text-[#1a1726]"}`}>
+                  {m.texto}
+                </p>
+              ))}
+            </div>
           ))}
           <p className="mt-1 text-[11.5px] text-ink-faint">
             Exemplo ilustrativo, que muda conforme você clica. A resposta real é escrita pela IA na hora, com o seu nome, a sua base e o seu tom.{" "}
