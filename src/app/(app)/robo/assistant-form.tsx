@@ -349,8 +349,9 @@ export default function AssistantForm({
         </button>
       </div>
 
-      <aside className="lg:sticky lg:top-20 lg:self-start" aria-label="Exemplo de como fica">
-        <div className="flex flex-col gap-1.5 rounded-[12px] bg-surface-soft p-3.5">
+      {/* A página rola dentro de um contêiner que impede o "sticky": no computador o quadro fica fixo e acompanha a rolagem. */}
+      <aside aria-label="Exemplo de como fica">
+        <div className="flex flex-col gap-1.5 rounded-[12px] bg-surface-soft p-3.5 lg:fixed lg:top-[76px] lg:max-h-[calc(100vh-96px)] lg:w-[330px] lg:overflow-auto">
           <p className="text-[11px] font-bold uppercase tracking-wide text-ink-faint">Assim fica</p>
           <p className="text-[13px] font-bold">{tituloExemplo}</p>
           {foco === "quebra_gelo" && (
