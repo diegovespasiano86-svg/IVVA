@@ -19,8 +19,8 @@ const ICONE_NICHO: Record<string, LucideIcon> = {
   restaurante: UtensilsCrossed,
   "servicos-gerais": Wrench,
   floricultura: Flower2,
-  fabrica: Factory,
-  "empresa-sac": Headset,
+  "empresa-fabrica": Factory,
+  sac: Headset,
   outro: Shapes,
 };
 

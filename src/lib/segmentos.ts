@@ -9,6 +9,22 @@ export type Segmento = {
   baseConhecimento: string[];
 };
 
+/** Informações de SAC, usadas tanto no nicho "SAC" quanto no "Empresa / fábrica" (que também atende reclamações). */
+const SAC_BASE: string[] = [
+  "Ao começar um atendimento, acolha a pessoa, peça o nome e o número do pedido (ou CPF/CNPJ) e pergunte o que aconteceu. Se for problema, peça fotos ou prints quando ajudarem.",
+  "Todo atendimento recebe um número de protocolo. Informe o protocolo ao cliente e o prazo de retorno (ex: resposta em até 1 dia útil) — ajuste para o prazo real da empresa.",
+  "Em reclamações: peça desculpas pelo transtorno, mostre que entendeu o problema e diga o próximo passo. Nunca discuta, culpe o cliente ou prometa reembolso, troca ou indenização sem aprovação da equipe.",
+  "Encaminhe imediatamente para um humano: ameaça de Procon, processo ou exposição nas redes, risco à saúde ou segurança, valores altos, erro de cobrança, ou cliente muito irritado.",
+  "Para consultar um pedido, peça o número do pedido ou o CPF/CNPJ de compra e informe o status e o rastreio. Se não encontrar, registre o caso para a equipe confirmar.",
+  "Troca e devolução: compras feitas fora da loja (internet, telefone) têm direito de arrependimento em até 7 dias corridos após o recebimento. Produto com defeito tem garantia legal (30 dias para não duráveis e 90 dias para duráveis) além da garantia do fabricante — confirmar a política real da empresa.",
+  "Cancelamento: pedidos podem ser cancelados antes do despacho. Depois que o pedido foi enviado, siga o fluxo de devolução — verificar com a equipe.",
+  "Segunda via de boleto, nota fiscal e comprovantes: peça os dados do pedido e encaminhe ao setor responsável se o robô não puder emitir.",
+  "Assistência técnica e garantia do fabricante: informe o prazo, o que cobre e como acionar (pedir número de série e nota fiscal) — ajuste às regras reais.",
+  "Após resolver o atendimento, pergunte se o cliente ficou satisfeito e se pode avaliar o atendimento.",
+  "Canais e horário de atendimento: informar o horário do SAC e que mensagens fora do horário são respondidas no próximo dia útil.",
+  "Se o robô não souber a resposta, seja honesto: registre o caso, informe o protocolo e diga que a equipe retorna no prazo — nunca invente informação sobre pedido, prazo ou política.",
+];
+
 export const SEGMENTOS: Segmento[] = [
   {
     id: "salao-beleza",
@@ -252,9 +268,9 @@ export const SEGMENTOS: Segmento[] = [
     ],
   },
   {
-    id: "fabrica",
-    nome: "Fábrica / indústria",
-    descricao: "Produção, pedidos, revenda e atacado",
+    id: "empresa-fabrica",
+    nome: "Empresa / fábrica",
+    descricao: "Vendas, pedidos, revenda e SAC",
     baseConhecimento: [
       "Antes de falar preço, descubra quem está comprando: consumidor final, revendedor/lojista ou empresa (CNPJ). Cada um pode ter uma tabela diferente — nunca passe o preço de atacado para consumidor final sem confirmar a política.",
       "Pedido mínimo: informar o valor ou a quantidade mínima de compra (ex: a partir de R$ 500 ou 20 unidades) e se há múltiplos de caixa/fardo — ajuste para a regra real da fábrica.",
@@ -271,29 +287,15 @@ export const SEGMENTOS: Segmento[] = [
       "Se o produto tiver validade, lote ou exigência de armazenamento (alimentos, cosméticos, químicos), informar com clareza e nunca prometer algo que não conste no rótulo ou na ficha do produto.",
       "Revendedores e distribuidores por região são atendidos pelo comercial — se a pessoa quer revender, colete nome, empresa, cidade e volume mensal estimado e encaminhe.",
       "Horário comercial padrão; pedidos feitos fora do horário são registrados e respondidos no próximo dia útil.",
+      ...SAC_BASE,
+      "Atendimento de pós-venda também é oportunidade de venda: depois de resolver o problema, e só se o cliente estiver satisfeito, apresente com naturalidade produtos relacionados ou uma recompra. Com cliente irritado, não ofereça nada.",
     ],
   },
   {
-    id: "empresa-sac",
-    nome: "Empresa com SAC e vendas",
-    descricao: "Atendimento, reclamações, pós-venda e vendas",
-    baseConhecimento: [
-      "Ao começar um atendimento, acolha a pessoa, peça o nome e o número do pedido (ou CPF/CNPJ) e pergunte o que aconteceu. Se for problema, peça fotos ou prints quando ajudarem.",
-      "Todo atendimento recebe um número de protocolo. Informe o protocolo ao cliente e o prazo de retorno (ex: resposta em até 1 dia útil) — ajuste para o prazo real da empresa.",
-      "Em reclamações: peça desculpas pelo transtorno, mostre que entendeu o problema e diga o próximo passo. Nunca discuta, culpe o cliente ou prometa reembolso, troca ou indenização sem aprovação da equipe.",
-      "Encaminhe imediatamente para um humano: ameaça de Procon, processo ou exposição nas redes, risco à saúde ou segurança, valores altos, erro de cobrança, ou cliente muito irritado.",
-      "Para consultar um pedido, peça o número do pedido ou o CPF/CNPJ de compra e informe o status e o rastreio. Se não encontrar, registre o caso para a equipe confirmar.",
-      "Troca e devolução: compras feitas fora da loja (internet, telefone) têm direito de arrependimento em até 7 dias corridos após o recebimento. Produto com defeito tem garantia legal (30 dias para não duráveis e 90 dias para duráveis) além da garantia do fabricante — confirmar a política real da empresa.",
-      "Cancelamento: pedidos podem ser cancelados antes do despacho. Depois que o pedido foi enviado, siga o fluxo de devolução — verificar com a equipe.",
-      "Segunda via de boleto, nota fiscal e comprovantes: peça os dados do pedido e encaminhe ao setor responsável se o robô não puder emitir.",
-      "Assistência técnica e garantia do fabricante: informe o prazo, o que cobre e como acionar (pedir número de série e nota fiscal) — ajuste às regras reais.",
-      "O SAC também é oportunidade de venda: depois de resolver o problema, e só se o cliente estiver satisfeito, apresente com naturalidade produtos relacionados ou uma recompra. Com cliente irritado, não ofereça nada.",
-      "Cliente que comprou há algum tempo pode receber contato de recompra ou novidade — respeite se a pessoa pedir para não receber mensagens.",
-      "Após resolver o atendimento, pergunte se o cliente ficou satisfeito e se pode avaliar o atendimento.",
-      "Formas de pagamento e condições para novas compras: Pix, boleto e cartão (parcelamento conforme a política) — confirmar.",
-      "Canais e horário de atendimento: informar o horário do SAC e que mensagens fora do horário são respondidas no próximo dia útil.",
-      "Se o robô não souber a resposta, seja honesto: registre o caso, informe o protocolo e diga que a equipe retorna no prazo — nunca invente informação sobre pedido, prazo ou política.",
-    ],
+    id: "sac",
+    nome: "SAC (atendimento ao cliente)",
+    descricao: "Reclamações, dúvidas, trocas e pós-venda",
+    baseConhecimento: SAC_BASE,
   },
   {
     id: "outro",

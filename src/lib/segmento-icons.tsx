@@ -79,13 +79,13 @@ export function SegmentoIcon({ id, className }: { id: string; className?: string
           <path d="M14.7 6.3a4 4 0 0 1-5.4 5.4L4 17l3 3 5.3-5.3a4 4 0 0 1 5.4-5.4L14.7 6.3Z" />
         </svg>
       );
-    case "fabrica":
+    case "empresa-fabrica":
       return (
         <svg className={cls} viewBox="0 0 24 24">
           <path d="M3 21V9l6 4V9l6 4V5h3v16H3Z" />
         </svg>
       );
-    case "empresa-sac":
+    case "sac":
       return (
         <svg className={cls} viewBox="0 0 24 24">
           <path d="M4 14v-2a8 8 0 0 1 16 0v2M4 14h3v5H4v-5ZM17 14h3v5h-3v-5Z" />
