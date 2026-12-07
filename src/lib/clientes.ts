@@ -16,6 +16,21 @@ export function normalizarTelefone(bruto: string | null | undefined): string | n
   return d;
 }
 
+/** Telefone digitado no cadastro: BR no formato do WhatsApp, ou internacional começando com "+". */
+export function telefoneDeCadastro(bruto: string): string | null {
+  const t = bruto.trim();
+  const d = t.replace(/\D/g, "");
+  if (t.startsWith("+") && !d.startsWith("55")) return d.length >= 8 && d.length <= 15 ? d : null;
+  return normalizarTelefone(t);
+}
+
+/** O mesmo celular com e sem o nono dígito (o WhatsApp usa as duas formas). */
+export function variantesTelefone(n: string): string[] {
+  if (/^55\d{2}9\d{8}$/.test(n)) return [n, n.slice(0, 4) + n.slice(5)];
+  if (/^55\d{2}[6-9]\d{7}$/.test(n)) return [n, `${n.slice(0, 4)}9${n.slice(4)}`];
+  return [n];
+}
+
 export function formatarTelefone(t: string | null | undefined): string {
   const n = normalizarTelefone(t);
   if (!n) return t ?? "";

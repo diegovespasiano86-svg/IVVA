@@ -5,6 +5,9 @@ import { createClient } from "@/lib/supabase/server";
 import { sendWhatsAppArquivo, sendWhatsAppText } from "@/lib/whatsapp";
 import { BUCKET_ANEXOS, MAX_ANEXO, ROTULO_ANEXO, type Anexo } from "@/lib/anexos";
 import { sugerirFatoConhecimento } from "@/lib/sugestao-conhecimento";
+import { janelaAberta, AVISO_JANELA } from "@/lib/janela-whatsapp";
+import { filtroContatosDoProfissional } from "@/lib/escopo-profissional";
+import { pode } from "@/lib/permissoes";
 
 export async function responderConversa(
   _prevState: { erro: string | null },
@@ -24,12 +27,13 @@ export async function responderConversa(
   // do negócio para qualquer telefone.
   const { data: conversa } = await supabase
     .from("conversations")
-    .select("id, status, contacts(telefone)")
+    .select("id, status, contact_id, contacts(telefone)")
     .eq("id", conversationId)
     .maybeSingle();
   const telefone = (conversa?.contacts as unknown as { telefone: string } | null)?.telefone;
   if (!conversa || !telefone) return { erro: "Conversa não encontrada." };
   if (conversa.status === "encerrada") return { erro: "Essa conversa já foi encerrada." };
+  if (!(await janelaAberta(supabase, conversa.contact_id))) return { erro: AVISO_JANELA };
 
   // O token só sai do banco para o SERVIDOR: a função exige o segredo interno e a
   // sessão do usuário define o negócio (não dá para pedir o token de outro).
@@ -92,12 +96,13 @@ export async function enviarAnexo(dados: {
   // Telefone e negócio vêm da PRÓPRIA conversa (a RLS garante que é a sua).
   const { data: conversa } = await supabase
     .from("conversations")
-    .select("id, status, tenant_id, contacts(telefone)")
+    .select("id, status, tenant_id, contact_id, contacts(telefone)")
     .eq("id", conversationId)
     .maybeSingle();
   const telefone = (conversa?.contacts as unknown as { telefone: string } | null)?.telefone;
   if (!conversa || !telefone) return { erro: "Conversa não encontrada." };
   if (conversa.status === "encerrada") return { erro: "Essa conversa já foi encerrada." };
+  if (!(await janelaAberta(supabase, conversa.contact_id))) return { erro: AVISO_JANELA };
   if (!anexo.path.startsWith(`${conversa.tenant_id}/`)) return { erro: "Arquivo inválido." };
 
   // Tamanho e tipo conferidos no arquivo realmente guardado, não no que o navegador diz.
@@ -321,4 +326,68 @@ export async function descartarRascunho(formData: FormData) {
     .select("conversation_id")
     .maybeSingle();
   if (data) revalidatePath(`/conversas/${data.conversation_id}`);
+}
+
+// ---- Lista de contatos da caixa ----------------------------------------------
+
+export type ContatoCaixa = { id: string; nome: string; telefone: string };
+
+/** Quem a pessoa pode ver: profissional enxerga só a própria base, como no Funil. */
+async function meusContatos() {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return null;
+  const { data: perfil } = await supabase.from("users").select("tenant_id, role, permissoes, professional_id").eq("id", user.id).maybeSingle();
+  if (!perfil) return null;
+  const veTodos = pode(perfil, "equipe", "ver");
+  const filtro = !veTodos && perfil.professional_id ? await filtroContatosDoProfissional(supabase, perfil.professional_id) : null;
+  return { supabase, tenantId: perfil.tenant_id as string, veTodos, filtro };
+}
+
+export async function listarContatosCaixa(): Promise<ContatoCaixa[]> {
+  const ctx = await meusContatos();
+  if (!ctx || (!ctx.veTodos && !ctx.filtro)) return [];
+  const todos: ContatoCaixa[] = [];
+  // O banco devolve no máximo 1.000 por vez.
+  for (let de = 0; de < 10000; de += 1000) {
+    let consulta = ctx.supabase.from("contacts").select("id, nome, telefone").eq("tenant_id", ctx.tenantId);
+    if (ctx.filtro) consulta = consulta.or(ctx.filtro);
+    const { data } = await consulta.order("nome").order("id").range(de, de + 999);
+    todos.push(...((data ?? []) as ContatoCaixa[]));
+    if (!data || data.length < 1000) break;
+  }
+  return todos;
+}
+
+/** Abre a conversa em andamento com o contato; se não houver, cria uma vazia. */
+export async function abrirConversa(contactId: string): Promise<{ id?: string; erro?: string }> {
+  const falha = { erro: "Não consegui abrir a conversa. Tente de novo." };
+  if (!/^[0-9a-f-]{36}$/i.test(contactId)) return falha;
+  const ctx = await meusContatos();
+  if (!ctx || (!ctx.veTodos && !ctx.filtro)) return falha;
+
+  let consulta = ctx.supabase.from("contacts").select("id").eq("tenant_id", ctx.tenantId).eq("id", contactId);
+  if (ctx.filtro) consulta = consulta.or(ctx.filtro);
+  const { data: contato } = await consulta.maybeSingle();
+  if (!contato) return falha;
+
+  const { data: aberta } = await ctx.supabase
+    .from("conversations")
+    .select("id")
+    .eq("contact_id", contactId)
+    .neq("status", "encerrada")
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (aberta) return { id: aberta.id };
+
+  // Nasce como "bot": vazia, não entra em "Precisam de você". Quando a equipe envia, passa a ser da equipe.
+  const { data: nova } = await ctx.supabase
+    .from("conversations")
+    .insert({ tenant_id: ctx.tenantId, contact_id: contactId })
+    .select("id")
+    .single();
+  if (!nova) return falha;
+  revalidatePath("/conversas");
+  return { id: nova.id };
 }

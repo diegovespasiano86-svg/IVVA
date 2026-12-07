@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { contatoNoEscopo, type Escopo } from "@/lib/escopo-profissional";
 import { definirAtendimentoRobo } from "../clientes/actions";
 import { pode } from "@/lib/permissoes";
+import { telefoneDeCadastro, variantesTelefone } from "@/lib/clientes";
 
 async function contexto() {
   const supabase = await createClient();
@@ -38,15 +39,31 @@ async function podeMexerNoContato(ctx: Contexto, contactId: string): Promise<boo
   return contatoNoEscopo(ctx.supabase, escopo, contactId);
 }
 
-export async function criarContato(formData: FormData) {
-  const nome = String(formData.get("nome") ?? "").trim();
-  const telefone = String(formData.get("telefone") ?? "").trim();
-  if (!nome || !telefone) return;
+export type ResultadoContato = { ok: boolean; erro?: string; contactId?: string; jaExistia?: string };
+
+/** Cadastro único de "Novo contato" (Funil e Caixa de atendimento): entra na primeira fase do funil. */
+export async function criarContato(formData: FormData): Promise<ResultadoContato> {
+  const nome = String(formData.get("nome") ?? "").trim().slice(0, 120);
+  const digitado = String(formData.get("telefone") ?? "").trim();
+  if (!nome || !digitado) return { ok: false, erro: "Preencha o nome e o WhatsApp." };
+  const telefone = telefoneDeCadastro(digitado);
+  if (!telefone) return { ok: false, erro: "Número inválido. Use DDD e número, ex.: (31) 99999-9999." };
 
   const ctx = await contexto();
-  if (!ctx) return;
+  if (!ctx) return { ok: false, erro: "Sessão expirada. Entre de novo." };
   // Profissional cadastra contatos para a própria base; sem cadastro de profissional ligado, não dá.
-  if (ctx.role === "profissional" && !ctx.professional_id) return;
+  if (ctx.role === "profissional" && !ctx.professional_id) {
+    return { ok: false, erro: "Seu acesso não está ligado a um profissional. Fale com o administrador." };
+  }
+
+  const { data: existentes } = await ctx.supabase
+    .from("contacts")
+    .select("id, nome")
+    .eq("tenant_id", ctx.tenant_id)
+    .in("telefone", [...variantesTelefone(telefone), digitado])
+    .limit(1);
+  const existente = existentes?.[0];
+  if (existente) return { ok: true, contactId: existente.id, jaExistia: existente.nome };
 
   const { data: primeiraEtapa } = await ctx.supabase
     .from("funnel_stages")
@@ -56,17 +73,24 @@ export async function criarContato(formData: FormData) {
     .limit(1)
     .maybeSingle();
 
-  await ctx.supabase.from("contacts").insert({
-    tenant_id: ctx.tenant_id,
-    nome,
-    telefone,
-    status_funil: primeiraEtapa?.key ?? "sem_contato",
-    professional_id: ctx.role === "profissional" ? ctx.professional_id : null,
-  });
+  const { data: criado, error } = await ctx.supabase
+    .from("contacts")
+    .insert({
+      tenant_id: ctx.tenant_id,
+      nome,
+      telefone,
+      status_funil: primeiraEtapa?.key ?? "sem_contato",
+      professional_id: ctx.role === "profissional" ? ctx.professional_id : null,
+    })
+    .select("id")
+    .single();
+  if (error || !criado) return { ok: false, erro: "Não consegui salvar. Tente de novo." };
 
   revalidatePath("/crm");
+  revalidatePath("/clientes");
   revalidatePath("/calendario");
   revalidatePath("/dashboard");
+  return { ok: true, contactId: criado.id };
 }
 
 // Estrela dourada = atalho do "Só humano": enquanto o cliente tiver a estrela, o robô não responde e só

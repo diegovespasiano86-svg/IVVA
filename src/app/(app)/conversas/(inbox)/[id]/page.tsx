@@ -5,6 +5,7 @@ import Chat, { type Mensagem } from "../chat";
 import type { Anexo } from "@/lib/anexos";
 import { fraseRetorno } from "@/lib/regra-retorno";
 import { estadoRobo } from "@/lib/robo-atendimento";
+import { janelaAberta } from "@/lib/janela-whatsapp";
 import { encerrarConversa } from "../../actions";
 import { atribuirConversa } from "../../../clientes/segmentacao-actions";
 import AtendimentoRobo from "../../../clientes/atendimento-robo";
@@ -87,8 +88,12 @@ export default async function ConversaDetalhePage({
     };
   });
 
-  const ultimaDoCliente = [...(recentes ?? [])].reverse().find((m) => m.remetente === "contato")?.created_at;
-  const janelaFechada = Boolean(ultimaDoCliente) && agora.getTime() - new Date(ultimaDoCliente!).getTime() > 86400000;
+  // Vale a última mensagem do cliente em qualquer conversa dele, inclusive nas encerradas.
+  const janelaFechada = !(await janelaAberta(supabase, conversa.contact_id));
+  const { data: contaWa } = janelaFechada
+    ? await supabase.from("whatsapp_accounts").select("display_phone_number").maybeSingle()
+    : { data: null };
+  const numeroNegocio = String(contaWa?.display_phone_number ?? "").replace(/\D/g, "");
 
   const nome = contato?.nome ?? "Contato";
   const status = conversa.status as "bot" | "humano" | "encerrada";
@@ -176,6 +181,7 @@ export default async function ConversaDetalhePage({
       mensagens={mensagens}
       rascunho={rascunho ? { id: rascunho.id, texto: rascunho.conteudo, fontes: Array.isArray(rascunho.fontes) ? (rascunho.fontes as string[]) : [] } : null}
       janelaFechada={janelaFechada}
+      linkConvite={numeroNegocio ? `https://wa.me/${numeroNegocio}` : null}
       negocioId={conversa.tenant_id}
       regraRetorno={fraseRetorno(regra?.modo, regra?.minutos ?? 30)}
       soHumano={Boolean(contato?.favorito) || estadoRobo(contato?.robo_modo, contato?.robo_silenciado_ate).tipo !== "atende"}

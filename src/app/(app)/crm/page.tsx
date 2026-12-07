@@ -6,8 +6,9 @@ import { Users } from "lucide-react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { carregarTermos } from "@/lib/termos-servidor";
-import { criarContato, confirmarContatoHistorico, ignorarContatoHistorico } from "./actions";
+import { confirmarContatoHistorico, ignorarContatoHistorico } from "./actions";
 import CrmBoard from "./board";
+import NovoContato from "@/components/novo-contato";
 import StageManager from "./stage-manager";
 import { filtroContatosDoProfissional } from "@/lib/escopo-profissional";
 import TarefasLista, { type TarefaLinhaDados } from "./tarefas-lista";
@@ -142,15 +143,7 @@ export default async function CrmPage({
       {souDono && <SubAbas rotulo="Áreas de clientes" abas={[{ href: "/clientes", rotulo: "Lista" }, { href: "/crm", rotulo: "Funil" }, { href: "/tarefas", rotulo: "Oportunidades" }, { href: "/clientes/etiquetas", rotulo: "Etiquetas" }, { href: "/clientes/listas", rotulo: "Listas" }]} ativa="/crm" />}
       <PageHeader icon={Users} title={<span className="inline-flex flex-wrap items-center gap-2"><FunilNome nome={funilNome} padrao={`Funil de ${termos.clientes.toLowerCase()}`} editavel={souDono && aba === "funil"} />{souDono && aba === "funil" && <StageManager estagios={listaEstagios} />}</span>} subtitle={<>{souDono ? `Funil de ${termos.clientes.toLowerCase()}` : "Seus contatos"} — {listaContatos.length}{" "} {listaContatos.length === 1 ? "contato" : "contatos"} no total.</>} actions={<><div className="flex items-center gap-2">
           {aba === "funil" && !semCadastroProfissional && (
-            <details className="relative">
-              <summary className="btn shrink-0 cursor-pointer list-none whitespace-nowrap bg-ink px-4 py-2 text-[13px] text-white">+ Novo contato</summary>
-              <form action={criarContato} className="card absolute right-0 top-11 z-30 flex w-[min(92vw,300px)] flex-col gap-2 p-4 shadow-[0_24px_48px_-16px_rgba(20,18,27,0.35)]">
-                <p className="text-[13px] font-extrabold">Novo contato</p>
-                <input name="nome" placeholder="Nome do cliente" required aria-label="Nome do cliente" className="input w-full" />
-                <input name="telefone" placeholder="Telefone (WhatsApp)" required aria-label="Telefone" className="input w-full" />
-                <button type="submit" className="btn btn-primary btn-md justify-center">Salvar contato</button>
-              </form>
-            </details>
+            <NovoContato />
           )}
         </div></>} />
 

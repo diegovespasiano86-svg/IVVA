@@ -13,6 +13,7 @@ import { prepararAnexo, type AnexoPronto } from "./preparar-anexo";
 import Menu from "./menu";
 import Composer from "./composer";
 import RascunhoForm from "./rascunho-form";
+import { AVISO_JANELA } from "@/lib/janela-whatsapp";
 import { alternar, useMarcas } from "./marcas";
 
 export type Mensagem = {
@@ -72,6 +73,7 @@ export default function Chat({
   mensagens,
   rascunho,
   janelaFechada,
+  linkConvite,
   negocioId,
   regraRetorno,
   soHumano,
@@ -84,6 +86,8 @@ export default function Chat({
   mensagens: Mensagem[];
   rascunho: { id: string; texto: string; fontes: string[] } | null;
   janelaFechada: boolean;
+  /** link para o cliente chamar o número do negócio */
+  linkConvite: string | null;
   negocioId: string;
   regraRetorno: string;
   soHumano: boolean;
@@ -204,10 +208,10 @@ export default function Chat({
     setSubindo(null);
   }
 
-  async function copiar(texto: string) {
+  async function copiar(texto: string, feito = "Mensagem copiada") {
     try {
       await navigator.clipboard.writeText(texto);
-      setAviso("Mensagem copiada");
+      setAviso(feito);
     } catch {
       setAviso("Não consegui copiar");
     }
@@ -233,7 +237,7 @@ export default function Chat({
       <div
         className={`${dados ? "hidden lg:flex" : "flex"} relative min-w-0 flex-1 flex-col`}
         onDragOver={(e) => {
-          if (status === "encerrada" || !e.dataTransfer.types.includes("Files")) return;
+          if (status === "encerrada" || janelaFechada || !e.dataTransfer.types.includes("Files")) return;
           e.preventDefault();
           setArrastando(true);
         }}
@@ -243,7 +247,7 @@ export default function Chat({
         onDrop={(e) => {
           e.preventDefault();
           setArrastando(false);
-          if (status !== "encerrada") void escolherArquivos(Array.from(e.dataTransfer.files), false);
+          if (status !== "encerrada" && !janelaFechada) void escolherArquivos(Array.from(e.dataTransfer.files), false);
         }}
       >
         {arrastando && (
@@ -459,10 +463,18 @@ export default function Chat({
             {status === "encerrada" ? (
               <p className="wa-topo flex items-center justify-center px-4 text-center text-[13.5px] text-[var(--wa-fraco)]">Esta conversa foi encerrada. Quando o cliente escrever de novo, ela volta para a lista.</p>
             ) : (
-              <>
-                {janelaFechada && <p className="wa-pilula mx-3 mb-1 !max-w-none">Passaram 24 h da última mensagem do cliente. O WhatsApp só permite modelos aprovados até o cliente responder.</p>}
+              janelaFechada ? (
+                <div className="wa-topo flex flex-col items-center justify-center gap-2 px-4 py-3 text-center text-[13.5px] text-[var(--wa-fraco)]">
+                  <p>{AVISO_JANELA}</p>
+                  {linkConvite && (
+                    <button type="button" className="btn btn-secondary btn-sm" onClick={() => void copiar(linkConvite, "Link copiado")}>
+                      <Copy size={15} /> Copiar link para o cliente me chamar
+                    </button>
+                  )}
+                </div>
+              ) : (
                 <Composer key={id} conversationId={id} enviando={enviando} onEnviar={enviar} onArquivos={(f, doc) => void escolherArquivos(f, doc)} />
-              </>
+              )
             )}
           </div>
         </div>

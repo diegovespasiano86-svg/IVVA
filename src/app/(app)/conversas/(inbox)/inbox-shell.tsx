@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Activity, ArrowLeft, BarChart3, Bot, Check, ChevronDown, Clock, EllipsisVertical, MessagesSquare, Pin, Search, UserRound, X } from "lucide-react";
 import { lerRecebida } from "@/lib/midia-recebida";
 import Menu from "./menu";
+import ListaContatos from "./contatos";
 import { assumirConversa, restaurarBot } from "../actions";
 import { alternar, useMarcas } from "./marcas";
 
@@ -27,7 +28,7 @@ export type InboxItem = {
   soHumano: boolean;
 };
 
-type Filtro = "todas" | "naolidas" | "humano" | "comvoce" | "minhas" | "bot" | "encerrada";
+type Filtro = "todas" | "naolidas" | "humano" | "comvoce" | "minhas" | "bot" | "encerrada" | "contatos";
 
 /** Cliente (ou robô pedindo ajuda) falou por último: a bola está com a equipe. */
 const precisaDeVoce = (i: { status: string; autor: string | null }) => i.status === "humano" && i.autor !== "humano";
@@ -141,6 +142,7 @@ export default function InboxShell({
 
   const FILTROS: { id: Filtro; label: string; n?: number }[] = [
     { id: "todas", label: "Tudo" },
+    { id: "contatos", label: "Contatos" },
     { id: "naolidas", label: "Não lidas", n: contagem.naolidas },
     { id: "humano", label: "Precisam de você", n: contagem.humano },
     { id: "comvoce", label: "Aguardando cliente", n: contagem.comvoce },
@@ -205,12 +207,18 @@ export default function InboxShell({
           {EXPLICA[filtro] && <p className="mt-2 rounded-lg bg-[var(--wa-fundo-chip,rgba(0,0,0,.05))] px-3 py-2 text-[12.5px] leading-snug text-[var(--wa-fraco)]">{EXPLICA[filtro]}</p>}
         </div>
 
+        {filtro === "contatos" ? (
+          <ListaContatos busca={n} aoAbrir={() => { setFiltro("todas"); setQ(""); }} />
+        ) : (
         <ul className="flex-1 overflow-y-auto">
           {visiveis.length === 0 && (
             <li className="px-6 py-14 text-center text-[14px] text-[var(--wa-fraco)]">
               {items.length === 0
                 ? "Nenhuma conversa ainda. Assim que o WhatsApp estiver conectado, elas aparecem aqui."
                 : "Nenhuma conversa encontrada."}
+              <button type="button" onClick={() => setFiltro("contatos")} className="mt-3 block w-full font-semibold text-[var(--wa-acao)]">
+                {n ? "Procurar em Contatos" : "Ver contatos"}
+              </button>
             </li>
           )}
           {visiveis.map((i) => {
@@ -289,6 +297,7 @@ export default function InboxShell({
             );
           })}
         </ul>
+        )}
       </section>
 
       {/* ---- conversa aberta ---- */}
