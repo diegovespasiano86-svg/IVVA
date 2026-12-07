@@ -60,10 +60,11 @@ export const GRUPOS: Record<GrupoId, { titulo: string; opcoes: Opcao[] }> = {
     ],
   },
   despedida: {
-    titulo: "Despedida",
+    titulo: "Como encerrar a conversa",
     opcoes: [
+      { id: "direta", nome: "Direta", texto: "Ao encerrar, despeça-se em uma frase curta e objetiva." },
       { id: "calorosa", nome: "Calorosa", texto: "Ao encerrar, despeça-se com carinho e deixe a porta aberta." },
-      { id: "curta", nome: "Curta", texto: "Ao encerrar, despeça-se em uma frase curta." },
+      { id: "gentil", nome: "Gentil", texto: "Ao encerrar, agradeça a atenção da pessoa e despeça-se com educação e delicadeza." },
       { id: "convite", nome: "Com convite", texto: "Ao encerrar, convide a pessoa a voltar sempre que precisar." },
     ],
   },
@@ -93,8 +94,8 @@ export const GRUPOS: Record<GrupoId, { titulo: string; opcoes: Opcao[] }> = {
     titulo: "Como chamar o cliente",
     opcoes: [
       { id: "primeiro_nome", nome: "Só o primeiro nome", texto: "Trate a pessoa só pelo primeiro nome, nunca pelo sobrenome." },
-      { id: "nome_completo", nome: "Nome e sobrenome", texto: "Trate a pessoa pelo nome e sobrenome, quando souber os dois." },
-      { id: "carinhoso", nome: "Bem amigo", texto: "Trate a pessoa de um jeito bem amigo e carinhoso (como 'querido(a)' ou 'amigo(a)'). Só use termo de gênero quando o nome deixar claro; na dúvida, use o primeiro nome." },
+      { id: "querido", nome: "Querido(a)", texto: "Chame a pessoa de 'querido(a)' em vez de usar o nome (escreva exatamente 'querido(a)', sem adivinhar o gênero)." },
+      { id: "amigo", nome: "Amigo(a)", texto: "Chame a pessoa de 'amigo(a)' em vez de usar o nome (escreva exatamente 'amigo(a)', sem adivinhar o gênero)." },
       { id: "sem_nome", nome: "Sem usar o nome", texto: "Não use o nome da pessoa nas mensagens." },
     ],
   },
@@ -178,7 +179,7 @@ export const POS_VENDA_PADRAO: Record<string, string> = {
 export function aplicarNome(texto: string, nomeCompleto: string | null | undefined, tratamento: string | undefined): string {
   const partes = (nomeCompleto ?? "").trim().split(/\s+/).filter((p) => p && !/\d/.test(p));
   const cap = (s: string) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
-  const nome = tratamento === "sem_nome" ? "" : tratamento === "nome_completo" ? partes.map(cap).join(" ") : cap(partes[0] ?? "");
+  const nome = tratamento === "sem_nome" ? "" : tratamento === "querido" ? "querido(a)" : tratamento === "amigo" ? "amigo(a)" : cap(partes[0] ?? "");
   if (nome) return texto.replace(/\{nome\}/g, nome);
   return texto.replace(/,?\s*\{nome\}/g, "").replace(/\s+([!?.,])/g, "$1");
 }
@@ -208,7 +209,7 @@ export function exemploDoGrupo(g: GrupoId, escolha: string | undefined, nome = "
     case "saudacao":
       return [{ de: "cliente", texto: "Oi" }, { de: "robo", texto: e === "simples" ? "Oi! Como posso ajudar?" : "Boa tarde! Como posso ajudar?" }];
     case "despedida":
-      return [{ de: "cliente", texto: "Era só isso, obrigada" }, { de: "robo", texto: e === "curta" ? "Por nada! Até logo." : e === "convite" ? "Disponha! Quando precisar, é só chamar por aqui." : "Eu que agradeço! Foi um prazer falar com você. Um abraço! 💛" }];
+      return [{ de: "cliente", texto: "Era só isso, obrigada" }, { de: "robo", texto: e === "direta" ? "Por nada! Até logo." : e === "gentil" ? "Agradeço a sua atenção. Fico à disposição sempre que precisar. Tenha um ótimo dia." : e === "convite" ? "Disponha! Quando precisar, é só chamar por aqui." : "Eu que agradeço! Foi um prazer falar com você. Um abraço! 💛" }];
     case "preco":
       return [{ de: "cliente", texto: "Quanto custa?" }, { de: "robo", texto: e === "entender" ? "Para te passar o valor certo, me conta o que você precisa? Assim indico a melhor opção." : "O valor é R$ 80,00. Quer que eu reserve?" }];
     case "complemento":
@@ -223,7 +224,7 @@ export function exemploDoGrupo(g: GrupoId, escolha: string | undefined, nome = "
         { de: "robo", texto: e === "sempre" ? `Pode sim, ${p}! ${p}, prefere de manhã ou à tarde?` : e === "inicio" ? "Pode sim! Prefere de manhã ou à tarde?" : `Pode sim! Prefere de manhã ou à tarde, ${p}?` },
       ];
     case "tratamento":
-      return [{ de: "cliente", texto: "Oi, tudo bem?" }, { de: "robo", texto: e === "nome_completo" ? `Oi, ${nome}! Como posso ajudar?` : e === "carinhoso" ? `Oi, ${p}, querida! 💛 Que bom te ver por aqui. Como posso ajudar?` : e === "sem_nome" ? "Oi! Como posso ajudar?" : `Oi, ${p}! Como posso ajudar?` }];
+      return [{ de: "cliente", texto: "Oi, tudo bem?" }, { de: "robo", texto: e === "querido" ? "Oi, querido(a)! Como posso ajudar?" : e === "amigo" ? "Oi, amigo(a)! Como posso ajudar?" : e === "sem_nome" ? "Oi! Como posso ajudar?" : `Oi, ${p}! Como posso ajudar?` }];
     case "fechamento":
       return [
         { de: "cliente", texto: "Gostei! Como faço para fechar?" },

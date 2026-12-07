@@ -3,6 +3,8 @@ import { createClient } from "@supabase/supabase-js";
 import { sendWhatsAppText } from "@/lib/whatsapp";
 import { podeEnviarAutomatico } from "@/lib/automacao";
 import { enviarResgates } from "@/lib/resgate";
+import { estiloDoTenant } from "@/lib/estilo-tenant";
+import type { Estilo } from "@/lib/estilo-robo";
 import { importarOcupados } from "@/lib/google-agenda";
 import { vigiarPedidos } from "@/lib/pedidos-vigia";
 import {
@@ -59,6 +61,7 @@ async function tratar(request: NextRequest) {
   const linhas = (data ?? []) as LinhaPendente[];
   const resumo = { analisadas: linhas.length, observadas: 0, perguntas: 0, lembretes: 0, avisos: 0, silenciosas: 0, falhas: 0 };
   const inicio = Date.now();
+  const estilos = new Map<string, Estilo>();
 
   async function aplicar(id: string, acao: string, dados: Record<string, unknown> = {}) {
     const { error: e } = await supabase.rpc("robo_humano_aplicar", { p_secret: secret, p_conversation_id: id, p_acao: acao, p_dados: dados });
@@ -91,10 +94,11 @@ async function tratar(request: NextRequest) {
       if (!l.phone_number_id || !l.access_token) continue;
       if (!(await podeEnviarAutomatico(supabase, secret, { tenantId: l.tenant_id, telefone: l.contact_telefone }))) continue;
 
+      const jeito = await estiloDoTenant(supabase, secret, l.tenant_id, estilos);
       const texto =
-        acao === "perguntar_encerrar" ? textoPerguntarEncerrar(l.contact_nome, l.tenant_nome)
-        : acao === "lembrete" ? textoLembrete(l.contact_nome, l.tenant_nome)
-        : textoAvisoEncerramento(l.contact_nome, l.tenant_nome);
+        acao === "perguntar_encerrar" ? textoPerguntarEncerrar(l.contact_nome, l.tenant_nome, jeito)
+        : acao === "lembrete" ? textoLembrete(l.contact_nome, l.tenant_nome, jeito)
+        : textoAvisoEncerramento(l.contact_nome, l.tenant_nome, jeito);
 
       let waId: string | null = null;
       try {

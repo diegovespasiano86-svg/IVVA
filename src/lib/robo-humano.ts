@@ -1,3 +1,4 @@
+import { aplicarNome } from "@/lib/estilo-robo";
 // Observador e relógios do atendimento humano (a ivva acompanha a conversa do administrador).
 // Tudo aqui é PURO e testável, menos observarConversa (chama a IA).
 //
@@ -153,26 +154,41 @@ export function primeiroNome(nome: string | null | undefined) {
   return n.charAt(0).toUpperCase() + n.slice(1);
 }
 
-function saudacao(nome: string | null | undefined) {
-  const n = primeiroNome(nome);
+/** Jeito escolhido pelo dono em Personalidade (opcional): como chamar o cliente e como encerrar. */
+export type JeitoEnvio = { tratamento?: string; despedida?: string };
+
+function chamar(nome: string | null | undefined, j?: JeitoEnvio) {
+  return aplicarNome("{nome}", nome, j?.tratamento ?? "primeiro_nome").trim();
+}
+
+function saudacao(nome: string | null | undefined, j?: JeitoEnvio) {
+  const n = chamar(nome, j);
   return n ? `Olá, ${n}! 😊` : "Olá! 😊";
 }
 
-export function textoPerguntarEncerrar(nome: string | null, empresa: string) {
-  return `${saudacao(nome)} Aqui é a Ivva, agente da ${empresa}. Percebi que o assunto foi finalizado. Tem algo mais em que eu possa ajudar? Posso encerrar nossa conversa?`;
+export function textoPerguntarEncerrar(nome: string | null, empresa: string, j?: JeitoEnvio) {
+  return `${saudacao(nome, j)} Aqui é a Ivva, agente da ${empresa}. Percebi que o assunto foi finalizado. Tem algo mais em que eu possa ajudar? Posso encerrar nossa conversa?`;
 }
 
-export function textoLembrete(nome: string | null, empresa: string) {
-  const n = primeiroNome(nome);
+export function textoLembrete(nome: string | null, empresa: string, j?: JeitoEnvio) {
+  const n = chamar(nome, j);
   return `${n ? `Oi, ${n}!` : "Oi!"} 😊 Aqui é a Ivva, agente da ${empresa}. Ficou alguma dúvida sobre o que conversamos? Se precisar de ajuda para decidir ou responder, é só me chamar por aqui. 💬`;
 }
 
-export function textoAvisoEncerramento(nome: string | null, empresa: string) {
-  return `${saudacao(nome)} Aqui é a Ivva, agente da ${empresa}. Como não recebi mais mensagens, vou encerrar nossa conversa por enquanto. Qualquer dúvida é só chamar! 💬`;
+const FIM_ENCERRAMENTO: Record<string, string> = {
+  direta: "Se precisar, é só chamar.",
+  calorosa: "Foi um prazer falar com você! Qualquer dúvida é só chamar. 💛",
+  gentil: "Agradeço a sua atenção e fico à disposição sempre que precisar.",
+  convite: "Quando quiser voltar, é só mandar uma mensagem por aqui.",
+};
+
+export function textoAvisoEncerramento(nome: string | null, empresa: string, j?: JeitoEnvio) {
+  const fim = FIM_ENCERRAMENTO[j?.despedida ?? ""] ?? "Qualquer dúvida é só chamar! 💬";
+  return `${saudacao(nome, j)} Aqui é a Ivva, agente da ${empresa}. Como não recebi mais mensagens, vou encerrar nossa conversa por enquanto. ${fim}`;
 }
 
-export function textoEncerradaPeloCliente(nome: string | null) {
-  const n = primeiroNome(nome);
+export function textoEncerradaPeloCliente(nome: string | null, j?: JeitoEnvio) {
+  const n = chamar(nome, j);
   return `Por nada${n ? `, ${n}` : ""}! Qualquer coisa é só chamar por aqui 💜`;
 }
 

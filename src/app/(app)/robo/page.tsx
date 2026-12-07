@@ -102,7 +102,7 @@ export default async function RoboPage() {
 
       {pode(perfil, "robo") && <LinkPublico />}
 
-      <div className="card max-w-[1080px] px-5 py-4">
+      <div className="card max-w-[1240px] px-5 py-4">
         <p className="mb-1 text-[14px] font-bold">
           Personalidade do atendimento
         </p>
