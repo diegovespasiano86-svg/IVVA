@@ -9,20 +9,55 @@ export type Segmento = {
   baseConhecimento: string[];
 };
 
-/** Informações de SAC, usadas tanto no nicho "SAC" quanto no "Empresa / fábrica" (que também atende reclamações). */
+/**
+ * Informações de SAC, usadas nos nichos "SAC" e "Empresa / fábrica" (que também atende reclamações).
+ * Cada item traz o assunto e campos [preencha: ...] para o dono completar. Campo não preenchido NÃO é resposta:
+ * o robô é instruído a não citar nem inventar o que ainda está entre colchetes.
+ */
 const SAC_BASE: string[] = [
-  "Ao começar um atendimento, acolha a pessoa, peça o nome e o número do pedido (ou CPF/CNPJ) e pergunte o que aconteceu. Se for problema, peça fotos ou prints quando ajudarem.",
-  "Todo atendimento recebe um número de protocolo. Informe o protocolo ao cliente e o prazo de retorno (ex: resposta em até 1 dia útil) — ajuste para o prazo real da empresa.",
-  "Em reclamações: peça desculpas pelo transtorno, mostre que entendeu o problema e diga o próximo passo. Nunca discuta, culpe o cliente ou prometa reembolso, troca ou indenização sem aprovação da equipe.",
-  "Encaminhe imediatamente para um humano: ameaça de Procon, processo ou exposição nas redes, risco à saúde ou segurança, valores altos, erro de cobrança, ou cliente muito irritado.",
-  "Para consultar um pedido, peça o número do pedido ou o CPF/CNPJ de compra e informe o status e o rastreio. Se não encontrar, registre o caso para a equipe confirmar.",
-  "Troca e devolução: compras feitas fora da loja (internet, telefone) têm direito de arrependimento em até 7 dias corridos após o recebimento. Produto com defeito tem garantia legal (30 dias para não duráveis e 90 dias para duráveis) além da garantia do fabricante — confirmar a política real da empresa.",
-  "Cancelamento: pedidos podem ser cancelados antes do despacho. Depois que o pedido foi enviado, siga o fluxo de devolução — verificar com a equipe.",
-  "Segunda via de boleto, nota fiscal e comprovantes: peça os dados do pedido e encaminhe ao setor responsável se o robô não puder emitir.",
-  "Assistência técnica e garantia do fabricante: informe o prazo, o que cobre e como acionar (pedir número de série e nota fiscal) — ajuste às regras reais.",
-  "Após resolver o atendimento, pergunte se o cliente ficou satisfeito e se pode avaliar o atendimento.",
-  "Canais e horário de atendimento: informar o horário do SAC e que mensagens fora do horário são respondidas no próximo dia útil.",
-  "Se o robô não souber a resposta, seja honesto: registre o caso, informe o protocolo e diga que a equipe retorna no prazo — nunca invente informação sobre pedido, prazo ou política.",
+  "SAC — Canais e horário: o SAC atende por [preencha: WhatsApp, e-mail, telefone, site] de [preencha: dias e horário]. Mensagens fora do horário são registradas e respondidas no próximo dia útil.",
+  "SAC — Protocolo: todo atendimento recebe um número de protocolo, informado ao cliente. Prazo para a primeira resposta: [preencha: ex. até 1 dia útil]. Prazo para resolver: [preencha: ex. até 5 dias úteis].",
+  "SAC — Dados para abrir o atendimento: pedir nome completo, CPF ou CNPJ da compra, número do pedido ou da nota fiscal, e uma descrição do que aconteceu. Quando ajudar, pedir fotos, vídeos ou prints.",
+  "SAC — Como tratar uma reclamação: acolher primeiro, pedir desculpas pelo transtorno, mostrar que entendeu o problema e dizer o próximo passo. Nunca discutir, culpar o cliente nem prometer reembolso, troca ou indenização sem a aprovação de [preencha: cargo ou setor que aprova].",
+  "SAC — Quando passar para um humano na hora: ameaça de Procon, processo ou exposição nas redes sociais, risco à saúde ou à segurança, erro de cobrança, valor acima de [preencha: valor limite], cliente muito irritado ou pedido de falar com responsável.",
+  "SAC — Setor responsável por cada assunto: financeiro/cobrança: [preencha: contato]; logística/entrega: [preencha: contato]; qualidade/produto: [preencha: contato]; comercial: [preencha: contato].",
+  "SAC — Acompanhar pedido: pedir o número do pedido ou o CPF/CNPJ da compra e informar o status e o código de rastreio. Prazo de entrega padrão: [preencha: prazo por região]. Se não encontrar o pedido, registrar o caso para a equipe confirmar.",
+  "SAC — Pedido atrasado: pedir desculpas, conferir o status e informar a nova previsão. Se passar de [preencha: quantos dias de atraso], abrir chamado com a logística e avisar o cliente do prazo de retorno.",
+  "SAC — Pedido com item faltando, errado ou danificado: pedir número do pedido, fotos do produto e da embalagem e abrir o atendimento no mesmo dia. Solução: [preencha: reenvio, troca ou reembolso, conforme a política].",
+  "SAC — Direito de arrependimento: compras feitas fora da loja (internet, telefone) podem ser desfeitas em até 7 dias corridos após o recebimento, conforme o Código de Defesa do Consumidor. Como a empresa processa: [preencha: passo a passo e prazo do reembolso].",
+  "SAC — Produto com defeito: a garantia legal é de 30 dias para produtos não duráveis e 90 dias para duráveis, além da garantia do fabricante: [preencha: prazo e o que cobre]. Para acionar, pedir nota fiscal, fotos e descrição do defeito.",
+  "SAC — Troca e devolução: aceitamos troca quando [preencha: condições, ex. produto lacrado, dentro de X dias]. Frete da devolução por conta de [preencha: empresa ou cliente]. Endereço ou forma de envio: [preencha].",
+  "SAC — Reembolso: o valor volta pela mesma forma de pagamento em até [preencha: prazo]. Não prometer prazo diferente do informado aqui.",
+  "SAC — Cancelamento de pedido: pode ser cancelado antes do despacho. Depois de enviado, seguir o fluxo de devolução. Cancelamento de contrato, plano ou assinatura: [preencha: regra, multa e prazo, se houver].",
+  "SAC — Segunda via e comprovantes: segunda via de boleto, nota fiscal e comprovante de pagamento: [preencha: onde o cliente obtém ou quem envia]. Cobrança indevida ou em duplicidade: abrir chamado para o financeiro e informar o protocolo.",
+  "SAC — Assistência técnica: para acionar, pedir número de série, nota fiscal e descrição do problema. Rede autorizada ou procedimento: [preencha: onde levar ou como enviar]. Prazo médio do reparo: [preencha].",
+  "SAC — Depois de resolver: confirmar com o cliente se o problema foi resolvido e se ele ficou satisfeito. Link ou forma de avaliar o atendimento: [preencha].",
+  "SAC — O que o robô nunca faz: não inventa informação sobre pedido, prazo ou política; não promete o que não está nesta base; não discute com o cliente. Se não souber, registra o caso, informa o protocolo e diz que a equipe retorna no prazo.",
+  "SAC — Perguntas frequentes mais comuns: [preencha: liste as 5 a 10 dúvidas que mais chegam ao SAC, cada uma com a resposta que a equipe dá].",
+];
+
+/** Informações de vendas para empresa/fábrica (pedido, orçamento, frete, revenda). Mesmo padrão de campos a preencher. */
+const VENDAS_EMPRESA_BASE: string[] = [
+  "Vendas — Quem compra: consumidor final, revendedor/lojista ou empresa (CNPJ). Perguntar isso antes de falar preço, pois cada público pode ter condições diferentes. Tabelas existentes: [preencha: varejo, atacado, distribuidor].",
+  "Vendas — O que vendemos: [preencha: linhas de produto e para que servem]. Itens mais vendidos: [preencha]. Itens sob encomenda: [preencha].",
+  "Vendas — Pedido mínimo: [preencha: valor ou quantidade mínima], vendido em [preencha: unidade, caixa, fardo ou palete]. Pedido abaixo do mínimo: [preencha: regra].",
+  "Vendas — Preço e desconto por volume: o robô informa os preços do Catálogo. Descontos por quantidade: [preencha: faixas]. Fora dessas faixas, encaminhar ao comercial — o robô nunca inventa desconto.",
+  "Vendas — Orçamento: coletar produto, quantidade, cidade/CEP de entrega, CNPJ ou CPF, prazo desejado e se é compra única ou recorrente. Depois, encaminhar ao comercial. Retorno do orçamento em [preencha: prazo].",
+  "Vendas — Produto personalizado (marca própria, embalagem, rótulo, medida): [preencha: o que a fábrica faz]. Quantidade mínima: [preencha]. Prazo adicional: [preencha]. Sempre exige orçamento com o comercial.",
+  "Vendas — Prazo de produção e entrega: pronta-entrega em [preencha: prazo]; sob encomenda em [preencha: prazo], contado a partir de [preencha: confirmação do pagamento ou do pedido]. Em datas de alta demanda: [preencha: aviso].",
+  "Vendas — Frete e entrega: modalidades [preencha: CIF, FOB, retirada na fábrica]. Regiões atendidas: [preencha]. Transportadoras: [preencha]. O valor depende de peso e CEP: o robô sempre confirma o CEP antes de informar.",
+  "Vendas — Retirada na fábrica: endereço [preencha], horário [preencha], com agendamento prévio e documento do responsável.",
+  "Vendas — Formas de pagamento: [preencha: Pix, boleto, cartão, transferência]. Parcelamento: [preencha]. Venda a prazo (faturada) para empresas: [preencha: exige análise de crédito? documentos? limite?].",
+  "Vendas — Nota fiscal: emitida em todo pedido. Para empresas, pedir razão social, CNPJ, inscrição estadual e e-mail para a nota.",
+  "Vendas — Depois do pedido: o cliente recebe confirmação, aviso de despacho e código de rastreio. Quem envia: [preencha: setor]. Prazo para enviar o rastreio: [preencha].",
+  "Vendas — Amostras: [preencha: enviamos amostra? gratuita ou paga? para quem? quantas?]. Se não houver política, encaminhar ao comercial.",
+  "Vendas — Visita à fábrica, demonstração ou degustação: [preencha: se oferece], com agendamento prévio. Perguntar dia, número de pessoas e objetivo da visita.",
+  "Vendas — Quero revender: coletar nome, empresa, CNPJ, cidade, tipo de loja e volume mensal estimado. Condições de revenda: [preencha: preço, pedido mínimo, exclusividade por região, material de apoio]. Encaminhar ao [preencha: gerente ou representante da região].",
+  "Vendas — Representantes e distribuidores por região: [preencha: lista de regiões com o nome e o contato de quem atende cada uma].",
+  "Vendas — Informações técnicas do produto: composição, medidas, validade, lote, armazenamento e certificações: [preencha: o que a empresa pode informar]. O robô só informa o que consta na ficha do produto ou no rótulo e nunca promete o que não está nesta base.",
+  "Vendas — Para quem compra em volume: indicar sempre que o preço final e o prazo são confirmados pelo comercial. Horário do comercial: [preencha].",
+  "Vendas — Recompra e relacionamento: depois que o pedido chegou, é possível oferecer reposição ou produtos relacionados, sem insistir. Intervalo comum de recompra: [preencha]. Se o cliente pedir para não receber mensagens, respeitar.",
+  "Vendas — Perguntas frequentes de quem vai comprar: [preencha: as 5 a 10 dúvidas mais comuns antes de fechar, cada uma com a resposta].",
 ];
 
 export const SEGMENTOS: Segmento[] = [
@@ -270,26 +305,8 @@ export const SEGMENTOS: Segmento[] = [
   {
     id: "empresa-fabrica",
     nome: "Empresa / fábrica",
-    descricao: "Vendas, pedidos, revenda e SAC",
-    baseConhecimento: [
-      "Antes de falar preço, descubra quem está comprando: consumidor final, revendedor/lojista ou empresa (CNPJ). Cada um pode ter uma tabela diferente — nunca passe o preço de atacado para consumidor final sem confirmar a política.",
-      "Pedido mínimo: informar o valor ou a quantidade mínima de compra (ex: a partir de R$ 500 ou 20 unidades) e se há múltiplos de caixa/fardo — ajuste para a regra real da fábrica.",
-      "Prazo de produção e entrega: informar o prazo médio (ex: 5 a 10 dias úteis após a confirmação do pagamento) e se o produto é pronta-entrega ou sob encomenda — confirmar o prazo real.",
-      "Para orçamento, colete: produto desejado, quantidade, cidade/CEP de entrega, CNPJ ou CPF e prazo desejado. Com esses dados, encaminhe ao comercial para fechar o valor.",
-      "Pedidos grandes, personalizados (marca própria, embalagem, rótulo) ou fora da tabela precisam de orçamento com o comercial — não prometa preço nem prazo nesses casos.",
-      "Frete: pode ser por conta do cliente (FOB), da fábrica (CIF) ou retirada na fábrica. O valor depende do peso e da região — sempre confirme cidade/CEP antes de informar.",
-      "Formas de pagamento: Pix, boleto e cartão. Venda faturada (a prazo) para empresas costuma depender de análise de crédito — confirmar a política.",
-      "Nota fiscal é emitida em todos os pedidos. Para empresas, pedir razão social, CNPJ e inscrição estadual.",
-      "Depois do despacho, o código de rastreio ou os dados da transportadora são enviados ao cliente.",
-      "Amostras: informar se a fábrica envia amostra, o custo e as condições — se não houver política definida, encaminhar ao comercial.",
-      "Visitas à fábrica e degustação/demonstração só com agendamento prévio — perguntar o dia, o número de pessoas e o objetivo.",
-      "Produto com problema ou avaria no transporte: pedir fotos, número do pedido ou da nota e abrir o atendimento no mesmo dia; troca ou reposição conforme a política da fábrica.",
-      "Se o produto tiver validade, lote ou exigência de armazenamento (alimentos, cosméticos, químicos), informar com clareza e nunca prometer algo que não conste no rótulo ou na ficha do produto.",
-      "Revendedores e distribuidores por região são atendidos pelo comercial — se a pessoa quer revender, colete nome, empresa, cidade e volume mensal estimado e encaminhe.",
-      "Horário comercial padrão; pedidos feitos fora do horário são registrados e respondidos no próximo dia útil.",
-      ...SAC_BASE,
-      "Atendimento de pós-venda também é oportunidade de venda: depois de resolver o problema, e só se o cliente estiver satisfeito, apresente com naturalidade produtos relacionados ou uma recompra. Com cliente irritado, não ofereça nada.",
-    ],
+    descricao: "Vendas, pedidos, revenda e SAC completos",
+    baseConhecimento: [...VENDAS_EMPRESA_BASE, ...SAC_BASE],
   },
   {
     id: "sac",
