@@ -23,8 +23,6 @@ const TICKET_REFERENCIA: Record<string, number> = {
   restaurante: 60,
   "servicos-gerais": 200,
   floricultura: 120,
-  "empresa-fabrica": 500,
-  sac: 150,
   outro: 150,
 };
 
