@@ -21,6 +21,7 @@ import { gerarRespostaAdmin } from "@/lib/admin-ai";
 import { consumirConversaIA } from "@/lib/uso-ia";
 import { verifyPin } from "@/lib/pin";
 import { ehConfirmacaoEncerramento, textoEncerradaPeloCliente } from "@/lib/robo-humano";
+import { estiloDoTenant } from "@/lib/estilo-tenant";
 import { transcreverAudio } from "@/lib/transcricao";
 import { gerarFala } from "@/lib/fala";
 import { vozDoNegocio } from "@/lib/vozes";
@@ -995,7 +996,7 @@ async function processarMensagem(params: {
   });
   const enc = respEnc as { pendente?: boolean; confirma?: boolean } | null;
   if (enc?.pendente && enc.confirma) {
-    const texto = textoEncerradaPeloCliente(resultado.contact_nome);
+    const texto = textoEncerradaPeloCliente(resultado.contact_nome, await estiloDoTenant(supabase, internalSecret, resultado.tenant_id));
     let waIdEnc: string | null = null;
     try {
       const r = await sendWhatsAppText(creds, waId, texto);

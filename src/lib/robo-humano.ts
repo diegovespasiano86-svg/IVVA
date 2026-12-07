@@ -189,7 +189,13 @@ export function textoAvisoEncerramento(nome: string | null, empresa: string, j?:
 
 export function textoEncerradaPeloCliente(nome: string | null, j?: JeitoEnvio) {
   const n = chamar(nome, j);
-  return `Por nada${n ? `, ${n}` : ""}! Qualquer coisa é só chamar por aqui 💜`;
+  const fim: Record<string, string> = {
+    direta: "Até logo.",
+    calorosa: "Foi um prazer falar com você! Qualquer coisa é só chamar por aqui 💜",
+    gentil: "Agradeço a sua atenção e fico à disposição sempre que precisar. Tenha um ótimo dia.",
+    convite: "Quando quiser voltar, é só mandar uma mensagem por aqui.",
+  };
+  return `Por nada${n ? `, ${n}` : ""}! ${fim[j?.despedida ?? ""] ?? "Qualquer coisa é só chamar por aqui 💜"}`;
 }
 
 // ---------- resposta do cliente à pergunta "posso encerrar?" ----------
