@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Volume2, VolumeX } from "lucide-react";
 
 const CHAVE = "ivva-som-mensagem";
@@ -23,27 +23,45 @@ function ler(): boolean {
   }
 }
 
-/** Dois toques curtos e suaves, no estilo de aviso de mensagem. Som criado aqui mesmo, sem arquivo. */
-function tocar(ctxRef: { current: AudioContext | null }) {
+type Nota = { t: number; f: number; d?: number; tipo?: OscillatorType; v?: number };
+export const SONS: { id: string; nome: string; notas: Nota[] }[] = [
+  { id: "pop", nome: "Pop", notas: [{ t: 0, f: 660, d: 0.12, v: 0.32 }, { t: 0.09, f: 990, d: 0.16, v: 0.3 }] },
+  { id: "gota", nome: "Gota", notas: [{ t: 0, f: 1400, d: 0.16, v: 0.3 }, { t: 0.05, f: 900, d: 0.22, v: 0.22 }] },
+  { id: "sino", nome: "Sino", notas: [{ t: 0, f: 1318, d: 0.7, v: 0.22 }, { t: 0, f: 2637, d: 0.45, v: 0.08 }] },
+  { id: "campainha", nome: "Campainha", notas: [{ t: 0, f: 784, d: 0.35, v: 0.26 }, { t: 0.32, f: 622, d: 0.5, v: 0.26 }] },
+  { id: "subida", nome: "Subida", notas: [{ t: 0, f: 523, d: 0.14, v: 0.26 }, { t: 0.11, f: 659, d: 0.14, v: 0.26 }, { t: 0.22, f: 784, d: 0.24, v: 0.28 }] },
+  { id: "suave", nome: "Suave", notas: [{ t: 0, f: 523, d: 0.6, v: 0.16 }, { t: 0, f: 659, d: 0.6, v: 0.14 }, { t: 0, f: 784, d: 0.6, v: 0.12 }] },
+];
+const CHAVE_SOM = "ivva-som-mensagem-tipo";
+
+function lerTipo(): string {
+  try {
+    const v = localStorage.getItem(CHAVE_SOM);
+    return SONS.some((x) => x.id === v) ? (v as string) : "pop";
+  } catch {
+    return "pop";
+  }
+}
+
+/** Sons criados aqui mesmo, sem arquivo. */
+function tocar(ctxRef: { current: AudioContext | null }, id: string = lerTipo()) {
   try {
     const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!AC) return;
     const ctx = (ctxRef.current ??= new AC());
     if (ctx.state === "suspended") void ctx.resume();
-    [
-      { t: 0, f: 784 },
-      { t: 0.13, f: 1047 },
-    ].forEach(({ t, f }) => {
+    const som = SONS.find((x) => x.id === id) ?? SONS[0];
+    som.notas.forEach(({ t, f, d = 0.2, tipo = "sine", v = 0.28 }) => {
       const o = ctx.createOscillator();
       const g = ctx.createGain();
-      o.type = "sine";
+      o.type = tipo;
       o.frequency.value = f;
       g.gain.setValueAtTime(0.0001, ctx.currentTime + t);
-      g.gain.exponentialRampToValueAtTime(0.28, ctx.currentTime + t + 0.015);
-      g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + t + 0.22);
+      g.gain.exponentialRampToValueAtTime(v, ctx.currentTime + t + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + t + d);
       o.connect(g).connect(ctx.destination);
       o.start(ctx.currentTime + t);
-      o.stop(ctx.currentTime + t + 0.24);
+      o.stop(ctx.currentTime + t + d + 0.02);
     });
   } catch {
     /* sem som neste aparelho */
@@ -56,10 +74,15 @@ function tocar(ctxRef: { current: AudioContext | null }) {
  */
 export default function SomMensagem() {
   const ligado = useSyncExternalStore(assinar, ler, () => true);
+  const tipo = useSyncExternalStore(assinar, lerTipo, () => "pop");
+  const [menu, setMenu] = useState(false);
+  const caixa = useRef<HTMLDivElement>(null);
   const ctx = useRef<AudioContext | null>(null);
   const ultimo = useRef<string | null | undefined>(undefined);
   const ligadoRef = useRef(ligado);
-  ligadoRef.current = ligado;
+  useEffect(() => {
+    ligadoRef.current = ligado;
+  }, [ligado]);
 
   // Navegadores só liberam som depois de um toque na página: destrava no primeiro.
   useEffect(() => {
@@ -102,6 +125,20 @@ export default function SomMensagem() {
     };
   }, []);
 
+  useEffect(() => {
+    if (!menu) return;
+    const fora = (e: MouseEvent) => {
+      if (caixa.current && !caixa.current.contains(e.target as Node)) setMenu(false);
+    };
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setMenu(false);
+    document.addEventListener("mousedown", fora);
+    window.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("mousedown", fora);
+      window.removeEventListener("keydown", esc);
+    };
+  }, [menu]);
+
   const alternar = useCallback(() => {
     const novo = !ligadoRef.current;
     try {
@@ -111,16 +148,44 @@ export default function SomMensagem() {
     if (novo) tocar(ctx);
   }, []);
 
+  const escolher = (id: string) => {
+    try {
+      localStorage.setItem(CHAVE_SOM, id);
+      localStorage.setItem(CHAVE, "1");
+    } catch {}
+    window.dispatchEvent(new Event(EVENTO));
+    tocar(ctx, id);
+  };
+
   return (
-    <button
-      type="button"
-      onClick={alternar}
-      aria-pressed={ligado}
-      aria-label={ligado ? "Som de mensagem nova ligado. Clique para desligar" : "Som de mensagem nova desligado. Clique para ligar"}
-      title={ligado ? "Som de mensagem nova: ligado" : "Som de mensagem nova: desligado"}
-      className="flex h-9 w-9 items-center justify-center rounded-lg text-white/80 hover:bg-white/10"
-    >
-      {ligado ? <Volume2 size={19} /> : <VolumeX size={19} />}
-    </button>
+    <div ref={caixa} className="relative">
+      <button
+        type="button"
+        onClick={() => setMenu((m) => !m)}
+        aria-haspopup="menu"
+        aria-expanded={menu}
+        aria-label={ligado ? "Som de mensagem nova ligado. Abrir opções" : "Som de mensagem nova desligado. Abrir opções"}
+        title={ligado ? "Som de mensagem nova: ligado" : "Som de mensagem nova: desligado"}
+        className="flex h-9 w-9 items-center justify-center rounded-lg text-white/80 hover:bg-white/10"
+      >
+        {ligado ? <Volume2 size={19} /> : <VolumeX size={19} />}
+      </button>
+      {menu && (
+        <div role="menu" className="absolute right-0 top-10 z-[65] w-[230px] rounded-2xl border border-border bg-surface p-1.5 text-left text-ink shadow-[0_24px_48px_-16px_rgba(20,18,27,0.45)]">
+          <button type="button" role="menuitemcheckbox" aria-checked={ligado} onClick={alternar} className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-[13.5px] font-bold hover:bg-surface-soft">
+            Som de mensagem nova
+            <span className={`rounded-full px-2 py-0.5 text-[11.5px] ${ligado ? "bg-[#d9f5ec] text-[#0b6b53]" : "bg-surface-soft text-ink-soft"}`}>{ligado ? "Ligado" : "Desligado"}</span>
+          </button>
+          <div className="my-1 border-t border-border" />
+          <p className="px-3 pb-1 pt-0.5 text-[12px] font-semibold text-ink-soft">Escolha o som (toca ao clicar)</p>
+          {SONS.map((s) => (
+            <button key={s.id} type="button" role="menuitemradio" aria-checked={tipo === s.id} onClick={() => escolher(s.id)} className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-[13.5px] font-semibold hover:bg-surface-soft">
+              {s.nome}
+              {tipo === s.id && <span aria-hidden="true">✓</span>}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
