@@ -4,6 +4,7 @@ import Link from "next/link";
 
 import { startTransition, useActionState, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { createPortal } from "react-dom";
 import { CHAVE_TEXTO_COLADO, TEXTO_PARA_ORGANIZAR } from "../base-conhecimento/evento-organizar";
 import { atualizarIdentidadeAssistente } from "./actions";
 import EscolhaVoz from "./escolha-voz";
@@ -154,6 +155,18 @@ export default function AssistantForm({
     }));
   }, [foco, presetAtivo, nome, negocio, qg, uf, est]);
   const painel = useRef<HTMLDivElement>(null);
+  const coluna = useRef<HTMLElement>(null);
+  // O cartão da página tem um filtro de desfoque, que faz "fixed" virar "solto". No computador o quadro sai do cartão (portal) e fica fixo na tela.
+  const [pos, setPos] = useState<{ left: number } | null>(null);
+  useEffect(() => {
+    const medir = () => {
+      const r = coluna.current?.getBoundingClientRect();
+      setPos(r && window.innerWidth >= 1024 ? { left: Math.round(r.left) } : null);
+    };
+    medir();
+    window.addEventListener("resize", medir);
+    return () => window.removeEventListener("resize", medir);
+  }, []);
   useEffect(() => {
     const el = painel.current?.querySelector<HTMLElement>(`[data-bloco="${foco}"]`);
     el?.scrollIntoView({ block: "nearest", behavior: "smooth" });
@@ -379,8 +392,10 @@ export default function AssistantForm({
       </div>
 
       {/* A página rola dentro de um contêiner que impede o "sticky": no computador o quadro fica fixo e acompanha a rolagem. */}
-      <aside aria-label="Exemplo de como fica">
-        <div ref={painel} className="flex flex-col gap-1.5 rounded-[12px] bg-surface-soft p-3.5 lg:fixed lg:top-[76px] lg:max-h-[calc(100vh-96px)] lg:w-[330px] lg:overflow-auto">
+      <aside ref={coluna} aria-label="Exemplo de como fica">
+        {(() => {
+          const quadro = (
+        <div ref={painel} style={pos ? { position: "fixed", top: 76, left: pos.left, width: 330, maxHeight: "calc(100vh - 96px)", overflow: "auto", zIndex: 5 } : undefined} className="flex flex-col gap-1.5 rounded-[12px] bg-surface-soft p-3.5">
           <p className="text-[11px] font-bold uppercase tracking-wide text-ink-faint">Assim fica</p>
           <p className="text-[11.5px] text-ink-faint">A conversa vai ganhando personalidade conforme você escolhe.</p>
           {foco === "quebra_gelo" && (
@@ -411,6 +426,9 @@ export default function AssistantForm({
             <Link href="/robo/simulador" className="font-bold text-purple">Testar com a IA de verdade</Link>
           </p>
         </div>
+          );
+          return pos ? createPortal(quadro, document.body) : quadro;
+        })()}
       </aside>
     </form>
   );
