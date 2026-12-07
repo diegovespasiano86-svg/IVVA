@@ -60,6 +60,10 @@ export default function ProdutoForm({ tenantId, estoqueLiberado, termos }: { ten
     });
   }
 
+  function usarComoCapa(n: number) {
+    setFotos((l) => [l[n], ...l.filter((_, i) => i !== n)]);
+  }
+
   function trocarEditada(n: number, arquivo: File) {
     setFotos((l) => l.map((f, i) => {
       if (i !== n) return f;
@@ -135,13 +139,13 @@ export default function ProdutoForm({ tenantId, estoqueLiberado, termos }: { ten
             {fotos.length > 0 && (
               <div className="mt-2 flex gap-2">
                 {fotos.map((f, n) => (
-                  <div key={f.url} className="relative">
+                  <div key={f.url} className="relative rounded-[8px]">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={f.url} alt={`Foto ${n + 1}`} className="h-14 w-14 rounded-[8px] border border-border object-cover" />
-                    <AcoesFoto tamanho="sm" rotulo={`a foto ${n + 1}`} aoEditar={() => setEditando(n)} aoExcluir={() => tirar(n)} />
+                    <img src={f.url} alt={`Foto ${n + 1}`} className="h-16 w-16 rounded-[8px] border border-border object-cover" />
+                    <AcoesFoto tamanho="sm" capa={n === 0} aoCapa={() => usarComoCapa(n)} rotulo={`a foto ${n + 1}`} aoEditar={() => setEditando(n)} aoExcluir={() => tirar(n)} />
                   </div>
                 ))}
-                {fotos.length < LIMITES.item.foto && <button type="button" aria-label="Mais uma foto" onClick={() => input.current?.click()} className="h-14 w-14 rounded-[8px] border-2 border-dashed border-border text-[18px] text-ink-faint hover:border-purple hover:text-purple">+</button>}
+                {fotos.length < LIMITES.item.foto && <button type="button" aria-label="Mais uma foto" onClick={() => input.current?.click()} className="h-16 w-16 rounded-[8px] border-2 border-dashed border-border text-[18px] text-ink-faint hover:border-purple hover:text-purple">+</button>}
               </div>
             )}
             <input ref={input} type="file" hidden multiple accept="image/jpeg,image/png,image/webp" onChange={(e) => { const l = Array.from(e.target.files ?? []); e.target.value = ""; void escolher(l); }} />

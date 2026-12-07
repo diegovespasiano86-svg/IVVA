@@ -8,7 +8,7 @@ import { Dica } from "@/components/dica";
 import { createClient } from "@/lib/supabase/client";
 import { LIMITES, MAX_ENVIO_POR_RESPOSTA, MAX_TOTAL_MB, MAX_VIDEO_MB, REGRAS_PADRAO, SITUACOES, type Regras, type Situacao, type TipoMidia } from "@/lib/midias";
 import EditorFoto, { AcoesFoto } from "@/components/editor-foto";
-import { apagarArquivo, baixarFoto, enviarArquivos, trocarFoto } from "@/lib/midias-envio";
+import { apagarArquivo, definirCapa, baixarFoto, enviarArquivos, trocarFoto } from "@/lib/midias-envio";
 
 export type Item = { id: string; nome: string; categoria: string | null; preco: number };
 type Area = "empresa" | "produtos" | "videos" | "geral";
@@ -162,6 +162,11 @@ export default function PainelMidias({ tenantId, itens, arquivos, itemInicial, r
     router.refresh();
   }
 
+  async function capa(a: Arquivo) {
+    if (!(await definirCapa(a.id))) erroEm("geral", ["Não consegui trocar a capa agora. Tente de novo."]);
+    router.refresh();
+  }
+
   async function abrirEditor(a: Arquivo) {
     const fonte = await baixarFoto(a.path);
     if (fonte) setEditando({ arquivo: a, fonte });
@@ -196,7 +201,7 @@ export default function PainelMidias({ tenantId, itens, arquivos, itemInicial, r
           ) : (
             <video src={`${a.url}#t=0.1`} controls preload="metadata" className="h-full w-full object-cover" />
           )}
-          {a.tipo === "foto" && <AcoesFoto rotulo={titulo} confirmando={confirmar === a.id} aoEditar={() => void abrirEditor(a)} aoExcluir={() => (confirmar === a.id ? void apagar(a) : setConfirmar(a.id))} />}
+          {a.tipo === "foto" && <AcoesFoto capa={a.itemId ? fotos.find((x) => x.itemId === a.itemId)?.id === a.id : false} aoCapa={a.itemId ? () => void capa(a) : undefined} rotulo={titulo} confirmando={confirmar === a.id} aoEditar={() => void abrirEditor(a)} aoExcluir={() => (confirmar === a.id ? void apagar(a) : setConfirmar(a.id))} />}
         </div>
         <figcaption className="mt-1">
           <p className="truncate text-[12px] font-bold" title={titulo}>{titulo}</p>

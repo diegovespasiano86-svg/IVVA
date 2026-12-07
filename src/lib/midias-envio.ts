@@ -91,6 +91,12 @@ export async function trocarFoto(tenantId: string, antiga: { id: string; path: s
   return null;
 }
 
+/** A capa é a primeira foto do item: aparece no Catálogo e é a primeira que o robô envia. */
+export async function definirCapa(id: string): Promise<boolean> {
+  const { data, error } = await createClient().rpc("midia_definir_capa", { p_id: id });
+  return !error && data === true;
+}
+
 /** Baixa a foto salva para abrir no editor. */
 export async function baixarFoto(path: string): Promise<Blob | null> {
   const { data } = await createClient().storage.from(BUCKET_MIDIAS).download(path);

@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Crop, Pencil, RotateCw, Undo2, X, ZoomIn, ZoomOut } from "lucide-react";
+import { Check, Crop, Pencil, RotateCw, Star, Undo2, X, ZoomIn, ZoomOut } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Portal from "@/components/portal";
 
@@ -223,12 +223,27 @@ export default function EditorFoto({ fonte, titulo = "Editar foto", aoSalvar, ao
   );
 }
 
-/** Os dois botões redondos no canto de baixo da foto: lápis (editar) e X (excluir). */
-export function AcoesFoto({ aoEditar, aoExcluir, confirmando, rotulo = "foto", tamanho = "md" }: { aoEditar?: () => void; aoExcluir: () => void; confirmando?: boolean; rotulo?: string; tamanho?: "sm" | "md" }) {
+/** Botões redondos no canto de baixo da foto: estrela (capa), lápis (editar) e X (excluir).
+ *  Com `aoCapa`, a foto escolhida ganha contorno e o selo "Capa". */
+export function AcoesFoto({ aoEditar, aoExcluir, aoCapa, capa, confirmando, rotulo = "foto", tamanho = "md" }: { aoEditar?: () => void; aoExcluir: () => void; aoCapa?: () => void; capa?: boolean; confirmando?: boolean; rotulo?: string; tamanho?: "sm" | "md" }) {
   const botao = tamanho === "sm" ? "h-5 w-5" : "h-7 w-7";
   const icone = tamanho === "sm" ? 11 : 14;
   return (
-    <div className="absolute bottom-1 right-1 z-10 flex gap-1">
+    <>
+    {aoCapa && capa && (
+      <>
+        <span aria-hidden="true" className="pointer-events-none absolute inset-0 rounded-[inherit] ring-[3px] ring-inset ring-purple" />
+        <span title="Capa: é a primeira foto que o cliente recebe" className={`pointer-events-none absolute left-1 top-1 z-10 flex items-center gap-0.5 rounded-full bg-purple font-extrabold text-white shadow ${tamanho === "sm" ? "px-1.5 text-[9px]" : "px-2 py-0.5 text-[10.5px]"}`}>
+          <Star size={tamanho === "sm" ? 8 : 10} fill="currentColor" aria-hidden="true" /> Capa
+        </span>
+      </>
+    )}
+    <div className={`absolute bottom-1 right-1 z-10 flex ${tamanho === "sm" ? "gap-0.5" : "gap-1"}`}>
+      {aoCapa && !confirmando && (
+        <button type="button" onClick={(e) => { e.stopPropagation(); if (!capa) aoCapa(); }} aria-pressed={Boolean(capa)} aria-label={capa ? `Capa atual: ${rotulo}` : `Usar como capa: ${rotulo}`} title={capa ? "Esta é a capa: a primeira foto que o cliente recebe" : "Usar como capa (primeira foto enviada)"} className={`flex ${botao} items-center justify-center rounded-full text-white shadow transition-transform hover:scale-110 ${capa ? "bg-purple" : "bg-black/70 hover:bg-purple"}`}>
+          <Star size={icone} fill={capa ? "currentColor" : "none"} aria-hidden="true" />
+        </button>
+      )}
       {aoEditar && (
         <button type="button" onClick={(e) => { e.stopPropagation(); aoEditar(); }} aria-label={`Editar ${rotulo}: cortar e centralizar`} title="Editar: cortar e centralizar" className={`flex ${botao} items-center justify-center rounded-full bg-black/70 text-white shadow transition-transform hover:scale-110 hover:bg-purple`}>
           <Pencil size={icone} aria-hidden="true" />
@@ -238,5 +253,6 @@ export function AcoesFoto({ aoEditar, aoExcluir, confirmando, rotulo = "foto", t
         <X size={icone} aria-hidden="true" />{confirmando && "Excluir?"}
       </button>
     </div>
+    </>
   );
 }

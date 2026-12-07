@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { LIMITES } from "@/lib/midias";
 import EditorFoto, { AcoesFoto } from "@/components/editor-foto";
-import { apagarArquivo, baixarFoto, enviarArquivos, trocarFoto } from "@/lib/midias-envio";
+import { apagarArquivo, baixarFoto, definirCapa, enviarArquivos, trocarFoto } from "@/lib/midias-envio";
 
 export type FotoItem = { id: string; path: string; url: string };
 
@@ -28,13 +28,17 @@ function useEnvio(tenantId: string, itemId: string, fotos: FotoItem[]) {
     if (!(await apagarArquivo(f))) setErros(["Não consegui apagar agora. Tente de novo."]);
     router.refresh();
   }
+  async function capa(f: FotoItem) {
+    setErros((await definirCapa(f.id)) ? [] : ["Não consegui trocar a capa agora. Tente de novo."]);
+    router.refresh();
+  }
   async function trocar(f: FotoItem, editada: File) {
     const falha = await trocarFoto(tenantId, f, editada);
     if (falha) throw new Error(falha);
     setErros([]);
     router.refresh();
   }
-  return { enviando, erros, setErros, enviar, apagar, trocar };
+  return { enviando, erros, setErros, enviar, apagar, trocar, capa };
 }
 
 /** Quadradinho da lista do catálogo: mostra a foto, ou "Foto não disponível" com um clique para enviar. */
@@ -65,7 +69,7 @@ export function MiniaturaProduto({ tenantId, itemId, nome, fotos, podeEnviar, ao
 /** Fotos do item dentro da edição: enviar, editar (cortar/centralizar) e excluir. */
 export function FotosDoItem({ tenantId, itemId, fotos }: { tenantId: string; itemId: string; fotos: FotoItem[] }) {
   const input = useRef<HTMLInputElement>(null);
-  const { enviando, erros, setErros, enviar, apagar, trocar } = useEnvio(tenantId, itemId, fotos);
+  const { enviando, erros, setErros, enviar, apagar, trocar, capa } = useEnvio(tenantId, itemId, fotos);
   const [confirmar, setConfirmar] = useState<string | null>(null);
   const [editando, setEditando] = useState<{ foto: FotoItem; fonte: Blob } | null>(null);
   async function abrirEditor(f: FotoItem) {
@@ -75,13 +79,13 @@ export function FotosDoItem({ tenantId, itemId, fotos }: { tenantId: string; ite
   }
   return (
     <div className="w-full">
-      <p className="mb-1.5 text-[12.5px] font-bold">Fotos ({fotos.length} de {LIMITES.item.foto}) <span className="font-normal text-ink-soft">· o robô manda ao cliente</span></p>
+      <p className="mb-1.5 text-[12.5px] font-bold">Fotos ({fotos.length} de {LIMITES.item.foto}) <span className="font-normal text-ink-soft">· o robô manda ao cliente, começando pela capa (estrela)</span></p>
       <div className="flex flex-wrap gap-2">
         {fotos.map((f, n) => (
-          <div key={f.id} className="relative h-[96px] w-[96px]">
+          <div key={f.id} className="relative h-[96px] w-[96px] rounded-[12px]">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={f.url} alt={`Foto ${n + 1}`} className="h-[96px] w-[96px] rounded-[12px] border border-border object-cover" />
-            <AcoesFoto rotulo={`a foto ${n + 1}`} confirmando={confirmar === f.id} aoEditar={() => void abrirEditor(f)} aoExcluir={() => (confirmar === f.id ? void apagar(f) : setConfirmar(f.id))} />
+            <AcoesFoto capa={n === 0} aoCapa={() => void capa(f)} rotulo={`a foto ${n + 1}`} confirmando={confirmar === f.id} aoEditar={() => void abrirEditor(f)} aoExcluir={() => (confirmar === f.id ? void apagar(f) : setConfirmar(f.id))} />
           </div>
         ))}
         {fotos.length < LIMITES.item.foto && (
