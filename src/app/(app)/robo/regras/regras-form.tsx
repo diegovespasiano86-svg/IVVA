@@ -1,9 +1,11 @@
 "use client";
 
 import { startTransition, useActionState, useState } from "react";
+import { TONS_QUEBRA_GELO } from "@/lib/quebra-gelo";
 import { duracao, emUnidade, FATOR, type UnidadeRetorno } from "@/lib/regra-retorno";
 import { salvarRegras } from "./actions";
 import Funil, { regrasIniciais, type Estagio, type VendaModo } from "./funil";
+import QuebraGeloSecao, { type EstadoQuebraGelo } from "./quebra-gelo-secao";
 import { Atendimento, Chama, Encerramento, Horario, maisInicial, Resgate, type Mais } from "./mais";
 
 type Salvo = {
@@ -53,6 +55,9 @@ export default function RegrasForm({
   agenda,
   horarioNegocio = null,
   linkHorario = "/calendario",
+  quebraGelo,
+  assistente = "",
+  negocio = "",
 }: {
   salvo: Salvo;
   estagios: Estagio[];
@@ -60,6 +65,9 @@ export default function RegrasForm({
   /** o horário do negócio, já resumido; com ele, o robô segue esse horário (o único lugar do horário) */
   horarioNegocio?: string | null;
   linkHorario?: string;
+  quebraGelo: EstadoQuebraGelo;
+  assistente?: string;
+  negocio?: string;
 }) {
   const [resultado, acao, salvando] = useActionState(salvarRegras, undefined);
   const inicial = emUnidade(salvo?.volta_minutos ?? 30);
@@ -73,6 +81,7 @@ export default function RegrasForm({
     pedir_instagram: salvo?.pedir_instagram_primeiro_contato ?? false,
     usa_empresa: salvo?.usa_empresa ?? false,
   });
+  const [qg, setQg] = useState<EstadoQuebraGelo>(quebraGelo);
   const [funilAtivo, setFunilAtivo] = useState(Boolean(salvo?.funil_regras));
   const [venda, setVenda] = useState<VendaModo>((salvo?.venda_modo as VendaModo) ?? "ok");
   const [regras, setRegras] = useState(() => regrasIniciais(estagios, salvo?.funil_regras));
@@ -116,6 +125,7 @@ export default function RegrasForm({
       ? `Depois que você atende, o robô volta quando o cliente escrever após ${duracao(numero, unidade)} sem resposta sua, ou quando você clicar em Robô.`
       : "Depois que você atende, o robô só volta quando você clicar em Robô na conversa.",
     `Guarda no CRM: telefone, ${d.coletar_nome ? "nome e sobrenome" : "nome do WhatsApp"}${d.usa_empresa ? ", empresa" : ""}${d.coletar_origem ? ", como conheceu" : ""}${d.pedir_email ? ", e-mail" : ""}${d.pedir_instagram ? ", Instagram" : ""}.`,
+    qg.ativo ? `Começa a conversa com ${qg.mensagens === 1 ? "1 mensagem" : `${qg.mensagens} mensagens`} de quebra-gelo, no jeito ${TONS_QUEBRA_GELO.find((t) => t.id === qg.tom)?.nome.toLowerCase()}.` : "Vai direto ao assunto, sem quebra-gelo.",
     funilAtivo
       ? `${{ ok: "O robô vende e você confirma cada venda", auto: "O robô vende e marca a venda sozinho", nao: "O robô não vende: passa o cliente para você" }[venda]}. Os cartões andam pelas suas regras.`
       : "Funil no automático: primeira mensagem na 2ª coluna e horário marcado na última.",
@@ -228,6 +238,8 @@ export default function RegrasForm({
           </div>
         </div>
       </section>
+
+      <QuebraGeloSecao v={qg} mudar={(m) => setQg((a) => ({ ...a, ...m }))} assistente={assistente} negocio={negocio} />
 
       <Funil estagios={estagios} ativo={funilAtivo} setAtivo={setFunilAtivo} venda={venda} setVenda={setVenda} regras={regras} setRegras={setRegras} />
 

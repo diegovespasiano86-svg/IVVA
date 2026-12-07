@@ -17,9 +17,6 @@ export async function atualizarIdentidadeAssistente(
   const antecedenciaBruta = Number(String(formData.get("antecedencia_minima_horas") ?? "0").replace(",", "."));
   const antecedenciaHoras = Number.isFinite(antecedenciaBruta) ? Math.min(720, Math.max(0, Math.round(antecedenciaBruta))) : 0;
   const timbre = acharVoz(formData.get("voz_timbre")) ?? acharVoz("nova")!;
-  const quebraGeloAtivo = formData.get("quebra_gelo_ativo") === "on";
-  const quebraGeloMsgs = [1, 2, 3].includes(Number(formData.get("quebra_gelo_msgs"))) ? Number(formData.get("quebra_gelo_msgs")) : 1;
-  const quebraGeloTom = ["caloroso", "animado", "discreto", "formal", "humorado"].includes(String(formData.get("quebra_gelo_tom"))) ? String(formData.get("quebra_gelo_tom")) : "caloroso";
   const regrasTexto = String(formData.get("regras") ?? "");
   const regras = regrasTexto
     .split("\n")
@@ -43,6 +40,10 @@ export async function atualizarIdentidadeAssistente(
     return "Só o dono do negócio pode configurar o atendimento.";
   }
 
+  // O quebra-gelo é escolhido em Regras do robô: salvar a personalidade não pode apagar essa escolha.
+  const { data: atual } = await supabase.from("tenants").select("identidade_assistente").eq("id", perfil.tenant_id).maybeSingle();
+  const quebraGelo = (atual?.identidade_assistente as { quebra_gelo?: unknown } | null)?.quebra_gelo;
+
   const { error } = await supabase
     .from("tenants")
     .update({
@@ -54,7 +55,7 @@ export async function atualizarIdentidadeAssistente(
         voz: timbre.genero,
         voz_timbre: timbre.id,
         regras,
-        quebra_gelo: { ativo: quebraGeloAtivo, mensagens: quebraGeloMsgs, tom: quebraGeloTom },
+        ...(quebraGelo ? { quebra_gelo: quebraGelo } : {}),
       },
     })
     .eq("id", perfil.tenant_id);

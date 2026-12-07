@@ -35,6 +35,16 @@ export async function salvarRegras(_prev: string | undefined, formData: FormData
   const resgateAte = entre(mais.resgate_ate, 1, 24, 20);
   if (resgateAte <= resgateDe) return "No resgate, a hora final precisa ser depois da inicial.";
 
+  // Quebra-gelo: mora na identidade do robô (junto do nome e do tom). Mescla sem apagar o resto.
+  const qgTom = ["caloroso", "animado", "discreto", "formal", "humorado"].includes(String(formData.get("quebra_gelo_tom"))) ? String(formData.get("quebra_gelo_tom")) : "caloroso";
+  const qgMsgs = [1, 2, 3].includes(Number(formData.get("quebra_gelo_msgs"))) ? Number(formData.get("quebra_gelo_msgs")) : 1;
+  const { data: tenantAtual } = await supabase.from("tenants").select("identidade_assistente").eq("id", perfil.tenant_id).maybeSingle();
+  const { error: erroQg } = await supabase
+    .from("tenants")
+    .update({ identidade_assistente: { ...((tenantAtual?.identidade_assistente as object | null) ?? {}), quebra_gelo: { ativo: marcado("quebra_gelo_ativo"), mensagens: qgMsgs, tom: qgTom } } })
+    .eq("id", perfil.tenant_id);
+  if (erroQg) return "Não consegui salvar. Tente de novo.";
+
   const { error } = await supabase.from("bot_settings").upsert(
     {
       tenant_id: perfil.tenant_id,
@@ -84,6 +94,7 @@ export async function salvarRegras(_prev: string | undefined, formData: FormData
   if (error) return "Não consegui salvar. Tente de novo.";
 
   revalidatePath("/robo/regras");
+  revalidatePath("/robo");
   revalidatePath("/dashboard/boas-vindas");
   revalidatePath("/crm");
   return "ok";
