@@ -1,3 +1,4 @@
+import { aplicarNome, lerEstilo, POS_VENDA_PADRAO, type Estilo } from "@/lib/estilo-robo";
 import { enviarRelatoriosAgendados } from "@/lib/relatorios-agendados";
 import { enviarAvisosDoTeste } from "@/lib/teste-gratis-avisos";
 import { sincronizarGoogleAgenda } from "@/lib/google-agenda";
@@ -55,6 +56,7 @@ export async function GET(request: NextRequest) {
     access_token: string;
   }[];
 
+  const estilos = new Map<string, Estilo>();
   let enviados = 0;
   let forDaJanela = 0;
   let falhas = 0;
@@ -68,13 +70,20 @@ export async function GET(request: NextRequest) {
       continue;
     }
 
-    const primeiroNome = p.contact_nome?.trim().split(/\s+/)[0] ?? "";
-    const texto = (
+    // Jeito escolhido pelo dono em Regras do robô (sem escolha: texto e nome como sempre foram).
+    let estiloDoNegocio = estilos.get(p.tenant_id);
+    if (!estiloDoNegocio) {
+      const { data: bruto } = await supabase.rpc("ia_estilo_tenant", { p_secret: secret, p_tenant_id: p.tenant_id });
+      estiloDoNegocio = lerEstilo(bruto);
+      estilos.set(p.tenant_id, estiloDoNegocio);
+    }
+    const texto = aplicarNome(
       p.mensagem_customizada?.trim() ||
-      "Oi {nome}! Passando aqui rapidinho: como foi seu {servico} com a gente? Adoraríamos saber 🙂"
-    )
-      .replace(/\{nome\}/g, primeiroNome)
-      .replace(/\{servico\}/g, p.servico || "atendimento");
+        POS_VENDA_PADRAO[estiloDoNegocio.pos_venda ?? ""] ||
+        "Oi {nome}! Passando aqui rapidinho: como foi seu {servico} com a gente? Adoraríamos saber 🙂",
+      p.contact_nome,
+      estiloDoNegocio.tratamento ?? "primeiro_nome",
+    ).replace(/\{servico\}/g, p.servico || "atendimento");
 
     try {
       await sendWhatsAppText(

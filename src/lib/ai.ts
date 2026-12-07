@@ -36,8 +36,10 @@ type IdentidadeAssistente = {
   voz?: string;
   voz_timbre?: string;
   quebra_gelo?: QuebraGelo;
+  estilo?: Estilo;
 };
 
+import { lerEstilo, trechoEstilo, type Estilo } from "@/lib/estilo-robo";
 import { lerQuebraGelo, trechoQuebraGelo, type Lugar, type QuebraGelo } from "@/lib/quebra-gelo";
 
 type HistoricoItem = { remetente: "contato" | "bot" | "humano"; conteudo: string; created_at?: string };
@@ -191,6 +193,8 @@ function montarSystemPrompt(ctx: ContextoConversa) {
       ? ""
       : trechoQuebraGelo({ cfg: lerQuebraGelo(id.quebra_gelo), lugar: ctx.lugarDoCliente ?? null, respostasDadas, assistente: nomeAssistente });
 
+  const linhaEstilo = trechoEstilo(lerEstilo(id.estilo));
+
   const linhasQualificacao = ctx.contactIsNovo
     ? `Esse é o primeiro contato de ${ctx.contactNome || "essa pessoa"} com ${ctx.tenantNome}. ` +
       `Em algum momento natural da conversa — sem parecer formulário, sem despejar tudo de uma vez — ` +
@@ -263,6 +267,7 @@ ${calendarioProximosDias()}`,
     `Nunca use uma saudação decorada ou genérica — responda como uma pessoa real do time responderia, adaptando ao que foi dito.`,
     linhasAbertura,
     linhaQuebraGelo,
+    linhaEstilo,
     linhasQualificacao,
     linhaHistoricoAntigo,
     linhaAgora,

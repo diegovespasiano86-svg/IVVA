@@ -32,8 +32,8 @@ export default function QuebraGeloSecao({
           <label className="flex cursor-pointer items-start gap-2.5 rounded-[10px] border border-border px-3 py-2.5 text-[13px] font-semibold has-[:checked]:border-purple has-[:checked]:bg-purple/5">
             <input type="checkbox" name="quebra_gelo_ativo" checked={v.ativo} onChange={(e) => mudar({ ativo: e.target.checked })} className="mt-1 accent-[var(--purple)]" />
             <span>
-              Começar com um quebra-gelo
-              <span className="block text-[11.5px] font-normal text-ink-faint">Usa o DDD no WhatsApp e a região no site. É um palpite pelo estado: se errar, o robô acolhe e segue.</span>
+              Mencionar o estado e fazer uma brincadeira na primeira mensagem
+              <span className="block text-[11.5px] font-normal text-ink-faint">Só para números novos. Usa o DDD no WhatsApp e a região no site. É um palpite pelo estado: se errar, o robô acolhe e segue. Desmarcado, o robô começa direto.</span>
             </span>
           </label>
           <div className={`flex flex-col gap-3 ${v.ativo ? "" : "pointer-events-none opacity-50"}`}>

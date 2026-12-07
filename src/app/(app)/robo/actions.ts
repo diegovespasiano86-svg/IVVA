@@ -43,6 +43,7 @@ export async function atualizarIdentidadeAssistente(
   // O quebra-gelo é escolhido em Regras do robô: salvar a personalidade não pode apagar essa escolha.
   const { data: atual } = await supabase.from("tenants").select("identidade_assistente").eq("id", perfil.tenant_id).maybeSingle();
   const quebraGelo = (atual?.identidade_assistente as { quebra_gelo?: unknown } | null)?.quebra_gelo;
+  const estiloSalvo = (atual?.identidade_assistente as { estilo?: unknown } | null)?.estilo;
 
   const { error } = await supabase
     .from("tenants")
@@ -56,6 +57,7 @@ export async function atualizarIdentidadeAssistente(
         voz_timbre: timbre.id,
         regras,
         ...(quebraGelo ? { quebra_gelo: quebraGelo } : {}),
+        ...(estiloSalvo ? { estilo: estiloSalvo } : {}),
       },
     })
     .eq("id", perfil.tenant_id);

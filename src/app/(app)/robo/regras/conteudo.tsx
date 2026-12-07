@@ -2,6 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import { resumoHorario, type HorariosSemana } from "@/lib/horario";
 import RegrasForm from "./regras-form";
 import { lerQuebraGelo, type QuebraGelo } from "@/lib/quebra-gelo";
+import { lerEstilo } from "@/lib/estilo-robo";
 
 /** As regras do robô com o que já está salvo. Usado na tela do robô e na implantação. */
 export default async function RegrasConteudo({ linkHorario }: { linkHorario: string }) {
@@ -15,7 +16,7 @@ export default async function RegrasConteudo({ linkHorario }: { linkHorario: str
   const proprio = Boolean((s as { atende_horario_proprio?: boolean } | null)?.atende_horario_proprio);
   const horarios = proprio ? null : ((negocio?.horarios_semana as HorariosSemana | null) ?? null);
 
-  const identidade = negocio?.identidade_assistente as { nome_assistente?: string; quebra_gelo?: QuebraGelo } | null;
+  const identidade = negocio?.identidade_assistente as { nome_assistente?: string; quebra_gelo?: QuebraGelo; estilo?: unknown } | null;
 
   return (
     <RegrasForm
@@ -26,6 +27,7 @@ export default async function RegrasConteudo({ linkHorario }: { linkHorario: str
       horarioNegocio={horarios ? resumoHorario(horarios) : null}
       linkHorario={linkHorario}
       quebraGelo={lerQuebraGelo(identidade?.quebra_gelo)}
+      estilo={lerEstilo(identidade?.estilo)}
       assistente={identidade?.nome_assistente ?? ""}
       negocio={negocio?.nome ?? ""}
     />

@@ -5,6 +5,8 @@ import { TONS_QUEBRA_GELO } from "@/lib/quebra-gelo";
 import { duracao, emUnidade, FATOR, type UnidadeRetorno } from "@/lib/regra-retorno";
 import { salvarRegras } from "./actions";
 import Funil, { regrasIniciais, type Estagio, type VendaModo } from "./funil";
+import EstiloSecoes from "./estilo-secoes";
+import { type Estilo } from "@/lib/estilo-robo";
 import QuebraGeloSecao, { type EstadoQuebraGelo } from "./quebra-gelo-secao";
 import { Atendimento, Chama, Encerramento, Horario, maisInicial, Resgate, type Mais } from "./mais";
 
@@ -56,6 +58,7 @@ export default function RegrasForm({
   horarioNegocio = null,
   linkHorario = "/calendario",
   quebraGelo,
+  estilo,
   assistente = "",
   negocio = "",
 }: {
@@ -66,6 +69,7 @@ export default function RegrasForm({
   horarioNegocio?: string | null;
   linkHorario?: string;
   quebraGelo: EstadoQuebraGelo;
+  estilo: Estilo;
   assistente?: string;
   negocio?: string;
 }) {
@@ -82,6 +86,7 @@ export default function RegrasForm({
     usa_empresa: salvo?.usa_empresa ?? false,
   });
   const [qg, setQg] = useState<EstadoQuebraGelo>(quebraGelo);
+  const [est, setEst] = useState<Estilo>(estilo);
   const [funilAtivo, setFunilAtivo] = useState(Boolean(salvo?.funil_regras));
   const [venda, setVenda] = useState<VendaModo>((salvo?.venda_modo as VendaModo) ?? "ok");
   const [regras, setRegras] = useState(() => regrasIniciais(estagios, salvo?.funil_regras));
@@ -138,6 +143,7 @@ export default function RegrasForm({
         e.preventDefault();
         const f = new FormData(e.currentTarget);
         f.set("mais", JSON.stringify(mais));
+        f.set("estilo", JSON.stringify(est));
         startTransition(() => acao(f));
       }}
       className="flex max-w-[980px] flex-col gap-4"
@@ -240,6 +246,8 @@ export default function RegrasForm({
       </section>
 
       <QuebraGeloSecao v={qg} mudar={(m) => setQg((a) => ({ ...a, ...m }))} assistente={assistente} negocio={negocio} />
+
+      <EstiloSecoes v={est} mudar={(g, id) => setEst((a) => ({ ...a, [g]: id }))} />
 
       <Funil estagios={estagios} ativo={funilAtivo} setAtivo={setFunilAtivo} venda={venda} setVenda={setVenda} regras={regras} setRegras={setRegras} />
 

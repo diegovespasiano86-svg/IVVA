@@ -16,11 +16,11 @@ export const TONS_QUEBRA_GELO: { id: TomQuebraGelo; nome: string; texto: string;
   { id: "humorado", nome: "Bem-humorado", texto: "bem-humorado e simpático, com uma pitada de brincadeira (nunca à custa de ninguém)", exemplo: "Aposto que morar aí é bom demais, confessa! 😄" },
 ];
 
-/** Sem nada salvo, o quebra-gelo vale para todos: ligado, 1 mensagem. */
+/** Sem nada salvo, o quebra-gelo vem desligado: cada negócio escolhe se quer. */
 export function lerQuebraGelo(v: QuebraGelo | null | undefined): { ativo: boolean; mensagens: 1 | 2 | 3; tom: TomQuebraGelo } {
   const n = Math.round(Number(v?.mensagens));
   const tom = TONS_QUEBRA_GELO.some((t) => t.id === v?.tom) ? (v!.tom as TomQuebraGelo) : "caloroso";
-  return { ativo: v?.ativo !== false, mensagens: n === 2 ? 2 : n === 3 ? 3 : 1, tom };
+  return { ativo: v?.ativo === true, mensagens: n === 2 ? 2 : n === 3 ? 3 : 1, tom };
 }
 
 export type Lugar = { nome: string; inspiracao: string };
