@@ -1,3 +1,4 @@
+import type { TomQuebraGelo } from "@/lib/quebra-gelo";
 import AbasRobo from "@/components/abas-robo";
 import { createClient } from "@/lib/supabase/server";
 import AssistantForm from "./assistant-form";
@@ -17,7 +18,7 @@ export default async function RoboPage() {
 
   const { data: perfil } = await supabase
     .from("users")
-    .select("role, permissoes, tenants(identidade_assistente, plano, antecedencia_minima_horas, segmento, termos, horarios_semana)")
+    .select("role, permissoes, tenants(nome, identidade_assistente, plano, antecedencia_minima_horas, segmento, termos, horarios_semana)")
     .eq("id", user?.id ?? "")
     .maybeSingle();
 
@@ -31,7 +32,10 @@ export default async function RoboPage() {
       horario_atendimento?: string;
       voz?: string;
       voz_timbre?: string;
+      quebra_gelo?: { ativo?: boolean; mensagens?: number; tom?: TomQuebraGelo };
+      estilo?: unknown;
     } | null;
+    nome?: string;
     plano: string;
     antecedencia_minima_horas?: number | null;
     segmento: string | null;
@@ -98,7 +102,7 @@ export default async function RoboPage() {
 
       {pode(perfil, "robo") && <LinkPublico />}
 
-      <div className="card max-w-[760px] px-5 py-4">
+      <div className="card max-w-[1080px] px-5 py-4">
         <p className="mb-1 text-[14px] font-bold">
           Personalidade do atendimento
         </p>
@@ -112,6 +116,7 @@ export default async function RoboPage() {
           antecedenciaHoras={tenant?.antecedencia_minima_horas ?? 0}
           horarioNegocio={tenant?.horarios_semana ? resumoHorario(tenant.horarios_semana) : null}
           linkHorario={linkBloco("horario")}
+          negocio={tenant?.nome ?? ""}
         />
       </div>
 

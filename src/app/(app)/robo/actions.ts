@@ -6,6 +6,7 @@ import { hashPin } from "@/lib/pin";
 import { temRecurso } from "@/lib/planos";
 import { acharVoz } from "@/lib/vozes";
 import { pode } from "@/lib/permissoes";
+import { lerEstilo } from "@/lib/estilo-robo";
 
 export async function atualizarIdentidadeAssistente(
   _prevState: string | undefined,
@@ -17,6 +18,17 @@ export async function atualizarIdentidadeAssistente(
   const antecedenciaBruta = Number(String(formData.get("antecedencia_minima_horas") ?? "0").replace(",", "."));
   const antecedenciaHoras = Number.isFinite(antecedenciaBruta) ? Math.min(720, Math.max(0, Math.round(antecedenciaBruta))) : 0;
   const timbre = acharVoz(formData.get("voz_timbre")) ?? acharVoz("nova")!;
+  const quebraGelo = {
+    ativo: formData.get("quebra_gelo_ativo") === "on",
+    mensagens: [1, 2, 3].includes(Number(formData.get("quebra_gelo_msgs"))) ? Number(formData.get("quebra_gelo_msgs")) : 1,
+    tom: ["caloroso", "animado", "discreto", "formal", "humorado"].includes(String(formData.get("quebra_gelo_tom"))) ? String(formData.get("quebra_gelo_tom")) : "caloroso",
+  };
+  let estilo = {};
+  try {
+    estilo = lerEstilo(JSON.parse(String(formData.get("estilo") ?? "{}")));
+  } catch {
+    return "Não consegui ler as escolhas. Atualize a página.";
+  }
   const regrasTexto = String(formData.get("regras") ?? "");
   const regras = regrasTexto
     .split("\n")
@@ -40,11 +52,6 @@ export async function atualizarIdentidadeAssistente(
     return "Só o dono do negócio pode configurar o atendimento.";
   }
 
-  // O quebra-gelo é escolhido em Regras do robô: salvar a personalidade não pode apagar essa escolha.
-  const { data: atual } = await supabase.from("tenants").select("identidade_assistente").eq("id", perfil.tenant_id).maybeSingle();
-  const quebraGelo = (atual?.identidade_assistente as { quebra_gelo?: unknown } | null)?.quebra_gelo;
-  const estiloSalvo = (atual?.identidade_assistente as { estilo?: unknown } | null)?.estilo;
-
   const { error } = await supabase
     .from("tenants")
     .update({
@@ -56,8 +63,8 @@ export async function atualizarIdentidadeAssistente(
         voz: timbre.genero,
         voz_timbre: timbre.id,
         regras,
-        ...(quebraGelo ? { quebra_gelo: quebraGelo } : {}),
-        ...(estiloSalvo ? { estilo: estiloSalvo } : {}),
+        quebra_gelo: quebraGelo,
+        estilo,
       },
     })
     .eq("id", perfil.tenant_id);
