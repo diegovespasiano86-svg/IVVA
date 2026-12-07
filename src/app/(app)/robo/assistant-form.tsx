@@ -10,7 +10,7 @@ import EscolhaVoz from "./escolha-voz";
 import { vozDoNegocio } from "@/lib/vozes";
 import { lerQuebraGelo, TONS_QUEBRA_GELO, UF, type TomQuebraGelo } from "@/lib/quebra-gelo";
 import { conversaExemplo } from "@/lib/quebra-gelo-exemplo";
-import { exemploDoGrupo, GRUPOS, lerEstilo, type Estilo, type GrupoId } from "@/lib/estilo-robo";
+import { aplicarNome, exemploDoGrupo, GRUPOS, lerEstilo, type Estilo, type GrupoId } from "@/lib/estilo-robo";
 
 type Identidade = {
   nome_assistente?: string;
@@ -123,15 +123,35 @@ export default function AssistantForm({
     );
   }
 
-  // A conversa de exemplo vai ganhando um bloco para cada coisa que o dono escolhe, na ordem da tela.
+  // Uma conversa só, na ordem em que um atendimento acontece. Cada escolha entra no seu passo e as de estilo
+  // (emojis, formalidade, nome) mudam a forma de TODAS as falas do robô, para o dono ver como fica na prática.
   const blocos = useMemo(() => {
+    const ORDEM: GrupoId[] = ["formalidade", "emoji", "tamanho", "humor", "iniciativa", "nome_uso", "tratamento", "preco", "produto_fala", "produto_explica", "fechamento", "complemento", "despedida", "pos_venda", "pos_venda_voltar"];
     const out: { id: Foco; titulo: string; msgs: { de: "cliente" | "robo"; texto: string }[] }[] = [];
     if (presetAtivo || foco === "tom") out.push({ id: "tom", titulo: "Tom de voz", msgs: [{ de: "robo", texto: presetAtivo?.exemplo ?? EXEMPLO_PADRAO }] });
     if (qg.ativo || foco === "quebra_gelo") out.push({ id: "quebra_gelo", titulo: "Quebra-gelo", msgs: conversaExemplo({ nome, negocio, ativo: qg.ativo, mensagens: qg.mensagens, tom: qg.tom, uf }) });
-    for (const g of Object.keys(GRUPOS) as GrupoId[]) {
+    else out.push({ id: "saudacao", titulo: "Saudação", msgs: exemploDoGrupo("saudacao", est.saudacao) });
+    for (const g of ORDEM) {
       if (est[g] || foco === g) out.push({ id: g, titulo: GRUPOS[g].titulo, msgs: exemploDoGrupo(g, est[g]) });
     }
-    return out;
+    const emoji = /[\p{Extended_Pictographic}️]/gu;
+    const nomeCliente = aplicarNome("{nome}", "Maria Souza", est.tratamento);
+    let primeiraFala = true;
+    return out.map((b) => ({
+      ...b,
+      msgs: b.msgs.map((m) => {
+        if (m.de !== "robo") return m;
+        let t = m.texto;
+        if (est.emoji === "nenhum") t = t.replace(emoji, "").replace(/\s+([!?.,])/g, "$1").trim();
+        else if (est.emoji === "muitos" && !new RegExp(emoji.source, "u").test(t)) t += " 😊";
+        if (est.formalidade === "formal") t = t.replace(/^Oi!?\s*/, "Olá. ");
+        if (est.formalidade === "informal") t = t.replace(/^Olá[.!]?\s*/, "Oi! ");
+        const usaNome = nomeCliente && ((est.nome_uso === "sempre") || (est.nome_uso === "inicio" && primeiraFala));
+        if (usaNome && !t.includes(nomeCliente)) t = `${nomeCliente}, ${t.charAt(0).toLowerCase()}${t.slice(1)}`;
+        primeiraFala = false;
+        return { ...m, texto: t };
+      }),
+    }));
   }, [foco, presetAtivo, nome, negocio, qg, uf, est]);
   const painel = useRef<HTMLDivElement>(null);
   useEffect(() => {
