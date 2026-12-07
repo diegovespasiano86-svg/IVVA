@@ -27,6 +27,7 @@ import EntradaTela from "@/components/entrada-tela";
 import AjudaFlutuante from "@/components/ajuda/flutuante";
 import TourDaTela from "@/components/ajuda/tour-da-tela";
 import AtalhoRobo from "@/components/atalho-robo";
+import SomMensagem from "@/components/som-mensagem";
 import { SuporteModal } from "@/components/suporte/falar-com-suporte";
 import { guiasDoPerfil, norm } from "@/lib/ajuda-busca";
 import { ATALHOS_BUSCA, navGroupsForRole, type NavGroup, type Role } from "@/lib/nav";
@@ -319,6 +320,7 @@ export default function AppShell({
               <Search size={19} />
             </button>
             {verComo && <BotaoVoltarAdmin />}
+            {roboStatus === "ativo" && <SomMensagem />}
             {roboStatus && <AtalhoRobo status={roboStatus} />}
             <ModoTema />
             {role === "dono" && roboStatus && (
