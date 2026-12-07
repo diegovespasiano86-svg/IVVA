@@ -4,17 +4,28 @@
  * As frases abaixo são escritas à mão: o robô só se inspira nelas e nunca inventa fato sobre o lugar.
  */
 
-export type QuebraGelo = { ativo?: boolean; mensagens?: number };
+export type TomQuebraGelo = "caloroso" | "animado" | "discreto" | "formal" | "humorado";
+export type QuebraGelo = { ativo?: boolean; mensagens?: number; tom?: TomQuebraGelo };
+
+/** Os jeitos de quebrar o gelo que o dono escolhe. `texto` é o que o robô recebe; `exemplo` é o que o dono lê. */
+export const TONS_QUEBRA_GELO: { id: TomQuebraGelo; nome: string; texto: string; exemplo: string }[] = [
+  { id: "caloroso", nome: "Caloroso", texto: "caloroso e acolhedor, como quem recebe alguém em casa", exemplo: "Que lugar querido! Deve ser ótimo morar por aí, né? 😊" },
+  { id: "animado", nome: "Animado", texto: "animado e leve, com energia positiva e emoji moderado", exemplo: "Amo! 😄 Moram bem aí, hein?" },
+  { id: "discreto", nome: "Discreto", texto: "calmo e discreto, poucas palavras e sem exageros", exemplo: "Deve ser bom morar por aí." },
+  { id: "formal", nome: "Formal", texto: "educado e elegante, sem gírias, diminutivos nem emojis", exemplo: "Deve ser um prazer residir por aí." },
+  { id: "humorado", nome: "Bem-humorado", texto: "bem-humorado e simpático, com uma pitada de brincadeira (nunca à custa de ninguém)", exemplo: "Aposto que morar aí é bom demais, confessa! 😄" },
+];
 
 /** Sem nada salvo, o quebra-gelo vale para todos: ligado, 1 mensagem. */
-export function lerQuebraGelo(v: QuebraGelo | null | undefined): { ativo: boolean; mensagens: 1 | 2 | 3 } {
+export function lerQuebraGelo(v: QuebraGelo | null | undefined): { ativo: boolean; mensagens: 1 | 2 | 3; tom: TomQuebraGelo } {
   const n = Math.round(Number(v?.mensagens));
-  return { ativo: v?.ativo !== false, mensagens: n === 2 ? 2 : n === 3 ? 3 : 1 };
+  const tom = TONS_QUEBRA_GELO.some((t) => t.id === v?.tom) ? (v!.tom as TomQuebraGelo) : "caloroso";
+  return { ativo: v?.ativo !== false, mensagens: n === 2 ? 2 : n === 3 ? 3 : 1, tom };
 }
 
 export type Lugar = { nome: string; inspiracao: string };
 
-const UF: Record<string, Lugar> = {
+export const UF: Record<string, Lugar> = {
   AC: { nome: "Acre", inspiracao: "bem no coração da Amazônia, com uma natureza incrível" },
   AL: { nome: "Alagoas", inspiracao: "terra de praias lindas, com águas cristalinas" },
   AP: { nome: "Amapá", inspiracao: "bem na linha do Equador, um lugar único" },
@@ -101,18 +112,21 @@ export function lugarPeloIp(pais: string | null | undefined, regiao: string | nu
  * Trecho do prompt do robô. `respostasDadas` = quantas respostas o robô já deu nesta visita.
  * Devolve "" quando o quebra-gelo já cumpriu o que o dono escolheu.
  */
-export function trechoQuebraGelo(opts: { cfg: { ativo: boolean; mensagens: number }; lugar: Lugar | null; respostasDadas: number; assistente: string }): string {
+export function trechoQuebraGelo(opts: { cfg: { ativo: boolean; mensagens: number; tom?: TomQuebraGelo }; lugar: Lugar | null; respostasDadas: number; assistente: string }): string {
   const { cfg, lugar, respostasDadas } = opts;
   if (!cfg.ativo || respostasDadas >= cfg.mensagens) return "";
   const n = cfg.mensagens;
+  const tomTxt = TONS_QUEBRA_GELO.find((t) => t.id === cfg.tom)?.texto;
   const passo = respostasDadas + 1;
-  const abertura = lugar
+  const abertura = respostasDadas > 0
+    ? `Você já comentou o lugar da pessoa: não comente de novo.`
+    : lugar
     ? `Na sua resposta de quebra-gelo, cumprimente e comente o lugar da pessoa com carinho, SEMPRE como um palpite leve, nunca como certeza (ex.: "pelo seu DDD, parece que você é de ${lugar.nome}"; no site, "pela sua região"). Inspiração, para você escrever com as SUAS palavras e no seu tom: ${lugar.nome}, ${lugar.inspiracao}. Use só essa inspiração: não invente mais nada sobre o lugar. Termine com uma pergunta leve que convide a pessoa a falar (ex.: "deve ser ótimo morar por aí, né?"). Se ela disser que não mora lá, acolha com simpatia e siga.`
     : `Você não sabe de onde a pessoa fala, então não comente lugar. Cumprimente com calor humano e faça uma pergunta leve e simpática (como está o dia dela, por exemplo), sem inventar nada.`;
   const continuidade =
     n > 1 ? ` Essa é a resposta ${passo} de ${n} de quebra-gelo: reaja de verdade ao que a pessoa respondeu, em tom leve${passo < n ? ", e ainda não entre no assunto do negócio" : ", e agora, com naturalidade, convide a pessoa a contar o que precisa"}.` : ` Depois do comentário, convide a pessoa, com naturalidade, a contar o que precisa.`;
   return (
-    `QUEBRA-GELO (conversa humana antes do assunto): o dono quer que você NÃO comece direto. ${abertura}${continuidade}\n` +
+    `QUEBRA-GELO (conversa humana antes do assunto): o dono quer que você NÃO comece direto.${tomTxt ? ` Jeito do quebra-gelo: ${tomTxt}.` : ""} ${abertura}${continuidade}\n` +
     `Exceções (nestes casos pule o quebra-gelo ou faça só uma frase curta): a pessoa já fez um pedido ou pergunta concreta (responda a isso na mesma mensagem e faça o comentário em uma frase só), está reclamando, tem urgência ou diz que está com pressa. ` +
     `Nunca repita o comentário sobre o lugar. Este trecho vale mais do que a regra de ir direto ao que a pessoa pediu.`
   );

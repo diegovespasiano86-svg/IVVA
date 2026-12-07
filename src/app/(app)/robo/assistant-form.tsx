@@ -8,7 +8,8 @@ import { CHAVE_TEXTO_COLADO, TEXTO_PARA_ORGANIZAR } from "../base-conhecimento/e
 import { atualizarIdentidadeAssistente } from "./actions";
 import EscolhaVoz from "./escolha-voz";
 import { vozDoNegocio } from "@/lib/vozes";
-import { lerQuebraGelo } from "@/lib/quebra-gelo";
+import { lerQuebraGelo, TONS_QUEBRA_GELO, UF, type TomQuebraGelo } from "@/lib/quebra-gelo";
+import { MODELOS, conversaExemplo, modeloDoTom, type Modelo } from "@/lib/modelos-personalidade";
 
 type Identidade = {
   nome_assistente?: string;
@@ -17,50 +18,25 @@ type Identidade = {
   horario_atendimento?: string;
   voz?: string;
   voz_timbre?: string;
-  quebra_gelo?: { ativo?: boolean; mensagens?: number };
+  quebra_gelo?: { ativo?: boolean; mensagens?: number; tom?: TomQuebraGelo };
 } | null;
 
-const PRESETS_TOM = [
-  {
-    key: "descontraido",
-    label: "Descontraído",
-    tom: "descontraído e animado, com emojis moderados — como um amigo que trabalha ali",
-    exemplo: "Oi! Tudo certo? Bora marcar esse corte? 😄",
-  },
-  {
-    key: "premium",
-    label: "Premium / sofisticado",
-    tom: "elegante, formal e atencioso, sem gírias — trata o cliente com cerimônia",
-    exemplo: "Olá, seja bem-vindo(a). Será um prazer recebê-lo(a). Qual horário lhe atende melhor?",
-  },
-  {
-    key: "direto",
-    label: "Direto ao ponto",
-    tom: "direto e objetivo, sem enrolação — poucas palavras, resolve rápido",
-    exemplo: "Oi! Qual serviço e que horário você quer?",
-  },
-  {
-    key: "acolhedor",
-    label: "Acolhedor / cuidadoso",
-    tom: "acolhedor e paciente, sem pressa — bom pra clínica, estética ou saúde",
-    exemplo: "Oi, tudo bem? Estou aqui pra te ajudar com o que precisar, sem pressa.",
-  },
-] as const;
-
 const TOM_PADRAO = "cordial, direto e natural — nada robótico";
-const EXEMPLO_PADRAO = "Oi! Tudo bem? Me conta o que você precisa que eu já vejo os horários 🙂";
 
 export default function AssistantForm({
   identidade,
   antecedenciaHoras = 0,
   horarioNegocio = null,
   linkHorario = "/calendario",
+  negocio = "",
 }: {
   identidade: Identidade;
   antecedenciaHoras?: number;
   /** o horário único do negócio, já resumido (Endereço e horário) */
   horarioNegocio?: string | null;
   linkHorario?: string;
+  /** nome do negócio, só para o exemplo */
+  negocio?: string;
 }) {
   const [error, formAction, pending] = useActionState(
     atualizarIdentidadeAssistente,
@@ -71,16 +47,28 @@ export default function AssistantForm({
   const [colado, setColado] = useState("");
   const qg = lerQuebraGelo(identidade?.quebra_gelo);
   const [qgAtivo, setQgAtivo] = useState(qg.ativo);
+  const [qgN, setQgN] = useState<1 | 2 | 3>(qg.mensagens);
+  const [qgTom, setQgTom] = useState<TomQuebraGelo>(qg.tom);
+  const [nome, setNome] = useState(identidade?.nome_assistente ?? "");
+  const [regrasTxt, setRegrasTxt] = useState((identidade?.regras ?? []).join("\n"));
+  const [uf, setUf] = useState("MG");
   const router = useRouter();
 
-  // O preview mostra o exemplo do preset cujo texto de tom bate com o que
-  // está no campo agora — assim ele acompanha tanto o clique num preset
-  // quanto uma edição manual que volte a coincidir com um deles. Sem
-  // preset batendo, cai no exemplo padrão (sempre tem algo pra mostrar).
-  const presetAtivo = useMemo(
-    () => PRESETS_TOM.find((p) => p.tom === tom),
-    [tom],
+  // O modelo escolhido é o que tem exatamente o tom que está no campo agora.
+  const modeloAtivo = useMemo(() => modeloDoTom(tom), [tom]);
+  const exemplo = useMemo(
+    () => conversaExemplo({ modelo: modeloAtivo, nome, negocio, ativo: qgAtivo, mensagens: qgN, tomQg: qgTom, uf }),
+    [modeloAtivo, nome, negocio, qgAtivo, qgN, qgTom, uf],
   );
+  const regrasAtuais = regrasTxt.split("\n").map((r) => r.trim()).filter(Boolean);
+  const regrasFaltando = (modeloAtivo?.regras ?? []).filter((r) => !regrasAtuais.includes(r));
+
+  function escolherModelo(m: Modelo) {
+    setTom(m.tom);
+    setQgAtivo(m.quebraGelo.ativo);
+    setQgN(m.quebraGelo.mensagens);
+    setQgTom(m.quebraGelo.tom);
+  }
 
   return (
     // Envio manual: com `action`, o React limpa o formulário mesmo quando dá erro e o dono perde o que colou.
@@ -100,37 +88,32 @@ export default function AssistantForm({
           id="nome_assistente"
           name="nome_assistente"
           defaultValue={identidade?.nome_assistente ?? ""}
+          onChange={(e) => setNome(e.target.value)}
           placeholder="Ex: Ana"
           className="input"
         />
       </div>
 
       <div>
-        <label className="!mb-1">Tom de voz</label>
-        <div className="grid grid-cols-2 gap-2">
-          {PRESETS_TOM.map((p) => (
+        <label className="!mb-1">Modelo de personalidade</label>
+        <p className="mb-2 text-[12px] text-ink-soft">Escolha um jeito de atender. Ele preenche o tom de voz e o quebra-gelo, e você pode mudar tudo depois.</p>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {MODELOS.map((m) => (
             <button
-              key={p.key}
+              key={m.id}
               type="button"
-              onClick={() => setTom(p.tom)}
-              className={`rounded-[10px] border px-3 py-2.5 text-left transition-colors ${
-                presetAtivo?.key === p.key
-                  ? "border-purple bg-purple/5"
-                  : "border-border hover:border-ink/25"
-              }`}
+              onClick={() => escolherModelo(m)}
+              aria-pressed={modeloAtivo?.id === m.id}
+              className={`rounded-[10px] border px-3 py-2.5 text-left transition-colors ${modeloAtivo?.id === m.id ? "border-purple bg-purple/5" : "border-border hover:border-ink/25"}`}
             >
-              <p
-                className={`text-[12.5px] font-bold ${presetAtivo?.key === p.key ? "text-purple" : "text-ink"}`}
-              >
-                {p.label}
-              </p>
-              <p className="mt-1 text-[11.5px] italic leading-snug text-ink-faint">
-                &ldquo;{p.exemplo}&rdquo;
-              </p>
+              <p className={`text-[13px] font-bold ${modeloAtivo?.id === m.id ? "text-purple" : "text-ink"}`}>{m.nome}</p>
+              <p className="text-[11.5px] font-semibold text-ink-soft">{m.para}</p>
+              <p className="mt-1 text-[11.5px] italic leading-snug text-ink-faint">&ldquo;{m.assunto.replace(/\{nome\}|\{negocio\}/g, "")}&rdquo;</p>
             </button>
           ))}
         </div>
 
+        <label htmlFor="tom" className="!mb-1 mt-3">Tom de voz (você pode ajustar o texto)</label>
         <textarea
           id="tom"
           name="tom"
@@ -138,21 +121,16 @@ export default function AssistantForm({
           value={tom}
           onChange={(e) => setTom(e.target.value)}
           placeholder={TOM_PADRAO}
-          className="mt-2 w-full resize-none rounded-[10px] border border-border bg-surface px-3 py-2 text-[13px]"
+          className="w-full resize-none rounded-[10px] border border-border bg-surface px-3 py-2 text-[13px]"
         />
-        <p className="mt-1 text-[11px] text-ink-faint">
-          Escolher um card só preenche o campo — pode editar o texto
-          livremente depois.
-        </p>
-
-        <div className="mt-2 rounded-[10px] bg-surface-soft px-3.5 py-3">
-          <p className="mb-1 text-[10.5px] font-bold uppercase tracking-wide text-ink-faint">
-            Assim vai soar:
-          </p>
-          <p className="text-[13px] italic text-ink-soft">
-            &ldquo;{presetAtivo?.exemplo ?? EXEMPLO_PADRAO}&rdquo;
-          </p>
-        </div>
+        {regrasFaltando.length > 0 && (
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-[10px] bg-surface-soft px-3.5 py-2.5">
+            <p className="text-[12.5px]">Este modelo sugere {regrasFaltando.length} {regrasFaltando.length === 1 ? "regra" : "regras"} para o robô seguir.</p>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => setRegrasTxt([...regrasAtuais, ...regrasFaltando].join("\n"))}>
+              Adicionar às regras
+            </button>
+          </div>
+        )}
       </div>
 
       <div className="rounded-[10px] border border-border px-3.5 py-3">
@@ -161,23 +139,50 @@ export default function AssistantForm({
           <span>
             <b className="block text-[13.5px]">Quebra-gelo: começar a conversa de um jeito humano</b>
             <small className="text-[12.5px] text-ink-soft">
-              Em vez de ir direto ao assunto, o robô comenta com carinho de onde a pessoa fala (pelo DDD no WhatsApp e pela região no site). Exemplo: &ldquo;Pelo seu DDD, parece que você é do Rio de Janeiro. Cidade maravilhosa! Deve ser ótimo morar por aí, né?&rdquo;
+              Em vez de ir direto ao assunto, o robô comenta com carinho de onde a pessoa fala (pelo DDD no WhatsApp e pela região no site). É um palpite pelo estado: se errar, o robô acolhe e segue.
             </small>
           </span>
         </label>
-        <div className={`mt-2.5 pl-7 ${qgAtivo ? "" : "opacity-50"}`}>
-          <label htmlFor="quebra_gelo_msgs" className="!mb-1 text-[12.5px]">
-            Quantas mensagens de quebra-gelo antes de entrar no assunto
-          </label>
-          <select id="quebra_gelo_msgs" name="quebra_gelo_msgs" defaultValue={String(qg.mensagens)} className="select !w-auto">
-            <option value="1">1 mensagem</option>
-            <option value="2">2 mensagens</option>
-            <option value="3">3 mensagens</option>
-          </select>
-          <p className="mt-1 text-[11.5px] text-ink-faint">
-            Se a pessoa já chegar com um pedido, o robô responde ao pedido e faz só um comentário curto. Com reclamação ou urgência, ele pula o quebra-gelo. É um palpite pelo estado: se errar, o robô acolhe e segue.
-          </p>
+        <div className={`mt-3 flex flex-col gap-3 pl-7 ${qgAtivo ? "" : "pointer-events-none opacity-50"}`}>
+          <div>
+            <p className="mb-1 text-[12.5px] font-bold">Jeito do quebra-gelo</p>
+            <div className="flex flex-wrap gap-2">
+              {TONS_QUEBRA_GELO.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setQgTom(t.id)}
+                  aria-pressed={qgTom === t.id}
+                  className={`rounded-full border px-3 py-1.5 text-[12.5px] font-bold ${qgTom === t.id ? "border-purple bg-purple/5 text-purple" : "border-border text-ink hover:border-ink/25"}`}
+                >
+                  {t.nome}
+                </button>
+              ))}
+            </div>
+            <p className="mt-1 text-[11.5px] italic text-ink-faint">&ldquo;{TONS_QUEBRA_GELO.find((t) => t.id === qgTom)?.exemplo}&rdquo;</p>
+          </div>
+          <div>
+            <p className="mb-1 text-[12.5px] font-bold">Quantas mensagens de quebra-gelo antes de entrar no assunto</p>
+            <div className="flex gap-2">
+              {([1, 2, 3] as const).map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  onClick={() => setQgN(n)}
+                  aria-pressed={qgN === n}
+                  className={`rounded-full border px-4 py-1.5 text-[12.5px] font-bold ${qgN === n ? "border-purple bg-purple/5 text-purple" : "border-border text-ink hover:border-ink/25"}`}
+                >
+                  {n}
+                </button>
+              ))}
+            </div>
+            <p className="mt-1 text-[11.5px] text-ink-faint">
+              Se a pessoa já chegar com um pedido, o robô responde ao pedido e faz só um comentário curto. Com reclamação ou urgência, ele pula o quebra-gelo.
+            </p>
+          </div>
         </div>
+        <input type="hidden" name="quebra_gelo_msgs" value={qgN} />
+        <input type="hidden" name="quebra_gelo_tom" value={qgTom} />
       </div>
 
       {/* O horário mora num lugar só (Endereço e horário). Ao salvar aqui, o texto antigo deste campo deixa de existir. */}
@@ -229,7 +234,8 @@ export default function AssistantForm({
           id="regras"
           name="regras"
           rows={4}
-          defaultValue={(identidade?.regras ?? []).join("\n")}
+          value={regrasTxt}
+          onChange={(e) => setRegrasTxt(e.target.value)}
           placeholder={"Nunca prometer desconto sem confirmar com o dono\nSempre perguntar o nome na primeira mensagem"}
           className="textarea"
           onPaste={(e) => {
@@ -252,6 +258,31 @@ export default function AssistantForm({
             </button>
           </div>
         )}
+      </div>
+
+      <div className="rounded-[10px] border border-border bg-surface-soft px-3.5 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-[12.5px] font-bold">Assim fica o atendimento</p>
+          <label className="flex items-center gap-2 text-[12px] font-semibold text-ink-soft">
+            Cliente de
+            <select value={uf} onChange={(e) => setUf(e.target.value)} className="select !w-auto !py-1 text-[12.5px]">
+              {Object.entries(UF).map(([sigla, l]) => (
+                <option key={sigla} value={sigla}>{l.nome}</option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <div className="mt-2 flex flex-col gap-1.5" aria-label="Exemplo de conversa">
+          {exemplo.map((m, i) => (
+            <p key={i} className={`max-w-[88%] rounded-2xl px-3 py-1.5 text-[13px] leading-snug ${m.de === "robo" ? "self-start bg-white text-[#1a1726] shadow-sm" : "self-end bg-[#d9fdd3] text-[#1a1726]"}`}>
+              {m.texto}
+            </p>
+          ))}
+        </div>
+        <p className="mt-2 text-[11.5px] text-ink-faint">
+          Exemplo ilustrativo, para você escolher. A resposta real é escrita pela IA na hora, com o seu nome, a sua base e o seu tom.{" "}
+          <Link href="/robo/simulador" className="font-bold text-purple">Testar com a IA de verdade</Link>
+        </p>
       </div>
 
       {error === "ok" ? (

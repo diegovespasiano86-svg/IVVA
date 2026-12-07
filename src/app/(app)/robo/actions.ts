@@ -19,6 +19,7 @@ export async function atualizarIdentidadeAssistente(
   const timbre = acharVoz(formData.get("voz_timbre")) ?? acharVoz("nova")!;
   const quebraGeloAtivo = formData.get("quebra_gelo_ativo") === "on";
   const quebraGeloMsgs = [1, 2, 3].includes(Number(formData.get("quebra_gelo_msgs"))) ? Number(formData.get("quebra_gelo_msgs")) : 1;
+  const quebraGeloTom = ["caloroso", "animado", "discreto", "formal", "humorado"].includes(String(formData.get("quebra_gelo_tom"))) ? String(formData.get("quebra_gelo_tom")) : "caloroso";
   const regrasTexto = String(formData.get("regras") ?? "");
   const regras = regrasTexto
     .split("\n")
@@ -53,7 +54,7 @@ export async function atualizarIdentidadeAssistente(
         voz: timbre.genero,
         voz_timbre: timbre.id,
         regras,
-        quebra_gelo: { ativo: quebraGeloAtivo, mensagens: quebraGeloMsgs },
+        quebra_gelo: { ativo: quebraGeloAtivo, mensagens: quebraGeloMsgs, tom: quebraGeloTom },
       },
     })
     .eq("id", perfil.tenant_id);
