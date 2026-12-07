@@ -35,7 +35,10 @@ type IdentidadeAssistente = {
   horario_atendimento?: string;
   voz?: string;
   voz_timbre?: string;
+  quebra_gelo?: QuebraGelo;
 };
+
+import { lerQuebraGelo, trechoQuebraGelo, type Lugar, type QuebraGelo } from "@/lib/quebra-gelo";
 
 type HistoricoItem = { remetente: "contato" | "bot" | "humano"; conteudo: string; created_at?: string };
 
@@ -77,6 +80,8 @@ export type ContextoConversa = {
   coletarOrigem?: boolean;
   pedirEmail?: boolean;
   pedirInstagram?: boolean;
+  /** Palpite de onde a pessoa fala (estado, pelo DDD ou pelo IP). Só serve para o quebra-gelo. */
+  lugarDoCliente?: Lugar | null;
   historico: HistoricoItem[];
   profissionais: Profissional[];
   horarioAbertura: string | null;
@@ -179,6 +184,13 @@ function montarSystemPrompt(ctx: ContextoConversa) {
     .filter(Boolean)
     .join("\n\n");
 
+  // Quebra-gelo: só no começo de uma conversa (contato novo ou já iniciada por nós), nunca para quem volta depois de um tempo.
+  const respostasDadas = visitaAtual.filter((m) => m.remetente !== "contato").length;
+  const linhaQuebraGelo =
+    houveVisitaAnterior || !(ctx.contactIsNovo || respostasDadas > 0)
+      ? ""
+      : trechoQuebraGelo({ cfg: lerQuebraGelo(id.quebra_gelo), lugar: ctx.lugarDoCliente ?? null, respostasDadas, assistente: nomeAssistente });
+
   const linhasQualificacao = ctx.contactIsNovo
     ? `Esse é o primeiro contato de ${ctx.contactNome || "essa pessoa"} com ${ctx.tenantNome}. ` +
       `Em algum momento natural da conversa — sem parecer formulário, sem despejar tudo de uma vez — ` +
@@ -250,6 +262,7 @@ ${calendarioProximosDias()}`,
     `Tom de voz: ${tom}.`,
     `Nunca use uma saudação decorada ou genérica — responda como uma pessoa real do time responderia, adaptando ao que foi dito.`,
     linhasAbertura,
+    linhaQuebraGelo,
     linhasQualificacao,
     linhaHistoricoAntigo,
     linhaAgora,
@@ -266,7 +279,7 @@ ${calendarioProximosDias()}`,
     `Responda sempre em português do Brasil, em mensagens curtas como quem digita no WhatsApp de verdade — não em blocos longos de texto.`,
   ];
   // Trechos que mudam a cada conversa (importa só quando o cache do negócio está ligado: eles vão por último).
-  return { partes, variaveis: new Set([linhasAbertura, linhasQualificacao, linhaHistoricoAntigo, linhaAgora]) };
+  return { partes, variaveis: new Set([linhasAbertura, linhaQuebraGelo, linhasQualificacao, linhaHistoricoAntigo, linhaAgora]) };
 }
 
 const TOOLS = [

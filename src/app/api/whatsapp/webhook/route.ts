@@ -1,3 +1,4 @@
+import { lugarPeloNumero } from "@/lib/quebra-gelo";
 import { marcaRecebida } from "@/lib/midia-recebida";
 import { ehNumeroDaIvva, pediuAcessoBlack, respostaAcessoBlack } from "@/lib/acesso-black";
 import { createHmac, timingSafeEqual } from "crypto";
@@ -1103,6 +1104,7 @@ async function processarMensagem(params: {
     indicacaoRecompensaAtiva: resultado.indicacao_recompensa_ativo,
     indicacaoRecompensaTexto: resultado.indicacao_recompensa_texto,
     historicoAntigoResumo: resultado.historico_antigo_resumo,
+    lugarDoCliente: lugarPeloNumero(waId),
   };
 
   let resposta: string;

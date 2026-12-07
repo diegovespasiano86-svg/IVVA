@@ -8,6 +8,7 @@ import { CHAVE_TEXTO_COLADO, TEXTO_PARA_ORGANIZAR } from "../base-conhecimento/e
 import { atualizarIdentidadeAssistente } from "./actions";
 import EscolhaVoz from "./escolha-voz";
 import { vozDoNegocio } from "@/lib/vozes";
+import { lerQuebraGelo } from "@/lib/quebra-gelo";
 
 type Identidade = {
   nome_assistente?: string;
@@ -16,6 +17,7 @@ type Identidade = {
   horario_atendimento?: string;
   voz?: string;
   voz_timbre?: string;
+  quebra_gelo?: { ativo?: boolean; mensagens?: number };
 } | null;
 
 const PRESETS_TOM = [
@@ -67,6 +69,8 @@ export default function AssistantForm({
 
   const [tom, setTom] = useState(identidade?.tom ?? "");
   const [colado, setColado] = useState("");
+  const qg = lerQuebraGelo(identidade?.quebra_gelo);
+  const [qgAtivo, setQgAtivo] = useState(qg.ativo);
   const router = useRouter();
 
   // O preview mostra o exemplo do preset cujo texto de tom bate com o que
@@ -147,6 +151,31 @@ export default function AssistantForm({
           </p>
           <p className="text-[13px] italic text-ink-soft">
             &ldquo;{presetAtivo?.exemplo ?? EXEMPLO_PADRAO}&rdquo;
+          </p>
+        </div>
+      </div>
+
+      <div className="rounded-[10px] border border-border px-3.5 py-3">
+        <label className="flex cursor-pointer items-start gap-3">
+          <input type="checkbox" name="quebra_gelo_ativo" checked={qgAtivo} onChange={(e) => setQgAtivo(e.target.checked)} className="mt-1 h-4 w-4 accent-[#7c5cff]" />
+          <span>
+            <b className="block text-[13.5px]">Quebra-gelo: começar a conversa de um jeito humano</b>
+            <small className="text-[12.5px] text-ink-soft">
+              Em vez de ir direto ao assunto, o robô comenta com carinho de onde a pessoa fala (pelo DDD no WhatsApp e pela região no site). Exemplo: &ldquo;Pelo seu DDD, parece que você é do Rio de Janeiro. Cidade maravilhosa! Deve ser ótimo morar por aí, né?&rdquo;
+            </small>
+          </span>
+        </label>
+        <div className={`mt-2.5 pl-7 ${qgAtivo ? "" : "opacity-50"}`}>
+          <label htmlFor="quebra_gelo_msgs" className="!mb-1 text-[12.5px]">
+            Quantas mensagens de quebra-gelo antes de entrar no assunto
+          </label>
+          <select id="quebra_gelo_msgs" name="quebra_gelo_msgs" defaultValue={String(qg.mensagens)} className="select !w-auto">
+            <option value="1">1 mensagem</option>
+            <option value="2">2 mensagens</option>
+            <option value="3">3 mensagens</option>
+          </select>
+          <p className="mt-1 text-[11.5px] text-ink-faint">
+            Se a pessoa já chegar com um pedido, o robô responde ao pedido e faz só um comentário curto. Com reclamação ou urgência, ele pula o quebra-gelo. É um palpite pelo estado: se errar, o robô acolhe e segue.
           </p>
         </div>
       </div>

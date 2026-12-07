@@ -31,6 +31,7 @@ export default async function RoboPage() {
       horario_atendimento?: string;
       voz?: string;
       voz_timbre?: string;
+      quebra_gelo?: { ativo?: boolean; mensagens?: number };
     } | null;
     plano: string;
     antecedencia_minima_horas?: number | null;

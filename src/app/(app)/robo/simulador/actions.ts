@@ -1,5 +1,6 @@
 "use server";
 
+import { lugarPeloNumero } from "@/lib/quebra-gelo";
 import { createClient } from "@/lib/supabase/server";
 import { gerarRespostaWhatsApp, type ContextoConversa } from "@/lib/ai";
 import { buscarFontesDaResposta } from "@/lib/fontes-resposta";
@@ -103,6 +104,8 @@ export async function simularResposta(historico: MensagemSimulada[]): Promise<Re
     indicacaoRecompensaAtiva: cfg?.indicacao_recompensa_ativo ?? false,
     indicacaoRecompensaTexto: cfg?.indicacao_recompensa_texto ?? null,
     simulacao: true,
+    // Para mostrar o quebra-gelo no teste: finge um cliente do Rio de Janeiro (DDD 21).
+    lugarDoCliente: lugarPeloNumero("5521999990000"),
   };
 
   // Limite diário por negócio: cada teste usa a IA (e custa).

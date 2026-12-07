@@ -17,6 +17,8 @@ export async function atualizarIdentidadeAssistente(
   const antecedenciaBruta = Number(String(formData.get("antecedencia_minima_horas") ?? "0").replace(",", "."));
   const antecedenciaHoras = Number.isFinite(antecedenciaBruta) ? Math.min(720, Math.max(0, Math.round(antecedenciaBruta))) : 0;
   const timbre = acharVoz(formData.get("voz_timbre")) ?? acharVoz("nova")!;
+  const quebraGeloAtivo = formData.get("quebra_gelo_ativo") === "on";
+  const quebraGeloMsgs = [1, 2, 3].includes(Number(formData.get("quebra_gelo_msgs"))) ? Number(formData.get("quebra_gelo_msgs")) : 1;
   const regrasTexto = String(formData.get("regras") ?? "");
   const regras = regrasTexto
     .split("\n")
@@ -51,6 +53,7 @@ export async function atualizarIdentidadeAssistente(
         voz: timbre.genero,
         voz_timbre: timbre.id,
         regras,
+        quebra_gelo: { ativo: quebraGeloAtivo, mensagens: quebraGeloMsgs },
       },
     })
     .eq("id", perfil.tenant_id);
