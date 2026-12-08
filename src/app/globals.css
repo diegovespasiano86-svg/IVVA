@@ -475,7 +475,7 @@ textarea:focus-visible {
 .textarea:focus {
   outline: none;
   border-color: var(--purple);
-  background: #fff;
+  background-color: #fff; /* só a cor: o atalho `background` repetia a setinha pela caixa toda */
   box-shadow: 0 0 0 4px rgba(109, 91, 224, 0.14);
 }
 .input::placeholder,
