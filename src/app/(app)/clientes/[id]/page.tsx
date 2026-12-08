@@ -7,7 +7,7 @@ import { formatarTelefone, normalizarTelefone, rotuloSegmento, calcularRfv } fro
 import { brl } from "@/lib/relatorios";
 import { CATEGORIA_LABEL, type CategoriaResumo } from "@/lib/resumo-conversas";
 import { adicionarNotaCliente } from "../actions";
-import EtiquetasListas from "./etiquetas-listas";
+import EtiquetasListas from "@/components/etiquetas-listas";
 import AtendimentoRobo from "../atendimento-robo";
 import EstrelaFavorito from "@/components/estrela-favorito";
 import { pode } from "@/lib/permissoes";

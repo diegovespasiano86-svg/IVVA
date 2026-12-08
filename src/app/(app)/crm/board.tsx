@@ -16,6 +16,9 @@ import {
   confirmarVenda,
 } from "./actions";
 import { Dica } from "@/components/dica";
+import MarcadoresDoCliente from "@/components/marcadores";
+import EtiquetasListas from "@/components/etiquetas-listas";
+import type { Catalogo, Marcas } from "@/lib/marcadores";
 
 export type Contato = {
   id: string;
@@ -33,6 +36,8 @@ export type Contato = {
   venda_confirmar_em?: string | null;
   /** Quando o cartão entrou na fase atual (o mais recente fica no topo). */
   movido_em?: string | null;
+  etiquetaIds: string[];
+  listaIds: string[];
 };
 
 /** Empresa abreviada para o card (máx. 15 caracteres). */
@@ -84,7 +89,9 @@ export default function CrmBoard({
   estagios,
   contatosIniciais,
   usaEmpresa = false,
+  catalogo,
 }: {
+  catalogo: Catalogo;
   estagios: Estagio[];
   contatosIniciais: Contato[];
   usaEmpresa?: boolean;
@@ -171,6 +178,11 @@ export default function CrmBoard({
     });
   }
 
+  function marcar(contactId: string, marcas: Marcas) {
+    setContatos((prev) => prev.map((c) => (c.id === contactId ? { ...c, ...marcas } : c)));
+    setSelecionado((s) => (s && s.id === contactId ? { ...s, ...marcas } : s));
+  }
+
   function moverParaEstagio(contactId: string, novoEstagio: string) {
     setContatos((prev) =>
       prev.map((c) =>
@@ -223,7 +235,7 @@ export default function CrmBoard({
                   <th>Aniversário</th>
                   <th>Fase</th>
                   <th>Como conheceu</th>
-                  <th>Etiquetas</th>
+                  <th>Etiquetas e listas</th>
                 </tr>
               </thead>
               <tbody>
@@ -247,7 +259,9 @@ export default function CrmBoard({
                     <td>{c.data_nascimento ? c.data_nascimento.split("-").reverse().slice(0, 2).join("/") : "—"}</td>
                     <td>{estagios.find((e) => e.key === c.status_funil)?.label ?? c.status_funil}</td>
                     <td>{c.como_conheceu || "—"}</td>
-                    <td>{c.tags && c.tags.length > 0 ? c.tags.join(", ") : "—"}</td>
+                    <td>
+                      {c.etiquetaIds.length + c.listaIds.length > 0 ? <MarcadoresDoCliente catalogo={catalogo} marcas={c} /> : c.tags?.length ? c.tags.join(", ") : "—"}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -351,6 +365,7 @@ export default function CrmBoard({
                       <p className={`mt-0.5 ${D.sec} text-ink-faint`}>
                         {formatTelefone(contato.telefone)}
                       </p>
+                      <MarcadoresDoCliente catalogo={catalogo} marcas={contato} className="mt-1" />
                       {contato.venda_confirmar_em && <ConfirmarVenda contactId={contato.id} />}
                       {contato.tags && contato.tags.length > 0 && (
                         <div className="mt-2 flex flex-wrap gap-1.5">
@@ -379,6 +394,8 @@ export default function CrmBoard({
         <ContactDrawer
           key={selecionado.id}
           contato={selecionado}
+          catalogo={catalogo}
+          onMarcar={(m) => marcar(selecionado.id, m)}
           estagios={estagios}
           usaEmpresa={usaEmpresa}
           onSalvo={(fd) => {
@@ -492,7 +509,11 @@ function ContactDrawer({
   onExcluido,
   onSalvo,
   usaEmpresa,
+  catalogo,
+  onMarcar,
 }: {
+  catalogo: Catalogo;
+  onMarcar: (marcas: Marcas) => void;
   usaEmpresa: boolean;
   contato: Contato;
   estagios: Estagio[];
@@ -588,6 +609,18 @@ function ContactDrawer({
           <p className="mt-1 text-[11.5px] text-ink-faint">
             Também dá pra arrastar o card entre as colunas do funil.
           </p>
+        </div>
+
+        <div className="card mb-5 shrink-0 px-4 py-4">
+          <EtiquetasListas
+            semCartao
+            contactId={contato.id}
+            etiquetas={catalogo.etiquetas}
+            listas={catalogo.listas}
+            etiquetasAtivas={contato.etiquetaIds}
+            listasAtivas={contato.listaIds}
+            onMudou={onMarcar}
+          />
         </div>
 
         <form action={salvarContato} className="card flex flex-col gap-3 px-4 py-4">

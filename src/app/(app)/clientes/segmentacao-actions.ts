@@ -20,6 +20,13 @@ async function sessao(): Promise<{ supabase: Sb; userId: string } | null> {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ehUuid = (v: unknown): v is string => typeof v === "string" && UUID.test(v);
 
+/** Telas que mostram etiquetas e listas ao lado do cliente. */
+function atualizarTelas() {
+  revalidatePath("/clientes", "layout");
+  revalidatePath("/crm");
+  revalidatePath("/conversas", "layout");
+}
+
 function mensagemDeErro(code: string | undefined, padrao: string) {
   if (code === "23505") return "Já existe um item com esse nome.";
   if (code === "23503") return "Esse item não pertence ao seu negócio.";
@@ -59,8 +66,7 @@ export async function alternarEtiqueta(contactId: string, labelId: string, ativo
     ? await s.supabase.from("contact_labels").upsert({ contact_id: contactId, label_id: labelId }, { onConflict: "contact_id,label_id", ignoreDuplicates: true })
     : await s.supabase.from("contact_labels").delete().eq("contact_id", contactId).eq("label_id", labelId);
   if (error) return { erro: mensagemDeErro(error.code, "Não foi possível atualizar a etiqueta.") };
-  revalidatePath(`/clientes/${contactId}`);
-  revalidatePath("/clientes");
+  atualizarTelas();
   return { erro: null };
 }
 
@@ -92,31 +98,34 @@ export async function alternarLista(contactId: string, listId: string, ativo: bo
     ? await s.supabase.from("contact_list_members").upsert({ list_id: listId, contact_id: contactId }, { onConflict: "list_id,contact_id", ignoreDuplicates: true })
     : await s.supabase.from("contact_list_members").delete().eq("list_id", listId).eq("contact_id", contactId);
   if (error) return { erro: mensagemDeErro(error.code, "Não foi possível atualizar a lista.") };
-  revalidatePath(`/clientes/${contactId}`);
-  revalidatePath("/clientes/listas");
+  atualizarTelas();
   return { erro: null };
 }
 
-/** Coloca de uma vez, numa lista, os clientes que estão no filtro da tela (até 1.000). */
-export async function adicionarFiltradosALista(_: (Retorno & { adicionados?: number }) | undefined, fd: FormData): Promise<Retorno & { adicionados?: number }> {
+/** Coloca ou tira, de vários clientes de uma vez, uma etiqueta ou uma lista (até 1.000). */
+export async function marcarVarios(ids: string[], tipo: "etiqueta" | "lista", alvoId: string, ativo: boolean): Promise<Retorno & { total?: number }> {
   const s = await sessao();
   if (!s) return { erro: "Sessão expirada. Entre de novo." };
-  const listId = fd.get("list_id");
-  if (!ehUuid(listId)) return { erro: "Escolha uma lista." };
-  const ids = String(fd.get("ids") ?? "").split(",").filter(ehUuid).slice(0, 1000);
-  if (ids.length === 0) return { erro: "Nenhum cliente neste filtro." };
+  const validos = (Array.isArray(ids) ? ids : []).filter(ehUuid).slice(0, 1000);
+  if (validos.length === 0 || !ehUuid(alvoId)) return { erro: "Escolha os clientes e o destino." };
+  const tabela = tipo === "etiqueta" ? "contact_labels" : "contact_list_members";
+  const coluna = tipo === "etiqueta" ? "label_id" : "list_id";
+  const chave = tipo === "etiqueta" ? "contact_id,label_id" : "list_id,contact_id";
 
-  let adicionados = 0;
-  for (let i = 0; i < ids.length; i += 200) {
-    const { data, error } = await s.supabase
-      .from("contact_list_members")
-      .upsert(ids.slice(i, i + 200).map((contact_id) => ({ list_id: listId, contact_id })), { onConflict: "list_id,contact_id", ignoreDuplicates: true })
-      .select("contact_id");
-    if (error) return { erro: mensagemDeErro(error.code, "Não foi possível adicionar à lista."), adicionados };
-    adicionados += data?.length ?? 0;
+  let total = 0;
+  for (let i = 0; i < validos.length; i += 200) {
+    const bloco = validos.slice(i, i + 200);
+    const { data, error } = ativo
+      ? await s.supabase
+          .from(tabela)
+          .upsert(bloco.map((contact_id) => ({ contact_id, [coluna]: alvoId })), { onConflict: chave, ignoreDuplicates: true })
+          .select("contact_id")
+      : await s.supabase.from(tabela).delete().eq(coluna, alvoId).in("contact_id", bloco).select("contact_id");
+    if (error) return { erro: mensagemDeErro(error.code, "Não foi possível atualizar os clientes."), total };
+    total += data?.length ?? 0;
   }
-  revalidatePath("/clientes/listas");
-  return { erro: null, adicionados };
+  atualizarTelas();
+  return { erro: null, total };
 }
 
 // ---------- atribuição de conversa ----------

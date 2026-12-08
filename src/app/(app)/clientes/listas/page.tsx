@@ -32,7 +32,7 @@ export default async function ListasPage() {
           <h2 className="mb-3 text-[14px] font-extrabold">Nova lista</h2>
           <NovaLista />
           <p className="mt-4 text-[12px] leading-snug text-ink-soft">
-            Para encher a lista: na <Link href="/clientes" className="font-bold text-purple hover:underline">Base de clientes</Link>, filtre por perfil (ex.: Em risco) e use &ldquo;Adicionar à lista&rdquo;, ou marque cliente a cliente no perfil dele.
+            Para encher a lista: na <Link href="/clientes" className="font-bold text-purple hover:underline">Base de clientes</Link>, marque as caixinhas ao lado dos nomes e escolha a lista. Ou abra uma lista aqui para ver quem está nela e adicionar.
           </p>
         </section>
         <section className="card overflow-hidden">
@@ -42,13 +42,14 @@ export default async function ListasPage() {
             <ul>
               {(listas ?? []).map((l) => (
                 <li key={l.id} className="flex items-center justify-between gap-3 border-b border-border px-5 py-4 last:border-0">
-                  <div className="min-w-0">
+                  <Link href={`/clientes/listas/${l.id}`} className="min-w-0 flex-1 hover:text-purple">
                     <p className="truncate text-[14px] font-extrabold">{l.nome}</p>
                     <p className="truncate text-[12.5px] text-ink-soft">
                       {total.get(l.id) ?? 0} {(total.get(l.id) ?? 0) === 1 ? "cliente" : "clientes"}
                       {l.descricao ? ` · ${l.descricao}` : ""}
                     </p>
-                  </div>
+                  </Link>
+                  <Link href={`/clientes/listas/${l.id}`} className="btn btn-secondary btn-sm shrink-0">Abrir</Link>
                   <form action={excluirLista}>
                     <input type="hidden" name="id" value={l.id} />
                     <button type="submit" aria-label={`Excluir lista ${l.nome}`} title="Excluir (os clientes não são apagados)" className="flex h-8 w-8 items-center justify-center rounded-lg text-ink-faint hover:bg-[#fdece9] hover:text-coral">

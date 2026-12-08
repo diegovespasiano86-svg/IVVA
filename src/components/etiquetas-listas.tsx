@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import Link from "next/link";
 import { Check } from "lucide-react";
 import { ESTILO_ETIQUETA, type CorEtiqueta } from "@/lib/clientes";
-import { alternarEtiqueta, alternarLista } from "../segmentacao-actions";
+import { alternarEtiqueta, alternarLista } from "@/app/(app)/clientes/segmentacao-actions";
 import { Dica } from "@/components/dica";
 
 type Opcao = { id: string; nome: string; cor?: string };
@@ -15,12 +15,18 @@ export default function EtiquetasListas({
   listas,
   etiquetasAtivas,
   listasAtivas,
+  semCartao = false,
+  onMudou,
 }: {
   contactId: string;
   etiquetas: Opcao[];
   listas: Opcao[];
   etiquetasAtivas: string[];
   listasAtivas: string[];
+  /** dentro de painéis que já têm a própria moldura */
+  semCartao?: boolean;
+  /** avisa a tela de fora para atualizar a linha de marcadores na hora */
+  onMudou?: (marcas: { etiquetaIds: string[]; listaIds: string[] }) => void;
 }) {
   const [etq, setEtq] = useState(new Set(etiquetasAtivas));
   const [lst, setLst] = useState(new Set(listasAtivas));
@@ -34,19 +40,23 @@ export default function EtiquetasListas({
     const novo = new Set(estado);
     if (ativar) novo.add(id);
     else novo.delete(id);
+    const avisar = (s: Set<string>) =>
+      onMudou?.({ etiquetaIds: [...(tipo === "etq" ? s : etq)], listaIds: [...(tipo === "lst" ? s : lst)] });
     set(novo); // otimista
+    avisar(novo);
     setErro(null);
     iniciar(async () => {
       const r = tipo === "etq" ? await alternarEtiqueta(contactId, id, ativar) : await alternarLista(contactId, id, ativar);
       if (r.erro) {
         set(estado); // desfaz
+        avisar(estado);
         setErro(r.erro);
       }
     });
   }
 
   return (
-    <section className="card px-5 py-4">
+    <section className={semCartao ? "" : "card px-5 py-4"}>
       <h2 className="mb-3 text-[14px] font-extrabold">Etiquetas e listas</h2>
 
       <Dica lado="baixo" alinhar="inicio" className="mb-2" texto="Marcadores do cliente. Servem para filtrar e escolher quem recebe cada campanha.">

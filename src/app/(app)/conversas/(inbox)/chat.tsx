@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
-import { ArrowLeft, Bot, Check, CheckCircle2, ChevronDown, ChevronUp, Clock3, Copy, Download, EllipsisVertical, FileText, Image as ImageIcon, Info, Mic, Pin, Search, Smile, Video, X } from "lucide-react";
+import { ArrowLeft, Bot, Check, CheckCircle2, ChevronDown, ChevronUp, Clock3, Copy, Download, EllipsisVertical, FileText, Image as ImageIcon, Info, Mic, Pin, Search, Smile, Tag, Video, X } from "lucide-react";
 import { encerrarConversa, enviarAnexo, responderConversa, restaurarBot } from "../actions";
 import ChaveAtendimento from "./chave-atendimento";
 import { BUCKET_ANEXOS, ROTULO_ANEXO, tamanhoLegivel, type TipoAnexo } from "@/lib/anexos";
@@ -11,6 +11,7 @@ import { AVISO_LGPD, NOME_RECEBIDO, lerRecebida, type TipoRecebido } from "@/lib
 import PreviaAnexos from "./previa-anexos";
 import { prepararAnexo, type AnexoPronto } from "./preparar-anexo";
 import Menu from "./menu";
+import AtalhoMarcas from "./atalho-marcas";
 import Composer from "./composer";
 import RascunhoForm from "./rascunho-form";
 import { AVISO_JANELA } from "@/lib/janela-whatsapp";
@@ -78,6 +79,8 @@ export default function Chat({
   regraRetorno,
   soHumano,
   painel,
+  marcadores,
+  quadroMarcas,
 }: {
   id: string;
   nome: string;
@@ -93,6 +96,9 @@ export default function Chat({
   soHumano: boolean;
   /** conteúdo de "Dados do contato" */
   painel: React.ReactNode;
+  /** etiquetas e listas do cliente, em linha, abaixo do nome */
+  marcadores: React.ReactNode;
+  quadroMarcas: React.ReactNode;
 }) {
   const [dados, setDados] = useState(false);
   const [buscando, setBuscando] = useState(false);
@@ -281,9 +287,11 @@ export default function Chat({
             <span className="min-w-0">
               <span className="block truncate text-[16px] leading-[21px]">{nome}</span>
               <span className="block truncate text-[13px] leading-[18px] text-[var(--wa-fraco)]">{subtitulo}</span>
+              {marcadores}
             </span>
           </button>
           {status !== "encerrada" && <ChaveAtendimento id={id} status={status} soHumano={soHumano} />}
+          <AtalhoMarcas botao={<Tag size={20} />}>{quadroMarcas}</AtalhoMarcas>
           <button type="button" className="wa-icone" aria-label="Pesquisar na conversa" title="Pesquisar na conversa" aria-expanded={buscando} onClick={() => (buscando ? fecharBusca() : setBuscando(true))}>
             <Search size={20} />
           </button>

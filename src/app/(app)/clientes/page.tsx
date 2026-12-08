@@ -5,9 +5,11 @@ import PageHeader from "@/components/page-header";
 import SubAbas from "@/components/sub-abas";
 import { carregarTermos } from "@/lib/termos-servidor";
 import EmptyState from "@/components/empty-state";
-import { ESTILO_ETIQUETA, SEGMENTOS_RFV, formatarTelefone, rotuloSegmento, type CorEtiqueta } from "@/lib/clientes";
+import { SEGMENTOS_RFV, formatarTelefone, rotuloSegmento } from "@/lib/clientes";
+import MarcadoresDoCliente from "@/components/marcadores";
+import { carregarMarcadores } from "@/lib/marcadores";
+import { Selecao, CaixaCliente, CaixaTodos } from "./selecao";
 import OrganizacaoCard from "./organizacao-card";
-import AdicionarALista from "./adicionar-a-lista";
 import EstrelaFavorito from "@/components/estrela-favorito";
 import { estadoRobo, rotuloEstadoRobo } from "@/lib/robo-atendimento";
 import { carregarBase, mesAtualSP, mesDe } from "@/lib/clientes-dados";
@@ -37,21 +39,15 @@ export default async function ClientesPage({ searchParams }: { searchParams: Pro
     );
   }
 
-  const [base, { data: favs }, { data: robos }, { data: etiquetas }, { data: ligEtq }, { data: listas }, { data: membros }] = await Promise.all([
+  const [base, { data: favs }, { data: robos }, marcadores] = await Promise.all([
     carregarBase(supabase),
     supabase.from("contacts").select("id").eq("favorito", true).limit(5000),
     supabase.from("contacts").select("id, robo_modo, robo_silenciado_ate").or("robo_modo.neq.atende,robo_silenciado_ate.not.is.null").limit(5000),
-    supabase.from("labels").select("id, nome, cor").order("nome"),
-    supabase.from("contact_labels").select("contact_id, label_id").limit(20000),
-    supabase.from("contact_lists").select("id, nome").order("nome"),
-    supabase.from("contact_list_members").select("list_id, contact_id").limit(50000),
+    carregarMarcadores(supabase),
   ]);
-  const etqPorContato = new Map<string, string[]>();
-  for (const l of ligEtq ?? []) etqPorContato.set(l.contact_id, [...(etqPorContato.get(l.contact_id) ?? []), l.label_id]);
-  const etqInfo = new Map((etiquetas ?? []).map((e) => [e.id, e]));
-  const etqFiltro = etiquetas?.some((e) => e.id === sp.etq) ? sp.etq : undefined;
-  const listaFiltro = listas?.some((l) => l.id === sp.lista) ? sp.lista : undefined;
-  const naLista = listaFiltro ? new Set((membros ?? []).filter((m) => m.list_id === listaFiltro).map((m) => m.contact_id)) : null;
+  const { etiquetas, listas } = marcadores;
+  const etqFiltro = etiquetas.some((e) => e.id === sp.etq) ? sp.etq : undefined;
+  const listaFiltro = listas.some((l) => l.id === sp.lista) ? sp.lista : undefined;
 
   const agoraMs = new Date().getTime();
   const estadoRoboPor = new Map((robos ?? []).map((r) => [r.id, estadoRobo(r.robo_modo, r.robo_silenciado_ate, agoraMs)]));
@@ -82,8 +78,8 @@ export default async function ClientesPage({ searchParams }: { searchParams: Pro
     if (seg === "sem_aceite" && c.aceita) return false;
     if (seg === "so_humano" && !soHumano(c.id)) return false;
     if (seg !== "todos" && seg !== "aniversariantes" && seg !== "sem_aceite" && seg !== "so_humano" && c.rfv.segmento !== seg) return false;
-    if (etqFiltro && !(etqPorContato.get(c.id) ?? []).includes(etqFiltro)) return false;
-    if (naLista && !naLista.has(c.id)) return false;
+    if (etqFiltro && !marcadores.de(c.id).etiquetaIds.includes(etqFiltro)) return false;
+    if (listaFiltro && !marcadores.de(c.id).listaIds.includes(listaFiltro)) return false;
     if (!q) return true;
     return c.nome.toLowerCase().includes(q) || (c.email ?? "").toLowerCase().includes(q) || (qDigitos.length >= 3 && c.telefone.replace(/\D/g, "").includes(qDigitos));
   });
@@ -171,20 +167,20 @@ export default async function ClientesPage({ searchParams }: { searchParams: Pro
           <Search size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-faint" />
           <input name="q" defaultValue={sp.q ?? ""} placeholder="Buscar por nome, telefone ou e-mail" className="input !pl-10" aria-label="Buscar clientes" />
         </div>
-        {(etiquetas ?? []).length > 0 && (
+        {etiquetas.length > 0 && (
           <select name="etq" defaultValue={etqFiltro ?? ""} aria-label="Filtrar por etiqueta" className="select !w-auto min-w-[150px]">
             <option value="">Todas as etiquetas</option>
-            {(etiquetas ?? []).map((e) => (
+            {etiquetas.map((e) => (
               <option key={e.id} value={e.id}>
                 {e.nome}
               </option>
             ))}
           </select>
         )}
-        {(listas ?? []).length > 0 && (
+        {listas.length > 0 && (
           <select name="lista" defaultValue={listaFiltro ?? ""} aria-label="Filtrar por lista" className="select !w-auto min-w-[150px]">
             <option value="">Todas as listas</option>
-            {(listas ?? []).map((l) => (
+            {listas.map((l) => (
               <option key={l.id} value={l.id}>
                 {l.nome}
               </option>
@@ -196,12 +192,7 @@ export default async function ClientesPage({ searchParams }: { searchParams: Pro
         </button>
       </form>
 
-      {filtrada.length > 0 && (
-        <div className="mb-3">
-          <AdicionarALista listas={listas ?? []} ids={filtrada.map((c) => c.id)} />
-        </div>
-      )}
-
+      <Selecao etiquetas={etiquetas} listas={listas} idsDoFiltro={filtrada.map((c) => c.id)}>
       <div className="card overflow-hidden">
         {visiveis.length === 0 ? (
           base.length === 0 ? (
@@ -219,7 +210,12 @@ export default async function ClientesPage({ searchParams }: { searchParams: Pro
             <table className="table-clean table-stack min-w-[760px]">
               <thead>
                 <tr>
-                  <th>Cliente</th>
+                  <th>
+                    <span className="flex items-center gap-2.5">
+                      <CaixaTodos ids={visiveis.map((c) => c.id)} />
+                      Cliente
+                    </span>
+                  </th>
                   <th>Perfil</th>
                   <th>Última visita</th>
                   <th className="num">Visitas</th>
@@ -234,6 +230,9 @@ export default async function ClientesPage({ searchParams }: { searchParams: Pro
                     <tr key={c.id} className="cursor-pointer">
                       <td>
                         <div className="flex items-start gap-1.5">
+                        <span className="mr-1 mt-2.5">
+                          <CaixaCliente id={c.id} nome={c.nome} />
+                        </span>
                         <span className="mt-1.5">
                           <EstrelaFavorito key={String(favoritos.has(c.id))} contactId={c.id} ativaInicial={favoritos.has(c.id)} />
                         </span>
@@ -247,19 +246,7 @@ export default async function ClientesPage({ searchParams }: { searchParams: Pro
                                 👤 {rotuloEstadoRobo(estadoRoboPor.get(c.id)!)}
                               </span>
                             )}
-                            {(etqPorContato.get(c.id) ?? []).length > 0 && (
-                              <span className="mt-1 flex flex-wrap gap-1">
-                                {(etqPorContato.get(c.id) ?? []).slice(0, 3).map((id) => {
-                                  const e = etqInfo.get(id);
-                                  if (!e) return null;
-                                  return (
-                                    <span key={id} className={`rounded-full px-2 py-0.5 text-[10.5px] font-bold ${ESTILO_ETIQUETA[(e.cor as CorEtiqueta) in ESTILO_ETIQUETA ? (e.cor as CorEtiqueta) : "cinza"]}`}>
-                                      {e.nome}
-                                    </span>
-                                  );
-                                })}
-                              </span>
-                            )}
+                            <MarcadoresDoCliente catalogo={marcadores} marcas={marcadores.de(c.id)} className="mt-1" />
                           </span>
                         </Link>
                         </div>
@@ -302,7 +289,9 @@ export default async function ClientesPage({ searchParams }: { searchParams: Pro
         )}
       </div>
 
-      {perfil?.role === "dono" && <OrganizacaoCard base={base} etiquetas={etiquetas ?? []} />}
+      </Selecao>
+
+      {perfil?.role === "dono" && <OrganizacaoCard base={base} etiquetas={etiquetas} />}
     </div>
   );
 }

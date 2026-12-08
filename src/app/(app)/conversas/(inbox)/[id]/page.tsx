@@ -7,6 +7,9 @@ import { fraseRetorno } from "@/lib/regra-retorno";
 import { estadoRobo } from "@/lib/robo-atendimento";
 import { janelaAberta } from "@/lib/janela-whatsapp";
 import { encerrarConversa } from "../../actions";
+import EtiquetasListas from "@/components/etiquetas-listas";
+import MarcadoresDoCliente from "@/components/marcadores";
+import { carregarMarcadores } from "@/lib/marcadores";
 import { atribuirConversa } from "../../../clientes/segmentacao-actions";
 import AtendimentoRobo from "../../../clientes/atendimento-robo";
 import { CATEGORIA_LABEL, SENTIMENTO_LABEL, type CategoriaResumo, type Sentimento } from "@/lib/resumo-conversas";
@@ -96,6 +99,20 @@ export default async function ConversaDetalhePage({
   const numeroNegocio = String(contaWa?.display_phone_number ?? "").replace(/\D/g, "");
 
   const nome = contato?.nome ?? "Contato";
+  const marcadores = await carregarMarcadores(supabase, conversa.contact_id);
+  const marcas = marcadores.de(conversa.contact_id);
+  // A chave refaz o quadro quando a marca muda em outro lugar da tela.
+  const quadroMarcas = (
+    <EtiquetasListas
+      key={[...marcas.etiquetaIds, ...marcas.listaIds].join()}
+      semCartao
+      contactId={conversa.contact_id}
+      etiquetas={marcadores.etiquetas}
+      listas={marcadores.listas}
+      etiquetasAtivas={marcas.etiquetaIds}
+      listasAtivas={marcas.listaIds}
+    />
+  );
   const status = conversa.status as "bot" | "humano" | "encerrada";
   const responsavel = (equipe ?? []).find((u) => u.id === conversa.assigned_user_id)?.nome as string | undefined;
   const subtitulo = [STATUS_LABEL[status] ?? status, responsavel, contato?.telefone].filter(Boolean).join(" · ");
@@ -111,6 +128,8 @@ export default async function ConversaDetalhePage({
           Abrir ficha do cliente
         </Link>
       </div>
+
+      <div className="wa-bloco">{quadroMarcas}</div>
 
       {conversa.handoff_motivo && (
         <div className="wa-bloco">
@@ -186,6 +205,8 @@ export default async function ConversaDetalhePage({
       regraRetorno={fraseRetorno(regra?.modo, regra?.minutos ?? 30)}
       soHumano={Boolean(contato?.favorito) || estadoRobo(contato?.robo_modo, contato?.robo_silenciado_ate).tipo !== "atende"}
       painel={painel}
+      marcadores={<MarcadoresDoCliente catalogo={marcadores} marcas={marcas} />}
+      quadroMarcas={quadroMarcas}
     />
   );
 }

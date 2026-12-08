@@ -8,6 +8,7 @@ import { createClient } from "@/lib/supabase/server";
 import { carregarTermos } from "@/lib/termos-servidor";
 import { confirmarContatoHistorico, ignorarContatoHistorico } from "./actions";
 import CrmBoard from "./board";
+import { carregarMarcadores } from "@/lib/marcadores";
 import NovoContato from "@/components/novo-contato";
 import StageManager from "./stage-manager";
 import { filtroContatosDoProfissional } from "@/lib/escopo-profissional";
@@ -134,8 +135,9 @@ export default async function CrmPage({
     if (!movidoEm.has(m.contact_id as string)) movidoEm.set(m.contact_id as string, m.created_at as string);
   }
 
+  const marcadores = await carregarMarcadores(supabase);
   const listaEstagios = estagios ?? [];
-  const listaContatos = (contatos ?? []).map((c) => ({ ...c, movido_em: movidoEm.get(c.id as string) ?? null }));
+  const listaContatos = (contatos ?? []).map((c) => ({ ...c, movido_em: movidoEm.get(c.id as string) ?? null, ...marcadores.de(c.id as string) }));
   const listaHistoricoPendente = historicoPendente ?? [];
 
   return (
@@ -192,6 +194,7 @@ export default async function CrmPage({
           estagios={listaEstagios}
           contatosIniciais={usaEmpresa ? listaContatos : listaContatos.map((c) => ({ ...c, empresa: null }))}
           usaEmpresa={usaEmpresa}
+          catalogo={{ etiquetas: marcadores.etiquetas, listas: marcadores.listas }}
         />
       )}
       {aba === "tarefas" && (
