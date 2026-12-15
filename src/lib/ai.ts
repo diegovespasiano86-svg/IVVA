@@ -24,7 +24,8 @@ export type VendasContexto = {
 
 const ANTHROPIC_API = "https://api.anthropic.com/v1/messages";
 const ANTHROPIC_VERSION = "2023-06-01";
-const MODEL = process.env.ANTHROPIC_MODEL ?? "claude-sonnet-5";
+// 15/12/2026: atendimento passou para Haiku (custo). ATENDIMENTO_MODEL permite voltar ao Sonnet sem novo deploy de código.
+const MODEL = process.env.ATENDIMENTO_MODEL ?? "claude-haiku-5-5";
 // Um agendamento completo usa várias ferramentas seguidas (contato, disponibilidade, catálogo, reserva).
 const MAX_TOOL_TURNS = 8;
 
