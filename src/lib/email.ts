@@ -16,6 +16,7 @@ export async function enviarEmail(params: {
   assunto: string;
   html: string;
   texto: string;
+  anexos?: { nome: string; base64: string }[];
 }): Promise<{ ok: boolean; motivo?: string }> {
   const chave = process.env.RESEND_API_KEY;
   if (!chave) return { ok: false, motivo: "envio de e-mail ainda não configurado" };
@@ -31,6 +32,7 @@ export async function enviarEmail(params: {
         subject: params.assunto,
         html: params.html,
         text: params.texto,
+        attachments: params.anexos?.map((a) => ({ filename: a.nome, content: a.base64 })),
       }),
     });
     if (!res.ok) {
