@@ -14,6 +14,8 @@ import Alert from "@/components/alert";
 import { ListChecks, Clock, TrendingUp } from "lucide-react";
 import { resumoTarefasCrm } from "@/lib/crm-tarefas";
 import UsoIaAviso from "@/components/uso-ia-aviso";
+import AvisoRelatorio from "@/components/aviso-relatorio";
+import { relatorioDoNegocio } from "@/lib/relatorios-avisos";
 import { obterResumoUso, reconciliarCreditos, type ResumoUso } from "@/lib/uso-ia";
 import type { Role } from "@/lib/nav";
 import { termosDoNegocio } from "@/lib/termos";
@@ -86,6 +88,8 @@ export default async function AppLayout({
   // Tudo o que o topo da tela precisa (avisos, sino, créditos, teste grátis) é buscado AO MESMO TEMPO:
   // antes eram ~15 consultas em fila. Cada parte falha sozinha, sem derrubar a tela.
   const tenantId = perfil.tenant_id;
+  // Relatório em PDF que a ivva preparou para este negócio (aviso no topo até a pessoa ver).
+  const relatorioAviso = relatorioDoNegocio(tenantId);
   const ehDono = role === "dono";
   const seguro = async <T,>(rotulo: string, fn: () => Promise<T>, padrao: T): Promise<T> => {
     try {
@@ -237,6 +241,7 @@ export default async function AppLayout({
               : `Período grátis até ${dataBr(testeSemCartao.fim)} (${diasSemCartao} ${diasSemCartao === 1 ? "dia" : "dias"}). Cadastre o cartão para o robô não parar: nada é cobrado antes dessa data.`}
           </Alert>
         )}
+        {relatorioAviso && <AvisoRelatorio id={relatorioAviso.id} texto={relatorioAviso.texto} />}
         {resumoUso && <UsoIaAviso resumo={resumoUso} />}
         {tarefasCrm.hoje + tarefasCrm.atrasadas > 0 && (
           <Alert tone="info" icon={ListChecks} action={{ href: "/crm?view=tarefas", label: "Ver tarefas" }}>

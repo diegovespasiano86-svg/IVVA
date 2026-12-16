@@ -17,6 +17,8 @@ const SECURITY_HEADERS = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // Os PDFs de relatório ficam fora de public/ e são lidos pela rota /api/relatorio-ia: precisam ir junto no deploy.
+  outputFileTracingIncludes: { "/api/relatorio-ia": ["./private/relatorios/**"] },
   // Envio de arquivos por formulário: o padrão do Next é 1 MB; a Vercel aceita até 4,5 MB.
   experimental: { serverActions: { bodySizeLimit: "4mb" } },
   async rewrites() {
