@@ -105,9 +105,27 @@ export type ContextoConversa = {
   plano?: string | null;
   /** O dono ligou as regras de funil (libera a ferramenta mover_funil). */
   funilAtivo?: boolean;
+  agendamentos?: AgendamentoMarcado[];
   /** Pedidos e orçamentos pelo WhatsApp (null = o negócio não vende pelo robô). */
   vendas?: VendasContexto | null;
 };
+
+type AgendamentoMarcado = { id: string; data_hora: string; duracao_minutos: number | null; profissional: string | null };
+
+/** Lista do que já está gravado para o cliente: o histórico enviado à IA só tem o texto das mensagens. */
+function textoJaMarcados(ctx: ContextoConversa) {
+  if (!ctx.agendamentos?.length) return "";
+  const linhas = ctx.agendamentos.map((a) => {
+    const quando = new Date(a.data_hora).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", weekday: "long", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+    const link = linkAdicionarAgenda({ titulo: `Atendimento · ${ctx.tenantNome}`, inicioIso: new Date(a.data_hora).toISOString(), duracaoMin: a.duracao_minutos ?? 30 });
+    return `- ${quando}${a.profissional ? ` com ${a.profissional}` : ""} (appointment_id ${a.id}; link para a agenda do cliente: ${link})`;
+  });
+  return [
+    "HORÁRIOS JÁ MARCADOS DESTE CLIENTE (gravados na agenda agora; é a verdade, mesmo que você não lembre de ter marcado):",
+    ...linhas,
+    "Nunca diga que um horário desta lista não foi confirmado nem marque o mesmo de novo. Se o cliente aceitar o link para a agenda dele, envie o link do horário correspondente, sem pedir desculpas. Se ele quiser trocar o horário, remarque o existente (ou chame a equipe, se você não puder remarcar) em vez de criar outro.",
+  ].join("\n");
+}
 
 export type ResultadoIA = {
   resposta: string;
@@ -236,11 +254,14 @@ function montarSystemPrompt(ctx: ContextoConversa) {
     ? ctx.profissionais.map((p) => `- ${p.nome}`).join("\n")
     : null;
 
+  const linhaMarcados = textoJaMarcados(ctx);
+
   const linhaAgora = [
     `Agora é ${agora} (horário de Brasília).`,
     `Calendário dos próximos dias (use SEMPRE esta tabela para saber a data de "sábado", "amanhã", "semana que vem"; não calcule de cabeça):
 ${calendarioProximosDias()}`,
-  ].join("\n\n");
+    linhaMarcados,
+  ].filter(Boolean).join("\n\n");
 
   const linhasAgenda = [
     `Todos os horários que as ferramentas recebem e devolvem são de Brasília. Ao falar com o cliente, repita exatamente o dia e a hora do campo "quando", sem somar nem subtrair horas.`,
@@ -1335,6 +1356,17 @@ export async function gerarRespostaWhatsApp(
     console.error("[ia] falha ao ler as regras de vendas", err);
   }
   ctx = { ...ctx, funilAtivo: Boolean(funil), vendas };
+  // O que este cliente já tem marcado. Se a consulta falhar, segue sem a lista.
+  if (!ctx.simulacao) {
+    try {
+      const { data } = await (await import("@supabase/supabase-js"))
+        .createClient(supabaseUrl, anonKey)
+        .rpc("ia_agendamentos_do_cliente", { p_secret: secret, p_tenant_id: ctx.tenantId, p_contact_id: ctx.contactId });
+      if (Array.isArray(data)) ctx = { ...ctx, agendamentos: data as AgendamentoMarcado[] };
+    } catch (err) {
+      console.error("[ia] falha ao ler os horários do cliente", err);
+    }
+  }
   const { partes, variaveis } = montarSystemPrompt(ctx);
   const modoCache = await lerModoCache(ctx.tenantId, secret, supabaseUrl, anonKey);
   const extras = [
