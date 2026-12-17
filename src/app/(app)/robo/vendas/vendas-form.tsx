@@ -559,6 +559,7 @@ export default function VendasForm({
             <div className="grid gap-2 sm:grid-cols-2">
               <Marcar valor={c.servico.robo_remarca} onChange={(v) => mudarServ({ robo_remarca: v })} titulo="O robô pode remarcar e cancelar sozinho" dica="Desmarcado: ele chama a equipe." />
               <Marcar valor={c.servico.cancel_perde_sinal} onChange={(v) => mudarServ({ cancel_perde_sinal: v })} titulo="Fora do prazo, o sinal não é devolvido" />
+              <Marcar valor={c.servico.link_calendario} onChange={(v) => mudarServ({ link_calendario: v })} titulo="Oferecer link para o cliente pôr o horário na agenda dele" dica="Depois de marcar, o robô pergunta se o cliente quer o link do Google Agenda." />
             </div>
             <label className="text-[12.5px] font-semibold">
               Convênios aceitos (opcional)

@@ -118,12 +118,12 @@ function textoJaMarcados(ctx: ContextoConversa) {
   const linhas = ctx.agendamentos.map((a) => {
     const quando = new Date(a.data_hora).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", weekday: "long", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
     const link = linkAdicionarAgenda({ titulo: `Atendimento · ${ctx.tenantNome}`, inicioIso: new Date(a.data_hora).toISOString(), duracaoMin: a.duracao_minutos ?? 30 });
-    return `- ${quando}${a.profissional ? ` com ${a.profissional}` : ""} (appointment_id ${a.id}; link para a agenda do cliente: ${link})`;
+    return `- ${quando}${a.profissional ? ` com ${a.profissional}` : ""} (appointment_id ${a.id}${ctx.vendas?.cfg.servico.link_calendario ? `; link para a agenda do cliente: ${link}` : ""})`;
   });
   return [
     "HORÁRIOS JÁ MARCADOS DESTE CLIENTE (gravados na agenda agora; é a verdade, mesmo que você não lembre de ter marcado):",
     ...linhas,
-    "Nunca diga que um horário desta lista não foi confirmado nem marque o mesmo de novo. Se o cliente aceitar o link para a agenda dele, envie o link do horário correspondente, sem pedir desculpas. Se ele quiser trocar o horário, remarque o existente (ou chame a equipe, se você não puder remarcar) em vez de criar outro.",
+    `Nunca diga que um horário desta lista não foi confirmado nem marque o mesmo de novo. ${ctx.vendas?.cfg.servico.link_calendario ? "Se o cliente aceitar o link para a agenda dele, envie o link do horário correspondente, sem pedir desculpas." : "Não ofereça link de calendário."} Se ele quiser trocar o horário, remarque o existente (ou chame a equipe, se você não puder remarcar) em vez de criar outro.`,
   ].join("\n");
 }
 
@@ -1105,7 +1105,7 @@ async function executarFerramenta(
     const reservaFeita = Boolean((data as { ok?: boolean })?.ok);
     if (reservaFeita) await avancarFunil(ctx, "agendado", secret, supabaseUrl, anonKey);
     // Cliente que quiser levar o horário para a própria agenda: o robô oferece este link (só envia se ele aceitar).
-    const comLink = reservaFeita
+    const comLink = reservaFeita && ctx.vendas?.cfg.servico.link_calendario
       ? {
           ...(retornoEmBrasilia(data) as object),
           link_google_agenda_cliente: linkAdicionarAgenda({

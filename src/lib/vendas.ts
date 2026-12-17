@@ -28,6 +28,7 @@ export const ORIGENS: [Origem, string][] = [
   ["indicacao", "Indicação"],
 ];
 export type ServicoConfig = {
+  link_calendario: boolean; // após agendar, o robô oferece o link para o cliente pôr na agenda dele
   aprovar_horario: "robo" | "equipe" | "preagenda"; // robô marca direto | equipe aprova na fila | só pré-agenda e chama a equipe
   cancel_horas: number; // 0 = sem regra; senão, prazo mínimo (em horas) para cancelar/remarcar
   cancel_perde_sinal: boolean;
@@ -112,7 +113,7 @@ export const MENSAGENS_PADRAO: MensagensVendas = {
 const DIAS_PADRAO: Record<string, DiaHorario> = Object.fromEntries(
   [0, 1, 2, 3, 4, 5, 6].map((d) => [String(d), d === 0 ? null : { de: "09:00", ate: "18:00" }]),
 );
-export const SERVICO_PADRAO: ServicoConfig = { aprovar_horario: "robo", cancel_horas: 0, cancel_perde_sinal: false, max_remarcacoes: 0, robo_remarca: true, convenios: "", orientacoes: "", intervalo_min: 0 };
+export const SERVICO_PADRAO: ServicoConfig = { aprovar_horario: "robo", cancel_horas: 0, cancel_perde_sinal: false, max_remarcacoes: 0, robo_remarca: true, link_calendario: false, convenios: "", orientacoes: "", intervalo_min: 0 };
 
 export const VENDAS_PADRAO: VendasConfig = {
   servicos: true,
@@ -212,6 +213,7 @@ export function lerVendas(bruto: unknown): VendasConfig {
     cancel_perde_sinal: sbool("cancel_perde_sinal"),
     max_remarcacoes: snum("max_remarcacoes", 20),
     robo_remarca: sbool("robo_remarca"),
+    link_calendario: sbool("link_calendario"),
     convenios: typeof sv.convenios === "string" ? sv.convenios.slice(0, 400) : "",
     orientacoes: typeof sv.orientacoes === "string" ? sv.orientacoes.slice(0, 600) : "",
     intervalo_min: snum("intervalo_min", 240),
