@@ -63,6 +63,7 @@ export async function atualizarIdentidadeAssistente(
         voz: timbre.genero,
         voz_timbre: timbre.id,
         regras,
+        link_calendario: formData.get("link_calendario") === "on",
         quebra_gelo: quebraGelo,
         estilo,
       },

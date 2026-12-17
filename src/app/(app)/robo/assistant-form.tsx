@@ -21,6 +21,7 @@ type Identidade = {
   voz_timbre?: string;
   quebra_gelo?: { ativo?: boolean; mensagens?: number; tom?: TomQuebraGelo };
   estilo?: unknown;
+  link_calendario?: boolean;
 } | null;
 
 const PRESETS_TOM = [
@@ -367,6 +368,17 @@ export default function AssistantForm({
           <input id="antecedencia_minima_horas" name="antecedencia_minima_horas" type="number" min={0} max={720} defaultValue={antecedenciaHoras} placeholder="0" className="input" />
           <p className="mt-1 text-[11.5px] text-ink-faint">
             A ivva só oferece e só marca horários a partir de tantas horas depois da conversa. Ex.: 24 = nada antes de 24 horas. 0 = sem antecedência mínima.
+          </p>
+        </div>
+
+        <div>
+          <label className="!mb-1">Agenda do cliente</label>
+          <label className="flex cursor-pointer items-start gap-2 text-[13px]">
+            <input type="checkbox" name="link_calendario" defaultChecked={identidade?.link_calendario === true} className="mt-0.5 h-4 w-4 accent-[var(--purple)]" />
+            <span>Depois de agendar, oferecer o link para o cliente pôr o horário na agenda dele</span>
+          </label>
+          <p className="mt-1 text-[11.5px] text-ink-faint">
+            O robô pergunta se o cliente quer o link do Google Agenda e só envia se ele disser sim.
           </p>
         </div>
 
