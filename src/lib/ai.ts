@@ -120,7 +120,22 @@ export type ResultadoIA = {
   /** true quando a IA ofereceu horário(s) nessa resposta mas o cliente
    * ainda não confirmou — usado pra recuperação de conversa esfriada. */
   propostaPendente: boolean;
+  /** true quando o robô fez algo que o cliente precisa ficar sabendo (marcou, registrou pedido,
+   * cobrou, chamou a equipe...). Sem isso, a resposta pode ser descartada se ficar velha. */
+  executouAcao?: boolean;
 };
+
+/** Ferramentas cuja resposta nunca pode ser descartada. */
+const FERRAMENTAS_COM_ACAO = new Set([
+  "criar_agendamento",
+  "remarcar_ou_cancelar_agendamento",
+  "registrar_pedido",
+  "solicitar_pagamento_pix",
+  "solicitar_atendimento_humano",
+  "entrar_lista_espera",
+  "parar_mensagens_automaticas",
+  "voltar_a_receber_mensagens_automaticas",
+]);
 
 function headers() {
   const key = process.env.ANTHROPIC_API_KEY;
@@ -1355,6 +1370,7 @@ export async function gerarRespostaWhatsApp(
   }
 
   let handoffSolicitado = false;
+  let executouAcao = false;
   let opcoesHorario: Slot[] | undefined;
   // Se a reserva foi feita e o modelo não chegou a responder, a confirmação sai mesmo assim.
   let confirmacaoReserva: string | null = null;
@@ -1378,6 +1394,7 @@ export async function gerarRespostaWhatsApp(
         handoffSolicitado,
         opcoesHorario,
         midias: fila,
+        executouAcao,
         propostaPendente: Boolean(opcoesHorario && opcoesHorario.length > 0),
       };
     }
@@ -1400,6 +1417,7 @@ export async function gerarRespostaWhatsApp(
         fila,
       );
       if (handoff) handoffSolicitado = true;
+      if (FERRAMENTAS_COM_ACAO.has(bloco.name)) executouAcao = true;
       // Só guarda a última lista de horários oferecida; se depois disso o
       // cliente já agendou/remarcou/cancelou, a lista velha não faz mais
       // sentido de reenviar.
@@ -1415,11 +1433,12 @@ export async function gerarRespostaWhatsApp(
   }
 
   if (confirmacaoReserva) {
-    return { resposta: confirmacaoReserva, handoffSolicitado, propostaPendente: false, midias: fila };
+    return { resposta: confirmacaoReserva, handoffSolicitado, executouAcao, propostaPendente: false, midias: fila };
   }
 
   return {
     resposta: "Só um instante que já te retorno.",
+    executouAcao: true, // passou para a equipe: o aviso ao cliente precisa sair
     handoffSolicitado: true, // não convergiu em MAX_TOOL_TURNS — melhor jogar pra humano do que ficar em loop
     propostaPendente: false,
   };

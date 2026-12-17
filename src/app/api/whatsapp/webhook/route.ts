@@ -815,9 +815,9 @@ async function processarMensagemAdmin(params: {
 /** Tempo para o cliente terminar de digitar antes de o robô responder. */
 const ESPERA_MENSAGENS_SEGUIDAS_MS = 3000;
 
-async function chegouMensagemNova(supabase: SupabaseClient, internalSecret: string, conversationId: string, waMessageId: string | null) {
+async function chegouMensagemNova(supabase: SupabaseClient, internalSecret: string, conversationId: string, waMessageId: string | null, esperaMs = ESPERA_MENSAGENS_SEGUIDAS_MS) {
   if (!waMessageId) return false;
-  await new Promise((r) => setTimeout(r, ESPERA_MENSAGENS_SEGUIDAS_MS));
+  if (esperaMs > 0) await new Promise((r) => setTimeout(r, esperaMs));
   const { data, error } = await supabase.rpc("ia_chegou_mensagem_nova", {
     p_secret: internalSecret,
     p_conversation_id: conversationId,
@@ -1123,6 +1123,13 @@ async function processarMensagem(params: {
     opcoesHorario = resultadoIA.opcoesHorario;
     midias = resultadoIA.midias;
     iaRespondeu = true;
+
+    // O cliente escreveu de novo enquanto a IA pensava: esta resposta ficou velha e quem responde é a
+    // mensagem mais recente, já com tudo no histórico. Não descarta se o robô fez alguma ação, nem se
+    // esta mensagem tinha imagem (a próxima resposta não a enxergaria).
+    if (!resultadoIA.executouAcao && !imagemAnexada && (await chegouMensagemNova(supabase, internalSecret, resultado.conversation_id, waMessageId, 0))) {
+      return;
+    }
 
     // Ofereceu horário e o cliente ainda não confirmou — guarda pra
     // recuperação de conversa esfriada tentar retomar depois (ver cron
