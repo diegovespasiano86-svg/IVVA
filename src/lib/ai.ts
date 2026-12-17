@@ -149,7 +149,7 @@ function headers() {
 
 function montarSystemPrompt(ctx: ContextoConversa) {
   const podeFila = temRecurso(ctx.plano, "fila_espera");
-  const podeMudarPeloChat = temRecurso(ctx.plano, "cancelamento_pelo_chat");
+  const podeMudarPeloChat = podeRemarcar(ctx.plano, ctx.tenantId);
   const id = ctx.identidadeAssistente ?? {};
   const nomeAssistente = id.nome_assistente?.trim() || "a recepção";
   const tom = id.tom?.trim() || "cordial, direto e natural — nada robótico";
@@ -680,12 +680,18 @@ function linhasAtendimento(v: VendasContexto, comoConheceu: string | null | unde
   return l.join("\n\n");
 }
 
+/** Negócios liberados pelo Vespa para remarcar e cancelar pelo robô mesmo sem o plano incluir. */
+const REMARCACAO_LIBERADA = new Set([
+  "8778d4f9-f9da-4c04-a18b-28791fe3fdcd", // Alex barbearia visagista (17/12/2026)
+]);
+const podeRemarcar = (plano: string | null | undefined, tenantId: string) => temRecurso(plano, "cancelamento_pelo_chat") || REMARCACAO_LIBERADA.has(tenantId);
+
 /** Ferramentas que o plano do negócio inclui (as demais nem aparecem para a IA). */
-function ferramentasDoPlano(plano: string | null | undefined, temMidia = false, temFunil = false, vendas?: VendasContexto | null) {
+function ferramentasDoPlano(plano: string | null | undefined, temMidia = false, temFunil = false, vendas?: VendasContexto | null, tenantId = "") {
   return [...TOOLS, ...(temMidia ? [FERRAMENTA_MIDIA] : []), ...(temFunil ? [FERRAMENTA_FUNIL] : []), ...(registraPedidos(vendas) ? [ferramentaPedido(vendas, plano)] : [])].filter(
     (f) =>
       !(f.name === "entrar_lista_espera" && !temRecurso(plano, "fila_espera")) &&
-      !(f.name === "remarcar_ou_cancelar_agendamento" && !temRecurso(plano, "cancelamento_pelo_chat")) &&
+      !(f.name === "remarcar_ou_cancelar_agendamento" && !podeRemarcar(plano, tenantId)) &&
       !(f.name === "solicitar_pagamento_pix" && !temRecurso(plano, "sinal_antecipado")) &&
       !(vendas && !vendas.cfg.servicos && ["consultar_disponibilidade", "criar_agendamento", "remarcar_ou_cancelar_agendamento", "entrar_lista_espera"].includes(f.name)) &&
       !(vendas && vendas.cfg.servicos && vendas.cfg.servico.aprovar_horario !== "robo" && f.name === "criar_agendamento") &&
@@ -693,7 +699,7 @@ function ferramentasDoPlano(plano: string | null | undefined, temMidia = false, 
   );
 }
 
-async function chamarClaude(system: SistemaIA, messages: ClaudeMessage[], plano: string | null | undefined, temMidia: boolean, temFunil: boolean, vendas?: VendasContexto | null) {
+async function chamarClaude(system: SistemaIA, messages: ClaudeMessage[], plano: string | null | undefined, temMidia: boolean, temFunil: boolean, vendas?: VendasContexto | null, tenantId?: string) {
   const res = await fetch(ANTHROPIC_API, {
     method: "POST",
     headers: headers(),
@@ -702,7 +708,7 @@ async function chamarClaude(system: SistemaIA, messages: ClaudeMessage[], plano:
       max_tokens: 1024,
       system,
       messages,
-      tools: ferramentasDoPlano(plano, temMidia, temFunil, vendas),
+      tools: ferramentasDoPlano(plano, temMidia, temFunil, vendas, tenantId),
     }),
   });
   const data = await res.json();
@@ -765,7 +771,7 @@ async function executarFerramenta(
   regras: Regras,
   fila: MidiaParaEnviar[],
 ): Promise<{ resultado: string; handoff: boolean; slots?: Slot[]; reservaFeita?: boolean }> {
-  if (!ferramentasDoPlano(ctx.plano, midias.length > 0, Boolean(ctx.funilAtivo), ctx.vendas).some((f) => f.name === nome)) {
+  if (!ferramentasDoPlano(ctx.plano, midias.length > 0, Boolean(ctx.funilAtivo), ctx.vendas, ctx.tenantId).some((f) => f.name === nome)) {
     return { resultado: "Esse recurso não está disponível neste atendimento. Siga a conversa sem usá-lo; se precisar, chame solicitar_atendimento_humano.", handoff: false };
   }
   if (ctx.simulacao && !FERRAMENTAS_SOMENTE_LEITURA.has(nome)) {
@@ -1376,7 +1382,7 @@ export async function gerarRespostaWhatsApp(
   let confirmacaoReserva: string | null = null;
 
   for (let turno = 0; turno < MAX_TOOL_TURNS; turno++) {
-    const resposta = await chamarClaude(system, messages, ctx.plano, midias.length > 0, Boolean(funil), vendas);
+    const resposta = await chamarClaude(system, messages, ctx.plano, midias.length > 0, Boolean(funil), vendas, ctx.tenantId);
     await registrarConsumo(ctx.simulacao ? "simulador" : "atendimento", MODEL, resposta.usage, ctx.tenantId);
 
     const blocosTexto = resposta.content.filter((b) => b.type === "text") as { type: "text"; text: string }[];
