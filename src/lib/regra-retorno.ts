@@ -15,5 +15,5 @@ export function duracao(n: number, unidade: UnidadeRetorno) {
 export function fraseRetorno(modo: string | undefined, minutos: number) {
   if (modo !== "tempo") return "O robô só volta quando você clicar em Robô.";
   const { n, unidade } = emUnidade(minutos);
-  return `O robô volta se o cliente escrever depois de ${duracao(n, unidade)} sem resposta sua.`;
+  return `O robô volta se o cliente escrever depois de ${duracao(n, unidade)} sem resposta sua. Se foi o robô que chamou e ninguém respondeu ainda, ele segue tirando dúvidas.`;
 }

@@ -107,6 +107,8 @@ export type ContextoConversa = {
   /** O dono ligou as regras de funil (libera a ferramenta mover_funil). */
   funilAtivo?: boolean;
   agendamentos?: AgendamentoMarcado[];
+  /** A equipe já foi chamada nesta conversa e ninguém respondeu ainda: o robô segue tirando dúvidas. */
+  aguardandoEquipe?: boolean;
   /** Pedidos e orçamentos pelo WhatsApp (null = o negócio não vende pelo robô). */
   vendas?: VendasContexto | null;
 };
@@ -314,7 +316,7 @@ ${calendarioProximosDias()}`,
     linhasVenda,
     horario ? `Horário de atendimento humano: ${horario}.` : "",
     regras ? `Regras específicas desse negócio (obrigatórias — o dono configurou, siga todas):\n${regras}` : "",
-    `Se o cliente pedir claramente pra falar com uma pessoa, reclamar de algo sério, ou se você não souber responder com segurança, chame a ferramenta solicitar_atendimento_humano explicando o motivo — não invente informação que você não tem.`,
+    `Se o cliente pedir claramente pra falar com uma pessoa, reclamar de algo sério, ou se você não souber responder com segurança, chame a ferramenta solicitar_atendimento_humano explicando o motivo — não invente informação que você não tem. Ao chamar a equipe, responda na mesma mensagem tudo o que o cliente perguntou e que você já sabe.`,
     podeMudarPeloChat ? "" : `Neste atendimento você NÃO remarca nem cancela horários já marcados: se o cliente pedir, chame solicitar_atendimento_humano explicando o pedido e diga que a equipe confirma em breve.`,
     `Formatação: o WhatsApp só entende *negrito* com UM asterisco de cada lado. Nunca use ** (dois asteriscos), # de título, tabelas nem listas em markdown; para listar, use uma linha por item começando com um traço simples e sem negrito.`,
     `Se o cliente pedir pra parar de receber mensagem automática do negócio (não confundir com cancelar agendamento), chame parar_mensagens_automaticas e confirme educadamente — deixe claro que ele continua podendo falar com vocês quando quiser, só não vai mais receber mensagem que o negócio manda por conta própria.`,
@@ -322,8 +324,12 @@ ${calendarioProximosDias()}`,
     `Se vier uma imagem anexada, ela é real (uma foto que o cliente mandou) — descreva o que vê com naturalidade e responda ao que ele quis dizer com a foto (referência de corte, foto de um problema, etc.), sem inventar detalhes que não dá pra ver.`,
     `Responda sempre em português do Brasil, em mensagens curtas como quem digita no WhatsApp de verdade — não em blocos longos de texto.`,
   ];
+  const linhaAguardando = ctx.aguardandoEquipe
+    ? "A EQUIPE JÁ FOI CHAMADA nesta conversa e ainda não respondeu. Continue atendendo: responda tudo o que o cliente perguntar e que você sabe (preços, serviços, endereço, horários). O assunto que ficou com a equipe continua com ela: não o resolva por conta própria nem diga que foi resolvido. Não chame solicitar_atendimento_humano de novo pelo mesmo assunto e não repita o aviso a cada mensagem."
+    : "";
+  if (linhaAguardando) partes.push(linhaAguardando);
   // Trechos que mudam a cada conversa (importa só quando o cache do negócio está ligado: eles vão por último).
-  return { partes, variaveis: new Set([linhasAbertura, linhaQuebraGelo, linhasQualificacao, linhaHistoricoAntigo, linhaAgora]) };
+  return { partes, variaveis: new Set([linhasAbertura, linhaQuebraGelo, linhasQualificacao, linhaHistoricoAntigo, linhaAgora, linhaAguardando]) };
 }
 
 const TOOLS = [
@@ -1052,6 +1058,10 @@ async function executarFerramenta(
   }
 
   if (nome === "solicitar_atendimento_humano") {
+    // Já está esperando a equipe: não abre outro chamado (só uma reclamação nova ainda é registrada).
+    if (ctx.aguardandoEquipe && input.reclamacao !== true) {
+      return { resultado: "A equipe já foi avisada e ainda vai responder. Siga respondendo o que o cliente perguntou.", handoff: false };
+    }
     if (input.reclamacao === true) await supabase.rpc("ia_marcar_reclamacao", { p_secret: secret, p_conversation_id: ctx.conversationId });
     await supabase.rpc("ia_solicitar_handoff", {
       p_secret: secret,
@@ -1456,7 +1466,7 @@ export async function gerarRespostaWhatsApp(
         fila,
       );
       if (handoff) handoffSolicitado = true;
-      if (FERRAMENTAS_COM_ACAO.has(bloco.name)) executouAcao = true;
+      if (FERRAMENTAS_COM_ACAO.has(bloco.name) && !(bloco.name === "solicitar_atendimento_humano" && !handoff)) executouAcao = true;
       // Só guarda a última lista de horários oferecida; se depois disso o
       // cliente já agendou/remarcou/cancelou, a lista velha não faz mais
       // sentido de reenviar.

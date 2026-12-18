@@ -979,9 +979,16 @@ async function processarMensagem(params: {
   if (horario?.voltou) resultado.conversation_status = "bot";
 
   // Exceção: a regra do dono devolve ao robô depois de um tempo sem resposta da equipe.
+  // Segunda exceção: o próprio robô chamou a equipe e ninguém respondeu ainda. Ele continua tirando
+  // dúvidas e a conversa segue marcada em "Precisam de você".
+  let aguardandoEquipe = false;
   if (resultado.conversation_status !== "bot") {
     const { data: voltou } = await supabase.rpc("robo_regra_retorno", { p_secret: internalSecret, p_conversation_id: resultado.conversation_id });
-    if (voltou !== true) return;
+    if (voltou !== true) {
+      const { data: esperando } = await supabase.rpc("robo_espera_equipe", { p_secret: internalSecret, p_conversation_id: resultado.conversation_id });
+      if (esperando !== true) return;
+      aguardandoEquipe = true;
+    }
   }
 
   const creds = { phoneNumberId: resultado.whatsapp_phone_number_id, token: resultado.whatsapp_access_token };
@@ -1058,6 +1065,8 @@ async function processarMensagem(params: {
     console.log(`[whatsapp webhook] tenant ${resultado.tenant_id} chegou a ${uso.nivelAvisoNovo}% das conversas da IA no mês`);
   }
   if (!uso.permitido) {
+    // A equipe já foi chamada e o cliente já foi avisado: não repete o aviso.
+    if (aguardandoEquipe) return;
     const motivoHandoff =
       uso.motivo === "teste_encerrado"
         ? "Período grátis encerrado: cadastre o cartão em Minha assinatura para a IA voltar a atender"
@@ -1106,6 +1115,7 @@ async function processarMensagem(params: {
     indicacaoRecompensaTexto: resultado.indicacao_recompensa_texto,
     historicoAntigoResumo: resultado.historico_antigo_resumo,
     lugarDoCliente: lugarPeloNumero(waId),
+    aguardandoEquipe,
   };
 
   let resposta: string;
@@ -1147,6 +1157,7 @@ async function processarMensagem(params: {
     }
   } catch (err) {
     console.error("[whatsapp webhook] falha na IA — caindo pra handoff automático", err);
+    if (aguardandoEquipe) return;
     resposta = "Peço desculpa, tive um probleminha aqui. Já chamei alguém da equipe pra te ajudar.";
     await supabase.rpc("ia_solicitar_handoff", {
       p_secret: internalSecret,
