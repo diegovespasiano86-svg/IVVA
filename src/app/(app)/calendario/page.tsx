@@ -4,6 +4,7 @@ import Palco from "@/components/palco";
 import { carregarTermos } from "@/lib/termos-servidor";
 import { createClient } from "@/lib/supabase/server";
 import { criarAgendamento } from "./actions";
+import { BloqueioForm, BloqueiosLista, type BloqueioItem } from "./bloqueio-client";
 import CalendarView, { type EventoAgenda } from "./calendar-view";
 import HorarioAgendaCard from "./horario-agenda-card";
 import { horarioInicial } from "@/lib/horario";
@@ -16,8 +17,8 @@ import { carregarTipoNegocio } from "@/lib/tipo-negocio";
 import { SemanaAgenda } from "./resumo-agenda";
 import { LinkAgenda, ListaEspera } from "./agenda-extra";
 
-export default async function CalendarioPage({ searchParams }: { searchParams: Promise<{ pessoa?: string; google?: string; novo?: string; ver?: string }> }) {
-  const { pessoa, google, novo, ver } = await searchParams;
+export default async function CalendarioPage({ searchParams }: { searchParams: Promise<{ pessoa?: string; google?: string; novo?: string; ver?: string; bloqueio?: string }> }) {
+  const { pessoa, google, novo, ver, bloqueio } = await searchParams;
   const supabase = await createClient();
 
   // Janela ampla (2 meses pra trás, 6 pra frente) — dá pra navegar bastante
@@ -48,7 +49,7 @@ export default async function CalendarioPage({ searchParams }: { searchParams: P
 
   const termos = await carregarTermos(supabase);
   const { tipo } = await carregarTipoNegocio(supabase);
-  const [{ data: profissionais }, { data: contatos }, { data: agendamentos }, { data: usuariosEquipe }, { data: convitesPendentes }, { data: tenantPlano }] =
+  const [{ data: profissionais }, { data: contatos }, { data: agendamentos }, { data: usuariosEquipe }, { data: convitesPendentes }, { data: tenantPlano }, { data: bloqueios }] =
     await Promise.all([
       consultaProfissionais,
       consultaContatos,
@@ -74,6 +75,12 @@ export default async function CalendarioPage({ searchParams }: { searchParams: P
             .order("created_at", { ascending: false })
         : Promise.resolve({ data: [] as { id: string; nome: string; email: string; role: string }[] }),
       supabase.from("tenants").select("plano, horario_abertura, horario_fechamento, dias_funcionamento, horarios_semana").maybeSingle(),
+      supabase
+        .from("agenda_bloqueios")
+        .select("id, professional_id, tipo, inicio, fim, dia_inteiro, motivo_interno, informar_motivo")
+        .gt("fim", inicio.toISOString())
+        .lte("inicio", fim.toISOString())
+        .order("inicio"),
     ]);
 
   const enderecoSalvo = souDono ? await lerEndereco(supabase) : null;
@@ -114,6 +121,43 @@ export default async function CalendarioPage({ searchParams }: { searchParams: P
       google: true,
     };
   });
+
+  const NOME_TIPO: Record<string, string> = { ferias: "Férias", recesso: "Recesso", folga: "Folga", curso: "Curso", outro: "Ausência" };
+  const listaProf = profissionais ?? [];
+  const bloqueiosVisiveis = (bloqueios ?? []).filter((b) => veEquipe || b.professional_id === null || b.professional_id === meuId);
+  const doBloqueio: EventoAgenda[] = bloqueiosVisiveis.flatMap((b) => {
+    const alvos = b.professional_id ? listaProf.filter((p) => p.id === b.professional_id) : listaProf;
+    return alvos.map((p) => ({
+      id: `bloq-${b.id}-${p.id}`,
+      title: `${NOME_TIPO[b.tipo] ?? "Ausência"}${listaProf.length > 1 ? ` · ${p.nome}` : ""}`,
+      start: new Date(b.inicio),
+      end: new Date(b.fim),
+      cor: "#8a8a99",
+      contato: b.motivo_interno || NOME_TIPO[b.tipo] || "Ausência",
+      contatoId: null,
+      telefone: null,
+      profissional: p.nome,
+      profissionalId: p.id,
+      servico: null,
+      status: "bloqueado",
+      google: true,
+      bloqueio: true,
+    }));
+  });
+  const fmtD = (iso: string) => new Date(iso).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit" });
+  const itensBloqueio: BloqueioItem[] = bloqueiosVisiveis
+    .filter((b) => new Date(b.fim).getTime() > now.getTime())
+    .map((b) => ({
+      id: b.id,
+      quem: b.professional_id ? (listaProf.find((p) => p.id === b.professional_id)?.nome ?? "—") : "Toda a empresa",
+      tipo: NOME_TIPO[b.tipo] ?? "Ausência",
+      periodo: b.dia_inteiro
+        ? `${fmtD(b.inicio)} a ${fmtD(new Date(new Date(b.fim).getTime() - 1000).toISOString())}`
+        : `${fmtD(b.inicio)}, ${new Date(b.inicio).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" })} às ${new Date(b.fim).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" })}`,
+      motivoInterno: b.motivo_interno,
+      contaMotivo: b.informar_motivo,
+      podeRemover: souDono || (b.professional_id !== null && (mexeEquipe || b.professional_id === meuId)),
+    }));
 
   const eventos: EventoAgenda[] = (agendamentos ?? []).map((ag) => {
     const contato = ag.contacts as unknown as { id: string; nome: string; telefone: string | null } | null;
@@ -167,6 +211,7 @@ export default async function CalendarioPage({ searchParams }: { searchParams: P
       >
         {tipo !== "produtos" && <a href="?novo=1#novo" className="btn-claro">＋ Marcar {termos.servico.toLowerCase()}</a>}
         {tipo !== "servicos" && <Link href="/pedidos" className={tipo === "produtos" ? "btn-claro" : "btn-vidro"}>＋ Nova entrega ou retirada</Link>}
+        {tipo !== "produtos" && <a href="?bloqueio=1#bloqueio" className="btn-vidro">Bloquear período</a>}
         <a href="#link-cliente" className="btn-vidro">Link para o cliente</a>
       </Palco>
       <Guia
@@ -286,7 +331,28 @@ export default async function CalendarioPage({ searchParams }: { searchParams: P
         </div>
       </details>
 
-      <CalendarView key={pessoa ?? "todos"} pessoaInicial={(profissionais ?? []).some((p) => p.id === pessoa) ? pessoa : null} soDe={mexeEquipe ? null : meuId} eventos={[...eventos, ...doGoogle]} profissionais={profissionais ?? []} termos={{ profissional: termos.profissional, servico: termos.servico }} />
+      {tipo !== "produtos" && (
+        <details id="bloqueio" open={bloqueio === "1"} className="card group mb-4 scroll-mt-20">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3.5 [&::-webkit-details-marker]:hidden">
+            <span className="text-[13.5px] font-extrabold">Bloquear período <span className="font-semibold text-ink-soft">· férias, recesso, folga</span></span>
+            <span className="btn btn-secondary btn-sm pointer-events-none group-open:hidden">Bloquear</span>
+            <span className="hidden text-[12.5px] font-semibold text-ink-soft group-open:inline">Fechar</span>
+          </summary>
+          <div className="border-t border-border px-4 py-4">
+            <p className="mb-3 text-[12.5px] text-ink-soft">
+              Nesses dias o robô e o link de agendamento não oferecem horário, e o robô avisa o cliente que {termos.profissional.toLowerCase()} não estará disponível, oferecendo a primeira data depois da volta.
+            </p>
+            <BloqueioForm
+              profissionais={(profissionais ?? []).filter((p) => souDono || mexeEquipe || p.id === meuId).map((p) => ({ id: p.id, nome: p.nome }))}
+              podeNegocioTodo={souDono}
+              euId={escopo?.professionalId ?? null}
+            />
+            <BloqueiosLista itens={itensBloqueio} />
+          </div>
+        </details>
+      )}
+
+      <CalendarView key={pessoa ?? "todos"} pessoaInicial={(profissionais ?? []).some((p) => p.id === pessoa) ? pessoa : null} soDe={mexeEquipe ? null : meuId} eventos={[...eventos, ...doGoogle, ...doBloqueio]} profissionais={profissionais ?? []} termos={{ profissional: termos.profissional, servico: termos.servico }} />
     </div>
   );
 }

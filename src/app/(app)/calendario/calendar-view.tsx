@@ -93,6 +93,8 @@ export type EventoAgenda = {
   status: string;
   /** compromisso trazido do Google: só leitura */
   google?: boolean;
+  /** período bloqueado (férias, recesso…): só aparece, edita-se em "Bloquear período" */
+  bloqueio?: boolean;
 };
 
 export default function CalendarView({
@@ -317,7 +319,13 @@ export default function CalendarView({
               </p>
             )}
 
-            {selecionado.google && (
+            {selecionado.bloqueio && (
+              <p className="mt-3 rounded-[10px] bg-surface-soft px-3 py-2 text-[12.5px] text-ink-soft">
+                Período bloqueado: o robô e o link de agendamento não oferecem horário aqui. Para tirar ou mudar, use “Bloquear período”, mais acima.
+              </p>
+            )}
+
+            {selecionado.google && !selecionado.bloqueio && (
               <p className="mt-3 rounded-[10px] bg-surface-soft px-3 py-2 text-[12.5px] text-ink-soft">
                 Veio do Google Agenda. Para mudar ou apagar, faça pelo Google; a ivva atualiza em até 5 minutos.
               </p>
