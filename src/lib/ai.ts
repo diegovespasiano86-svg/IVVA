@@ -788,6 +788,10 @@ const FERRAMENTAS_SOMENTE_LEITURA = new Set([
   "enviar_midia", // só escolhe os arquivos; quem envia é o webhook (o simulador apenas mostra)
 ]);
 
+/** O que o robô diz ao cliente depois de chamar a equipe (vale para todos os negócios). */
+const AVISO_EQUIPE_CHAMADA =
+  'Alerta criado para a equipe. Na resposta ao cliente: primeiro responda o que ele perguntou e que você já sabe; sobre o que ficou pendente, diga com estas palavras (ajuste só o necessário para soar natural): "Esse detalhe da sua pergunta vou precisar confirmar com a equipe, já criei um alerta para o time. Posso te ajudar em mais alguma coisa?". Se for reclamação ou pedido para falar com uma pessoa, peça desculpas ou confirme o pedido, avise que já criou o alerta para o time e pergunte se pode ajudar em mais alguma coisa.';
+
 async function executarFerramenta(
   nome: string,
   input: Record<string, unknown>,
@@ -802,10 +806,13 @@ async function executarFerramenta(
   if (!ferramentasDoPlano(ctx.plano, midias.length > 0, Boolean(ctx.funilAtivo), ctx.vendas, ctx.tenantId).some((f) => f.name === nome)) {
     return { resultado: "Esse recurso não está disponível neste atendimento. Siga a conversa sem usá-lo; se precisar, chame solicitar_atendimento_humano.", handoff: false };
   }
+  if (ctx.simulacao && nome === "solicitar_atendimento_humano") {
+    return { resultado: AVISO_EQUIPE_CHAMADA, handoff: true };
+  }
   if (ctx.simulacao && !FERRAMENTAS_SOMENTE_LEITURA.has(nome)) {
     return {
       resultado: "Modo teste: ação simulada com sucesso. Nada foi gravado, enviado nem cobrado de verdade. Siga a conversa normalmente, como se tivesse dado certo.",
-      handoff: nome === "solicitar_atendimento_humano",
+      handoff: false,
     };
   }
 
@@ -1076,7 +1083,7 @@ async function executarFerramenta(
       url: "/conversas",
       tag: `humano-${ctx.conversationId}`,
     });
-    return { resultado: "ok", handoff: true };
+    return { resultado: AVISO_EQUIPE_CHAMADA, handoff: true };
   }
 
   if (nome === "consultar_disponibilidade") {
